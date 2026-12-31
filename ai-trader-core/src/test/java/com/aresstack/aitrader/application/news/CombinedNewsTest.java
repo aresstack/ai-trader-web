@@ -107,23 +107,18 @@ class CombinedNewsTest {
         assertEquals(0, result.comparison().source("testfeed").additional(), "no exclusivity without the broker feed");
     }
 
-    @Test void aSelectedUsIndexGetsTheGeneralNewsOfTheUsMarket() {
+    /** What moves its market belongs to an index, but it is not about the index: whoever shows its news finds that out by the country. */
+    @Test void generalNewsAreNotAboutAnIndex() {
         Source source = new Source();
         source.market.add(item("Synthetic Wall Street item", "https://alpha.example.test/us", NewsLink.market("us")));
-        source.market.add(item("Synthetic item without a country", "https://alpha.example.test/any", NewsLink.market()));
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
-        Instrument usIndex = new Instrument("IDX1", "Demo Industrial Average", "IX", "", "US0000000001", "", java.math.BigDecimal.ONE,
+        Instrument index = new Instrument("IDX1", "Demo Industrial Average", "IX", "", "US0000000001", "", java.math.BigDecimal.ONE,
                 List.of(), "", "Index");
-        Instrument germanIndex = new Instrument("IDX2", "Demo Leitindex", "IX", "", "DE0000000002", "", java.math.BigDecimal.ONE,
-                List.of(), "", "Index");
-
-        assertEquals(List.of(), titles(about(news, usIndex)), "a question about one security asks for no general list");
-        assertEquals(0, source.calls);
+        assertEquals(List.of(), titles(about(news, index)));
+        assertEquals(0, source.calls, "a question about one security asks for no general list");
         all(news);
-        CombinedNews.Result us = about(news, usIndex);
-        assertEquals(List.of("Synthetic Wall Street item"), titles(us));
-        assertTrue(us.entries().getFirst().headline().mentions("IDX1"));
-        assertEquals(List.of(), titles(about(news, germanIndex)));
+        assertEquals(List.of(), titles(about(news, index)));
+        assertTrue(all(news).entries().stream().noneMatch(entry -> entry.headline().mentions("IDX1")));
         assertEquals(1, source.calls);
     }
 

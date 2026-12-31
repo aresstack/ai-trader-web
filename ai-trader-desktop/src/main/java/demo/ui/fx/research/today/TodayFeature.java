@@ -145,7 +145,7 @@ public final class TodayFeature {
     /** The publishers of interest rates; the demo has one of its own. */
     private static Supplier<MarketContext> rates(Clock clock) {
         if (!DemoMode.active()) return () -> MarketIntel.get().context();
-        MarketContext invented = new MarketContext(null, null, List.of(DemoTodayMarkets.yields(clock)), null, null, clock);
+        MarketContext invented = new MarketContext(null, List.of(DemoTodayMarkets.yields(clock)), null, null, clock);
         return () -> invented;
     }
 

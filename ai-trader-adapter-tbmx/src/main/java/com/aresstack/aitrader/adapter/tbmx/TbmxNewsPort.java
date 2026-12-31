@@ -13,8 +13,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
 /**
- * One newsItems snapshot. The web protocol's period parameters are not verified, so this port
- * reports {@link com.aresstack.aitrader.domain.NewsHistoryMode#SNAPSHOT} and periods filter locally.
+ * One newsItems snapshot. The web protocol's period parameters are not verified, so the port has none: it delivers what
+ * the provider sends, and whoever wants a period takes it from that.
  *
  * <p>The provider's own web client narrows its list to the chosen security with a filter called {@code instrumentIds};
  * how that filter is written was never seen on the wire. So it is asked for in the obvious way, and the answer itself

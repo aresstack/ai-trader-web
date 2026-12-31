@@ -5,7 +5,6 @@ import com.aresstack.aitrader.application.briefing.ReportDays;
 import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
-import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.news.SymbolLookup;
@@ -65,8 +64,7 @@ public final class NewsFeature {
             setup.services().provide(ReportDays.class, intel.reportDays());
             setup.services().provide(PastFigures.class, intel.pastFigures());
         }
-        // Other features find the merged news, the insider reports and the symbol lookup by their type.
-        setup.services().provide(CombinedNews.class, intel.news());
+        // Other features find the insider reports and the symbol lookup by their type, and the news at the desk below.
         setup.services().provide(InsiderTrades.class, intel.insider());
         // What the advisors look up about US companies without a window; registered as desk tools by the application.
         if (intel.context() != null) setup.services().provide(com.aresstack.aitrader.application.context.MarketContext.class, intel.context());

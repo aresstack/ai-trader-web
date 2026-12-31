@@ -173,7 +173,7 @@ public final class CombinedNews {
 
     /**
      * What the additional sources have on one security alone, merged with the broker headlines it stands in: their lists on
-     * its company, and for an index, which has none, the general news of its country's market as they were read last.
+     * its company. An index has none; what moves its market is among the general news and not about the index.
      *
      * @param asked the sources whose list on the company may be read when it is due; those of the others, like every
      *              general list, stand as they were read last
@@ -202,9 +202,6 @@ public final class CombinedNews {
         Instant now = clock.instant();
         SymbolMatch symbol = instrument == null ? SymbolMatch.none("") : Objects.requireNonNullElse(
                 symbols.symbolOf(instrument), SymbolMatch.none(""));
-        // An index has no company news; what belongs to it is the general news of its country's market.
-        String country = instrument != null && !symbol.known() && instrument.isIndex() && instrument.isin().length() >= 2
-                ? instrument.isin().substring(0, 2).toUpperCase(Locale.ROOT) : "";
         List<ExternalNewsItem> items = new ArrayList<>();
         List<SourceResult> results = new ArrayList<>();
         List<String> silent = new ArrayList<>();
@@ -212,7 +209,7 @@ public final class CombinedNews {
         for (ExternalNewsPort source : sources) {
             Listing market = market(source, now, general.test(source));
             int count = market.items().size();
-            if (instrument == null || !country.isEmpty()) items.addAll(market.items());
+            if (instrument == null) items.addAll(market.items());
             NewsSourceState own = market.state();
             Listing company = symbol.known() ? company(source, symbol.symbol(), now, single.test(source)) : UNREAD;
             // A list nobody asked for yet says nothing about its source.
@@ -231,7 +228,6 @@ public final class CombinedNews {
                 new NewsMerger.External(externalProvider(), externalLabel(), items, state));
         List<NewsEntry> entries = merged.entries();
         if (symbol.known()) entries = entries.stream().map(entry -> tagged(entry, symbol.symbol(), instrument.id())).toList();
-        else if (!country.isEmpty()) entries = entries.stream().map(entry -> marketTagged(entry, country, instrument.id())).toList();
         if (instrument != null) entries = entries.stream().filter(entry -> concerns(entry, instrument.id())).toList();
         return new Result(entries, merged.comparison(), symbol, state, results, silent);
     }
@@ -293,24 +289,9 @@ public final class CombinedNews {
                 entry.language(), entry.firstSeen(), entry.precision());
     }
 
-    /** General news of a country's market carry the id of that country's selected index, so the instrument filter finds them. */
-    private static NewsEntry marketTagged(NewsEntry entry, String country, String instrumentId) {
-        boolean market = entry.links().stream()
-                .anyMatch(link -> link.scope() == NewsScope.MARKET && link.key().equalsIgnoreCase(country));
-        List<NewsEntry> similar = entry.similar().stream().map(other -> marketTagged(other, country, instrumentId)).toList();
-        NewsHeadline row = entry.headline();
-        if (market && !row.mentions(instrumentId)) {
-            List<String> ids = new ArrayList<>(row.instrumentIds());
-            ids.add(instrumentId);
-            row = new NewsHeadline(row.id(), row.time(), row.headline(), row.source(), ids, row.countryIds());
-        }
-        return new NewsEntry(row, entry.evidence(), similar, entry.kind(), entry.exclusivity(), entry.links(),
-                entry.language(), entry.firstSeen(), entry.precision());
-    }
-
     /**
-     * One of the sources for somebody who reads it on their own, e.g. whoever looks for the reason a share fell. What it
-     * answers comes from the lists read here, so a source with a small allowance is asked once for all of them.
+     * One of the sources for somebody who looks something up there that is more than news, e.g. a company's filings. What it
+     * answers comes from the lists read here, so the source is asked once for both.
      */
     public ExternalNewsPort shared(ExternalNewsPort source) {
         return new ExternalNewsPort() {

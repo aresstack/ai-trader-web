@@ -279,6 +279,19 @@ class LocalPullbackRadarTest {
         assertEquals("Insolvenz oder Geldnot: Für Aktionäre bleibt dabei oft nichts übrig", found.contras().stream().filter(point -> point.basis().equals("Demo-Ticker")).findFirst().orElseThrow().text());
     }
 
+    /** A large company is written about so much that not everything is kept; what explains the fall is. */
+    @Test void theReasonIsFoundAmongMoreReportsThanAreKept() {
+        report(3, "Demo 3 senkt Prognose für das laufende Jahr");
+        List<CauseCandidate> many = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            many.add(CauseCandidate.headline(CauseReport.at("plain-" + i, "Demo 3 eröffnet Filiale Nummer " + i, "Demo-Ticker", EVENING.minusSeconds(20_000), CALENDAR.zone(), "", "de", true)));
+        }
+        many.addAll(reports.get(isin(3)));
+        reports.put(isin(3), many);
+        Pullback worst = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG).rows().getFirst();
+        assertEquals("Demo 3 senkt Prognose für das laufende Jahr", worst.finding().brief());
+    }
+
     @Test void theSameQuestionIsNotAskedTwice() {
         PullbackList first = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG);
         assertTrue(first.progress().settled(), first.progress().toString());

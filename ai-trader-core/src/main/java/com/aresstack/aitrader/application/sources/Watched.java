@@ -32,7 +32,6 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.domain.NewsHeadline;
-import com.aresstack.aitrader.domain.NewsHistoryMode;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.context.RateQuote;
 import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
@@ -553,17 +552,9 @@ public final class Watched {
                 return pulse.ask(port::loadNews, List::size);
             }
 
-            @Override public List<NewsHeadline> loadNews(Instant since) {
-                return pulse.ask(() -> port.loadNews(since), List::size);
-            }
-
             // An extra beside the general list: whether it answers says nothing about the news as a whole.
             @Override public List<NewsHeadline> about(String instrumentId) {
                 return port.about(instrumentId);
-            }
-
-            @Override public NewsHistoryMode historyMode() {
-                return port.historyMode();
             }
         };
     }

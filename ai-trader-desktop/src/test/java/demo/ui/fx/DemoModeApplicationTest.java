@@ -77,7 +77,7 @@ class DemoModeApplicationTest {
             assertEquals(List.of("DEMO-E"), found.stream().map(Instrument::id).toList());
             Listing listing = context.overview().listings(found.getFirst()).getFirst();
             assertTrue(context.overview().marketData(listing).previousClose().isPresent());
-            assertFalse(context.news().load().isEmpty());
+            assertFalse(context.news().fresh().isEmpty());
             assertFalse(context.indices().catalog().isEmpty(), "the market overview starts with the demo indexes");
             assertTrue(context.indices().catalog().indexes().stream().allMatch(index -> index.isin().startsWith("XX")),
                     "no real index next to invented prices");
@@ -102,7 +102,7 @@ class DemoModeApplicationTest {
             var computed = screeners.refresh(own);
             assertTrue(computed.accepted(), computed.message());
             assertTrue(computed.current().orElseThrow().rows().toString().contains("Demo "), computed.current().orElseThrow().rows().toString());
-            var world = context.research().find(com.aresstack.aitrader.application.news.CombinedNews.class).orElseThrow();
+            var world = demo.ui.fx.research.news.MarketIntel.get().news();
             assertEquals("Demo-Daten (frei erfunden)", world.labelOf("demo"));
             var insider = context.research().find(com.aresstack.aitrader.application.insider.InsiderTrades.class).orElseThrow();
             assertFalse(insider.load(found.getFirst(), true).ledger().lines().isEmpty(), "invented insider reports");

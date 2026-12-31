@@ -36,6 +36,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -86,6 +87,11 @@ public abstract class NewsDeskBench {
     protected volatile boolean online = true;
     /** Why the source beside the broker does not answer; empty while it does. */
     protected volatile String outsideRefuses = "";
+    /** Further sources beside the broker; to be said before the desk begins. */
+    protected final List<Agency> agencies = new ArrayList<>();
+    /** What the broker lists about single securities by their id, and which of them it was asked about. */
+    protected final Map<String, List<NewsHeadline>> brokerAbout = new ConcurrentHashMap<>();
+    protected final List<String> brokerAsked = new CopyOnWriteArrayList<>();
     /** How often the broker was asked for its list, and the source beside it for one of its lists. */
     protected final AtomicInteger brokerRead = new AtomicInteger(), wireRead = new AtomicInteger();
     /** The broker's public pages: the headlines of one security page by page, and the lists that are due. */
@@ -145,25 +151,94 @@ public abstract class NewsDeskBench {
         open.forEach(NewsDesk::close);
     }
 
+    /** One more source beside the broker that notes what it is asked. */
+    protected static final class Agency implements ExternalNewsPort {
+        public final List<ExternalNewsItem> market = new CopyOnWriteArrayList<>(), company = new CopyOnWriteArrayList<>();
+        /** The symbol of a company, or "alles" for its general list, one after the other. */
+        public final List<String> asked = new CopyOnWriteArrayList<>();
+        /** Why it does not answer; empty while it does. */
+        public volatile String refuses = "";
+        /** What happens while it is asked. */
+        public volatile Consumer<String> meanwhile = what -> { };
+        private final String name;
+        private final boolean scarce;
+
+        /** @param scarce whether it allows few questions */
+        public Agency(String name, boolean scarce) {
+            this.name = name;
+            this.scarce = scarce;
+        }
+
+        @Override public String provider() {
+            return name.toLowerCase(java.util.Locale.ROOT);
+        }
+
+        @Override public String label() {
+            return name;
+        }
+
+        @Override public boolean scarce() {
+            return scarce;
+        }
+
+        @Override public List<ExternalNewsItem> marketNews(Instant now) {
+            return answer("alles", market);
+        }
+
+        @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
+            return answer(symbol, company);
+        }
+
+        private List<ExternalNewsItem> answer(String what, List<ExternalNewsItem> items) {
+            asked.add(what);
+            meanwhile.accept(what);
+            if (!refuses.isEmpty()) throw new IllegalStateException(refuses);
+            return List.copyOf(items);
+        }
+    }
+
+    protected Agency agency(String name, boolean scarce) {
+        Agency agency = new Agency(name, scarce);
+        agencies.add(agency);
+        return agency;
+    }
+
+    /** The symbol the sources beside the broker know a security by. */
+    protected String symbol(Instrument instrument) {
+        return "MUST";
+    }
+
     /** A desk that has read its sources once. */
     protected NewsDesk desk() {
         return desk(look());
     }
 
     protected NewsDesk desk(NewsLook look) {
+        NewsDesk desk = begin(look);
+        await(() -> !desk.board().loading());
+        return desk;
+    }
+
+    /** A desk that has just begun. */
+    protected NewsDesk begin(NewsLook look) {
         LiveNews feed = new LiveNews(new NewsPort() {
             @Override public List<NewsHeadline> loadNews() {
                 brokerRead.incrementAndGet();
                 if (!online) throw new IllegalStateException("Nicht angemeldet");
                 return List.copyOf(broker);
             }
+
+            @Override public List<NewsHeadline> about(String instrumentId) {
+                brokerAsked.add(instrumentId);
+                return brokerAbout.getOrDefault(instrumentId, List.of());
+            }
         });
-        CombinedNews combined = new CombinedNews(wire, orders == null ? List.of() : List.of(orders.asSource()), ExternalNewsStore.inMemory(),
-                instrument -> new SymbolMatch("MUST", true, ""), clock, Duration.ZERO);
+        List<ExternalNewsPort> others = new ArrayList<>(agencies);
+        if (orders != null) others.add(orders.asSource());
+        CombinedNews combined = new CombinedNews(wire, others, ExternalNewsStore.inMemory(), instrument -> new SymbolMatch(symbol(instrument), true, ""), clock, Duration.ZERO);
         NewsDesk desk = new NewsDesk(() -> feed, () -> combined, StoryMakerTest.reader(), id -> id.startsWith("DEMO") ? id : "", shelf, look,
                 () -> Map.of(MOTOREN, Stake.WATCHED), NewsInGerman::none, clock, BERLIN).with(site).with(orders).start();
         open.add(desk);
-        await(() -> !desk.board().loading());
         return desk;
     }
 

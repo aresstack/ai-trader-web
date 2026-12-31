@@ -147,4 +147,23 @@ class NewsMergerTest {
         assertEquals(NewsKind.BLOG, entry.kind());
         assertEquals(NewsExclusivity.UNVERIFIED, entry.exclusivity(), "without a time the article cannot be placed in the window");
     }
+
+    /** Whoever remembers what was told knows an article again after another source had it as well. */
+    @Test void anArticleKeepsEveryIdItEverHad() {
+        ExternalNewsItem outside = item("Demo AG raises outlook for the year", "TESTWIRE", "https://wire.example.test/a1", NOON.plusSeconds(600));
+        NewsEntry before = merger.merge(List.of(), NewsSourceState.ok(NOON), external(NewsSourceState.ok(NOON), outside)).entries().getFirst();
+        NewsEntry after = merger.merge(List.of(headline("c1", "Demo AG raises outlook for the year", NOON)), NewsSourceState.ok(NOON),
+                external(NewsSourceState.ok(NOON), outside)).entries().getFirst();
+        assertTrue(before.id().startsWith("ext:"));
+        assertEquals("c1", after.id());
+        assertEquals(java.util.Set.of("c1", before.id()), NewsMerger.ids(after));
+        assertEquals(java.util.Set.of(before.id()), NewsMerger.ids(before));
+        assertEquals(java.util.Set.of("c0", "c1", before.id()), NewsMerger.ids(InventedNews.entry("c0", NOON, "Demo AG", "TESTWIRE").with(null, List.of(after))));
+    }
+
+    @Test void aHeadlineThatRepeatsAnotherIsAlike() {
+        assertTrue(NewsMerger.alike("Demo AG hebt Prognose an", "Demo AG hebt Prognose an!"));
+        assertTrue(NewsMerger.alike("Demo AG hebt Prognose für das Jahr an", "ROUNDUP: Demo AG hebt Prognose für das Jahr an"));
+        assertFalse(NewsMerger.alike("Demo AG hebt Prognose an", "Demo AG mit Gewinnsprung im dritten Quartal"));
+    }
 }

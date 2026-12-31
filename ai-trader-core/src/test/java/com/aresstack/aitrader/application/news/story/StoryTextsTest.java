@@ -108,6 +108,19 @@ class StoryTextsTest {
         assertEquals("Doch noch da.", texts.read(story).text(), "the next one asks again");
     }
 
+    /** Whoever kept only the id of the broker's article, e.g. the reasons of a fall from last week. */
+    @Test void anArticleIsReadByItsIdAlone() {
+        articles.put("a", " Der Umsatz wächst. ");
+        assertEquals(new StoryTexts.Text("Der Umsatz wächst.", "", null), texts.article("a"));
+        assertEquals("Der Umsatz wächst.", texts.read(story(report("a", ""))).text(), "and the window has it as well");
+        assertEquals(List.of("a"), asked);
+        assertEquals("Der Broker kennt den Artikel nicht mehr.", texts.article("b").note());
+        connected = false;
+        assertEquals("Der Umsatz wächst.", texts.article("a").text());
+        assertEquals(new StoryTexts.Text("", "Artikel von comdirect gibt es nach der Anmeldung.", null), texts.article("c"));
+        assertEquals(List.of("a", "b"), asked);
+    }
+
     @Test void whyThereIsNoTextIsSaidInWords() {
         NewsStory brokers = story(report("a", "")), publishers = story(report("b", "https://demo.invalid/b"));
         assertEquals("Die Quelle liefert nicht mehr.", texts.whyNot(List.of(brokers)));
