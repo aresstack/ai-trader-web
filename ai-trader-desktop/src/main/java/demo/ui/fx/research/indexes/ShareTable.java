@@ -29,8 +29,6 @@ import java.util.function.Consumer;
 
 /** Companies with their prices: those in an index, the winners of the day first, or all of a country or a line of business. */
 final class ShareTable extends TableView<ShareRow> {
-    private static final double NARROW = 320, NAME = 190, SHORT_NAME = 130;
-
     private final CellTip tips = new CellTip();
     private final ObservableList<ShareRow> rows = FXCollections.observableArrayList();
     private final QuoteColumns<ShareRow> quotes;
@@ -60,7 +58,7 @@ final class ShareTable extends TableView<ShareRow> {
                 isin = quotes.text("share-isin", "ISIN", Quoted::isin, Quoted::isin), time = quotes.time("share-time");
         getColumns().setAll(List.of(name, price, change, course, week, month, year, high, country, sector, indexes, isin, time));
         if (!wide) winnersOrLosers(change);
-        TableColumns fit = TableColumns.of(this, id + "-list").always(name, change).fills(name, NAME).numbers(price, change, week, month, year, high, indexes, time);
+        TableColumns fit = quotes.filledByName(TableColumns.of(this, id + "-list"), name).always(name, change).numbers(price, change, week, month, year, high, indexes, time);
         if (wide) fit.optional(price, country, sector, course, month, year, week, high, indexes, time, isin).offAtFirst(indexes, time, isin);
         else fit.optional(price, course, month, year, week, high, time, country, sector, indexes, isin).offAtFirst(time, country, sector, indexes, isin);
         columns = fit.explain(change, "Veränderung am letzten Handelstag." + (wide ? "" : " Ein Klick stellt die größten Verlierer nach oben, noch einer wieder die Gewinner."))
@@ -72,8 +70,6 @@ final class ShareTable extends TableView<ShareRow> {
                 .explain(time, "Von wann der Kurs ist.")
                 .explain(name, wide ? "Die bekanntesten stehen oben. Ein Klick ordnet nach dem Alphabet." : "Die Werte im Index. Ein Klick ordnet nach dem Alphabet.")
                 .install();
-        // In the side column a name may be a little shorter, else there would be no room for a price beside it.
-        widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : NAME).addListener((observable, before, comfort) -> columns.fills(name, comfort));
         setSortPolicy(table -> {
             arrange();
             return true;

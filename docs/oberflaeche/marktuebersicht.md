@@ -23,7 +23,8 @@ Das Bild stammt aus dem Demo-Modus mit erfundenen Indizes, Unternehmen und Kurse
 - **Der Stern** macht aus den Aktien des Index eine Watchlist, die sich später abgleichen lässt.
 
 In einem schmalen Fenster stehen die Aktien unter den Indizes statt daneben, und die unwichtigen Spalten verschwinden zuerst.
-Index, Kurs und Veränderung bleiben immer. Weitere Spalten holt ein Rechtsklick auf die Spaltentitel.
+Name und Veränderung bleiben immer. Bevor ein Name abgeschnitten würde, macht auch der Kurs Platz und steht dann im Tooltip
+der Veränderung. Weitere Spalten holt ein Rechtsklick auf die Spaltentitel.
 
 „Heute“ meint den letzten Handelstag ([Börsentage](../domain/boersentage.md)). Steht rechts neben einer Überschrift
 „gestern“, gibt es dort heute noch keine Kurse.

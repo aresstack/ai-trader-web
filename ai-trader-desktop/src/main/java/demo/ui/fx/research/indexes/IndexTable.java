@@ -97,8 +97,8 @@ final class IndexTable extends TableView<Line> {
                 members = quotes.text("index-count", "Werte", row -> count(entry(row)), row -> size(entry(row))),
                 time = quotes.time("index-time");
         getColumns().setAll(List.of(name, price, change, course, week, month, year, high, country, sector, members, time));
-        columns = TableColumns.of(this, "index-list").always(name, price, change).fills(name, 190)
-                .optional(course, month, year, week, high, time, country, members, sector)
+        columns = quotes.filledByName(TableColumns.of(this, "index-list"), name).always(name, change)
+                .optional(price, course, month, year, week, high, time, country, members, sector)
                 .numbers(price, change, week, month, year, high, members, time)
                 .offAtFirst(time, country, sector, members)
                 .explain(price, "Der Stand des Index in Punkten.")

@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
@@ -67,10 +68,13 @@ class IndexesFirstRunTest {
         List<String> memberCalls = new CopyOnWriteArrayList<>();
         List<String> filters = REAL.catalog().indexes().stream().flatMap(index -> index.filters().stream())
                 .map(MarketIndex.IndexFilter::label).distinct().toList();
+        CountDownLatch read = new CountDownLatch(1);
         IndexCatalogPort catalog = progress -> {
             for (int i = 0; i < filters.size(); i++) {
-                pause(60);
+                pause(20);
                 progress.report(i + 1, filters.size(), filters.get(i), (i + 1) * 128 / filters.size());
+                // Half way it waits until the test has read what the window says about it.
+                if (i == filters.size() / 2) hold(read);
             }
             return new IndexCatalog(Instant.now(), "Comdirect", REAL.catalog().sourceUrl(), REAL.catalog().indexes());
         };
@@ -106,6 +110,7 @@ class IndexesFirstRunTest {
             String progress = onFx(() -> label(view[0], "#market-first-load-text").getText());
             assertTrue(progress.contains("erstmals von Comdirect"), progress);
             snapshot(stage[0], Theme.DARK, "market-first-load-dark.png");
+            read.countDown();
 
             await(() -> fx(() -> names(view[0]).contains("DAX")));
             assertFalse(fx(() -> view[0].lookup(".market-first-load").isVisible()), "the list replaces the progress");
@@ -277,6 +282,15 @@ class IndexesFirstRunTest {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         return task.get(60, TimeUnit.SECONDS);
+    }
+
+    private static void hold(CountDownLatch until) {
+        try {
+            assertTrue(until.await(60, TimeUnit.SECONDS), "nobody has read the progress");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("collection stopped", interrupted);
+        }
     }
 
     private static void pause(long millis) {

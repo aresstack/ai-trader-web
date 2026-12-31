@@ -4,6 +4,7 @@ import com.aresstack.aitrader.analysis.research.indexes.DayPrice;
 import com.aresstack.aitrader.application.today.TodayText;
 import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.ui.Sparkline;
+import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.control.TableCell;
@@ -31,6 +32,8 @@ import java.util.function.ToDoubleFunction;
  */
 final class QuoteColumns<L> {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+    /** In a list narrower than this a name may be a little shorter, so that a price has room beside it. */
+    private static final double NARROW = 320, NAME = 190, SHORT_NAME = 130;
 
     private final TableView<L> table;
     private final Function<L, Quoted> security;
@@ -134,6 +137,12 @@ final class QuoteColumns<L> {
     /** The column that says what a row is about is a matter of each list; this only makes it one to sort by. */
     void byName(TableColumn<L, ?> column) {
         words.put(column, Quoted::key);
+    }
+
+    /** The name takes the room and is read whole: before it is cut, the other columns leave, at last the price as well. */
+    TableColumns filledByName(TableColumns columns, TableColumn<L, ?> name) {
+        table.widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : NAME).addListener((observable, before, comfort) -> columns.fills(name, comfort));
+        return columns.fills(name, NAME);
     }
 
     // ── The order ───────────────────────────────────────────────
