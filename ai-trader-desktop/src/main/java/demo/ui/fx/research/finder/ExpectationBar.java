@@ -6,7 +6,6 @@ import com.aresstack.aitrader.application.finder.Opinion;
 import com.aresstack.aitrader.application.finder.Opinion.Level;
 import com.aresstack.aitrader.application.finder.OpinionText;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
-import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
@@ -41,17 +40,16 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * What the user expects of a share, as one sentence: it rises to 212 $ within 3 months, the stop stands at 178 $, that
- * much money goes in, and this is what is looked for. Every part is filled in from the start and can be typed over.
+ * much money goes in, and this is what is looked for. What the user leaves open is marked as automatic, with the value
+ * the program takes beside it.
  */
 final class ExpectationBar extends HBox {
-    private static final Set<String> NO_STOP = Set.of("ohne", "ohne stopp", "kein", "keiner", "keinen", "-", "–", "0");
     private static final String ALL_ISSUERS = "";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY), DAY_AND_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMANY);
-    private static final double VIEW_WIDTH = 104, LEVEL_WIDTH = 112, TERM_WIDTH = 96, KINDS_WIDTH = 190, ISSUER_WIDTH = 142;
+    private static final double VIEW_WIDTH = 104, TERM_WIDTH = 96, KINDS_WIDTH = 190, ISSUER_WIDTH = 142;
     /** Room for "8 von 9" with the turning wheel, also while only the time stands there. */
     private static final double STATE_WIDTH = 68;
     /** The font of the dropdowns, and what stands around their text: the arrow and the edges. */
@@ -79,7 +77,9 @@ final class ExpectationBar extends HBox {
     private final FinderDesk desk;
     private final Wishes wishes;
     private final CompactComboBox<View> view = new CompactComboBox<>(ExpectationBar::label);
-    private final SayField target, term, stop;
+    private final LevelField target, stop;
+    private final SayField term;
+    private final Label lasting = word("");
     private final Label to = word("auf");
     private final IconButton chart = new IconButton(Icons.LINE_CHART, "Kursziel im Chart ziehen");
     private final ValueChip money = new ValueChip("Einsatz und höchster Verlust je Handel, aus „Mein Handel“");
@@ -106,9 +106,13 @@ final class ExpectationBar extends HBox {
         view.valueProperty().addListener((observable, before, chosen) -> {
             if (!filling && chosen != null) wishes.expect(opinion.withView(chosen));
         });
-        target = new SayField("finder-target", "Kursziel", "Wohin der Kurs geht: „212“ oder „+10 %“. Leer: so weit, wie er in dieser Zeit oft kommt.", LEVEL_WIDTH, this::takeTarget);
-        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „Ende Juni“ oder „30.3.“. Leer: so lange, wie du in „Mein Handel“ meist hältst.", TERM_WIDTH, this::takeTerm);
-        stop = new SayField("finder-stop", "Stopp", "Bei diesem Kurs der Aktie verkaufst du, wenn es anders kommt. Danach richtet sich die Stückzahl. „ohne“ für keinen Stopp, leer: der übliche.", LEVEL_WIDTH, this::takeStop);
+        target = new LevelField("finder-target", "Kursziel", "Das Kursziel", "Wohin der Kurs geht, als Kurs oder in Prozent. Leer heißt automatisch: so weit, wie er in dieser Zeit oft kommt.", false, this::takeTarget);
+        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „Ende Juni“ oder „30.3.“. Leer heißt automatisch: so lange, wie du in „Mein Handel“ meist hältst.", TERM_WIDTH, this::takeTerm);
+        term.setPromptText("automatisch");
+        term.reads(() -> term.getText().isEmpty() ? lasting.getText() : term.getText());
+        lasting.setId("finder-term-is");
+        usually("");
+        stop = new LevelField("finder-stop", "Stopp", "Der Stopp", "Bei diesem Kurs der Aktie verkaufst du, wenn es anders kommt. Danach richtet sich die Stückzahl. Leer heißt automatisch.", true, this::takeStop);
         chart.setId("finder-chart");
         chart.setOnAction(event -> wishes.chart(chart));
         AdvisorMay.press(chart);
@@ -182,7 +186,7 @@ final class ExpectationBar extends HBox {
         AdvisorMay.open(open, menu);
         HBox box = group(term, open);
         box.setSpacing(0);
-        return box;
+        return group(box, lasting);
     }
 
     static String label(View view) {
@@ -195,13 +199,9 @@ final class ExpectationBar extends HBox {
 
     // ── What the user types ─────────────────────────────────────
 
-    private void takeTarget(String typed) {
-        if (typed.isEmpty()) {
-            wishes.expect(opinion.aimingUsually());
-            return;
-        }
-        Level level = OpinionText.level(typed, opinion.view() == View.FALLS ? -1 : 1, "Das Kursziel");
-        if (now != null) wishes.expect(opinion.aimingAt(level, now));
+    private void takeTarget(Level level) {
+        if (level == null) wishes.expect(opinion.aimingUsually());
+        else if (now != null) wishes.expect(opinion.aimingAt(level, now));
         // Without a price a distance still says which way it goes.
         else if (level.percent() != null) wishes.expect(opinion.aimingAt(level, BigDecimal.valueOf(100)));
         else wishes.expect(new Opinion(opinion.view(), level, opinion.days(), opinion.stop(), opinion.stake(), opinion.maxLoss()));
@@ -211,18 +211,15 @@ final class ExpectationBar extends HBox {
         wishes.expect(opinion.withDays(typed.isEmpty() ? 0 : OpinionText.days(typed, desk.today())));
     }
 
-    private void takeStop(String typed) {
-        if (typed.isEmpty()) wishes.expect(opinion.withStop(null));
-        else if (NO_STOP.contains(typed.toLowerCase(Locale.GERMANY))) wishes.expect(opinion.withStop(Level.NONE));
-        else {
-            Level level = OpinionText.level(typed, opinion.view() == View.FALLS ? 1 : -1, "Der Stopp");
+    private void takeStop(Level level) {
+        if (level != null && !Level.NONE.equals(level)) {
             BigDecimal from = now == null ? BigDecimal.valueOf(100) : now;
             boolean above = level.from(from).compareTo(from) >= 0;
             if ((now != null || level.percent() != null) && above != (opinion.view() == View.FALLS)) {
                 throw new IllegalArgumentException("Der Stopp gehört auf die andere Seite, " + (above ? "unter" : "über") + (now == null ? " den Kurs." : " " + OpinionText.price(now, currency) + "."));
             }
-            wishes.expect(opinion.withStop(level));
         }
+        wishes.expect(opinion.withStop(level));
     }
 
     // ── What it shows ───────────────────────────────────────────
@@ -239,16 +236,12 @@ final class ExpectationBar extends HBox {
         // A level of an index is a bare number, as one types it.
         currency = unit = bare(unit);
         view.setValue(next.view());
-        boolean moves = next.view() != View.SIDEWAYS;
-        to.setText(moves ? "auf" : "bei");
-        boolean aimed = next.target() != null && (expectation == null || price == null || next.target().from(price).compareTo(expectation.target()) == 0);
-        target.show(expectation == null || price == null ? said(next.target()) : OpinionText.level(expectation.target(), price, unit), aimed);
-        int days = next.days() > 0 ? next.days() : expectation == null ? 0 : expectation.days();
-        term.show(days == 0 ? "" : OpinionText.within(next.days() > 0 ? OpinionText.term(days, desk.today()) : OpinionText.about(days)), next.days() > 0);
-        boolean stopped = next.stop() != null && (expectation == null || expectation.stop() == null || price == null || next.stop().from(price) == null
-                || next.stop().from(price).compareTo(expectation.stop()) == 0);
-        stop.show(Level.NONE.equals(next.stop()) || expectation != null && expectation.stop() == null ? "ohne"
-                : expectation == null || price == null ? said(next.stop()) : OpinionText.level(expectation.stop(), price, unit), stopped);
+        to.setText(word(next));
+        int side = next.view() == View.FALLS ? -1 : 1;
+        target.show(next.target(), expectation == null ? null : Level.at(expectation.target()), price, unit, side);
+        term.show(next.days() > 0 ? OpinionText.within(OpinionText.term(next.days(), desk.today())) : "", true);
+        usually(next.days() > 0 || expectation == null ? "" : OpinionText.within(OpinionText.about(expectation.days())));
+        stop.show(next.stop(), expectation == null ? null : expectation.stop() == null ? Level.NONE : Level.at(expectation.stop()), price, unit, -side);
         TraderProfile profile = desk.profile();
         money.setValue(AnswerText.amount(profile.stakePerTrade()) + " · Risiko " + AnswerText.amount(profile.lossPerTrade()));
         filling = false;
@@ -259,10 +252,12 @@ final class ExpectationBar extends HBox {
         filling = true;
         unit = bare(unit);
         view.setValue(aimed.view());
-        to.setText(aimed.view() == View.SIDEWAYS ? "bei" : "auf");
-        target.show(OpinionText.level(aimed.target() == null ? price : aimed.target().from(price), price, unit), true);
+        to.setText(word(aimed));
+        int side = aimed.view() == View.FALLS ? -1 : 1;
+        target.show(aimed.target(), aimed.target() == null ? Level.at(price) : null, price, unit, side);
         term.show(OpinionText.within(OpinionText.term(Math.max(1, aimed.days()), today)), true);
-        if (aimed.stop() != null && aimed.stop().from(price) != null) stop.show(OpinionText.level(aimed.stop().from(price), price, unit), true);
+        usually("");
+        if (aimed.stop() != null) stop.show(aimed.stop(), null, price, unit, -side);
         filling = false;
     }
 
@@ -275,9 +270,16 @@ final class ExpectationBar extends HBox {
         return FittingProducts.POINTS.equals(unit) ? "" : unit;
     }
 
-    private String said(Level level) {
-        if (level == null || Level.NONE.equals(level)) return "";
-        return level.percent() == null ? OpinionText.price(level.price(), currency) : (level.percent().signum() < 0 ? "−" : "+") + AlertText.number(level.percent().abs()) + " %";
+    /** "auf 225 $", "um +10 %", "bei 205 $". */
+    private static String word(Opinion opinion) {
+        return opinion.view() == View.SIDEWAYS ? "bei" : opinion.target() != null && opinion.target().percent() != null ? "um" : "auf";
+    }
+
+    /** The time that is worked with while the user names none. */
+    private void usually(String days) {
+        lasting.setText(days);
+        lasting.setVisible(!days.isEmpty());
+        lasting.setManaged(lasting.isVisible());
     }
 
     void look(Kinds chosen, View expected, boolean index) {

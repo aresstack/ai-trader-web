@@ -49,15 +49,15 @@ import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.ValueChip;
+import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
-import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
@@ -90,6 +90,10 @@ import java.util.Optional;
  * what. Everything is filled in with something sensible from the start, so there is a complete plan as soon as the
  * idea is written down; what comes of it stands beside the steps all the time. The reasoning and the history are one
  * click away. Saving appends a version, earlier ones stay readable. Nothing here sends an order.
+ *
+ * <p>The title of the window names the share, or the product that is to be bought. Another one there brings the plan
+ * about it. The other way round, a plan the user opens in this window or from another one takes the title along, and
+ * with it the windows linked with this one; what is only looked at in the list of products does not.
  */
 public final class TradePlanView extends BorderPane implements AutoCloseable {
     private static final String UNIT = "plan.risk-unit", PAGE = "plan.page";
@@ -115,11 +119,11 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final Async reading;
     private final Async refreshing;
     private final Async looking;
+    private final Async naming;
     private final PlanEditor editor;
     private final PlanProducts products;
     private final PlanIdeaSources sources;
     private final UpcomingEvents events;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Handelsplan");
 
     private final ValueChip planChip = new ValueChip("Anderen Plan öffnen oder einen neuen beginnen");
     private final ValueChip stateChip = new ValueChip("Gilt die Idee noch?");
@@ -147,17 +151,18 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final PauseTransition searchSoon = new PauseTransition(Duration.millis(500));
     private final PauseTransition keepSoon = new PauseTransition(Duration.millis(700));
     private final PauseTransition quiet = new PauseTransition(Duration.seconds(4));
+    /** So long the plan before may stay on screen although the title names another security already. */
+    private final PauseTransition slow = new PauseTransition(Duration.millis(300));
     private final Timeline prices = new Timeline(new KeyFrame(REFRESH, event -> refreshPrice()));
     private final List<AutoCloseable> subscriptions = new ArrayList<>();
-    private final ChangeListener<PlanId> planChosen = (observable, before, after) -> openChosen(after);
-    private final ChangeListener<TradingWorkbench.PlanRequest> planWanted = (observable, before, after) -> {
-        if (after != null) take(after);
-    };
+    private final ChangeListener<TradingWorkbench.Asked<TradingWorkbench.PlanRequest>> planWanted = (observable, before, wish) -> asked(wish);
     private final ChangeListener<AccountPortfolio> depotChanged;
     private final ChangeListener<AccountId> bankChanged = (observable, before, after) -> fill();
 
-    /** What the frame or the focus named last; the same one again changes nothing. */
-    private Instrument asked;
+    /** What the title named last; the same once more changes nothing. */
+    private Instrument told;
+    /** So many times the window has just named another security itself; what it hears until that is done is older. */
+    private int turns;
     private Wanted wanted;
     private PastOfSecurity past;
     private PlanProducts.Offer offer;
@@ -179,8 +184,12 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
      * @param active the plan the trading windows work on right now
      * @param plan   exactly this one; {@code null} for the one that is about the instrument
      * @param fresh  whether a new plan is wanted although there is one
+     * @param leads  whether the user has asked for the plan, so that the title follows it, and not for what the title names
      */
-    private record Wanted(Instrument instrument, Listing listing, PlanId active, TradePlan plan, boolean fresh, TradingWorkbench.PlanRequest request) {
+    private record Wanted(Instrument instrument, Listing listing, PlanId active, TradePlan plan, boolean fresh, TradingWorkbench.PlanRequest request, boolean leads) {
+        static Wanted exactly(TradePlan plan) {
+            return new Wanted(null, null, plan.id(), plan, false, null, true);
+        }
     }
 
     /** Nobody could tell what moves this product, so there is nothing to plan with until somebody says it. */
@@ -207,12 +216,13 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         reading = new Async(context.worker());
         refreshing = new Async(context.worker());
         looking = new Async(context.worker());
+        naming = new Async(context.worker());
         editor = new PlanEditor(desk.plans(), desk.environment().clock());
         products = new PlanProducts(desk, () -> context.research().findOr(FittingProducts.class, FittingProducts.none()), this::links, context.listingPreference());
         events = context.research().findOr(UpcomingEvents.class, UpcomingEvents.none());
         sources = new PlanIdeaSources(context, found -> idea.ideas(found.ideas(), found.further()));
         size = new PlanSizeRow(this::depot, memory.read(UNIT, PlanSizeRow.Unit.class).orElse(PlanSizeRow.Unit.EURO), chosen -> memory.keep(UNIT, chosen), this::openProfile);
-        offered = new PlanProductsPane(context.research());
+        offered = new PlanProductsPane(context.research(), workspace);
         details = new PlanDetails(context, workbench, memory.read(PAGE, PlanDetails.Page.class).orElse(null), page -> memory.keep(PAGE, page));
         deeds = new PlanDeeds(context, workspace, editor, this::save, this::say);
         summary.actions(deeds.buttons());
@@ -262,26 +272,19 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             context.accountOverview().bankAccountProperty().addListener(bankChanged);
         }
         context.research().find(PlanAlarms.class).ifPresent(alarms -> subscriptions.add(alarms.onChange(() -> Async.onFx(() -> {
-            if (!closed && editor.basis() != null) deeds.show();
+            if (!closed && there()) deeds.show();
         }))::close));
-        workbench.activePlanProperty().addListener(planChosen);
-        workbench.planRequestProperty().addListener(planWanted);
+        workbench.planAskedProperty().addListener(planWanted);
         prices.setCycleCount(Animation.INDEFINITE);
         prices.play();
         start();
     }
 
-    /** What the user just asked for in another window comes first, then the plan in work, then the security in focus. */
+    /** What the user just asked for in another window comes before what the title names. */
     private void start() {
-        Selection focus = workspace == null ? null : workspace.focusSelection().orElse(null);
-        asked = focus == null ? null : focus.instrument();
-        TradingWorkbench.PlanRequest request = workbench.planRequestProperty().get();
-        PlanId active = workbench.activePlanProperty().get();
-        Optional<TradePlan> working = active == null ? Optional.empty() : desk.plans().plan(active);
-        if (request != null) take(request);
-        else if (working.isPresent()) open(working.get());
-        else if (focus != null && focus.instrument() != null) load(new Wanted(focus.instrument(), focus.listing(), null, null, false, null));
-        else newest().ifPresentOrElse(this::open, () -> empty.show(Icons.TICKET, "Noch kein Wert gewählt."));
+        TradingWorkbench.Asked<TradingWorkbench.PlanRequest> wish = workbench.planAskedProperty().get();
+        if (wish != null && wish.desk().same(workspace)) asked(wish);
+        else follow();
     }
 
     private Toolbar toolbar() {
@@ -303,9 +306,6 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         Toolbar bar = new Toolbar(planChip, stateChip, back, busy);
         bar.spacer();
         bar.getChildren().add(TradingUi.modeBadge(desk.mode()));
-        InstrumentDrag.target(bar, transfer -> {
-            if (transfer.resolved()) showInstrument(transfer.instrument(), transfer.listing());
-        });
         return bar;
     }
 
@@ -347,6 +347,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             editor.choose(product);
             changed(false);
         });
+        offered.setOnPicked(product -> turnTo(product.product(), () -> say(product.name() + " ist bei deiner Bank gerade nicht zu finden.", true)));
         InstrumentDrag.target(offered, this::dropped);
         details.setOnReasoning(written -> {
             editor.reasoning(written);
@@ -375,17 +376,19 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         searchSoon.setOnFinished(event -> search());
         keepSoon.setOnFinished(event -> keep());
         quiet.setOnFinished(event -> summary.say("", false));
+        slow.setOnFinished(event -> loading());
     }
 
     // ---- what the window is about ----
 
-    public ObservableValue<String> titleProperty() {
-        return title.getReadOnlyProperty();
+    /** Whether a plan is on screen, and not only the words why there is none or that it is being read. */
+    private boolean there() {
+        return body.isVisible();
     }
 
     /** The plan on screen; empty while a new one has not been saved. */
     public Optional<TradePlan> plan() {
-        return editor.basis() == null ? Optional.empty() : editor.plan();
+        return there() ? editor.plan() : Optional.empty();
     }
 
     /** What belongs into the menu of the window. */
@@ -422,48 +425,127 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     }
 
     /**
-     * Plan for another security: the plan that is about it already, otherwise a new one. The one the window was told
-     * about last changes nothing, so that a plan opened from elsewhere stays. Without a security the newest plan is
-     * shown, if nothing is yet.
+     * The title names a security: the plan that is about it already, otherwise a new one. The plan on screen stays when
+     * it is about that share or buys that product, and the same security once more changes nothing.
+     *
+     * @param selected {@code null} while the title names none
      */
     public void showInstrument(Instrument selected, Listing listing) {
-        if (selected == null || selected.equals(asked) && editor.basis() != null) return;
-        asked = selected;
-        // The warrant this plan buys is in focus, e.g. because its order was just filled in: that is still this plan.
-        if (bought().filter(InstrumentRef.of(selected)::sameInstrument).isPresent()) return;
-        load(new Wanted(selected, listing, workbench.activePlanProperty().get(), null, false, null));
+        if (turns > 0) return;
+        boolean again = selected != null && selected.sameAs(told);
+        told = selected;
+        if (selected == null) {
+            nothing();
+            return;
+        }
+        if (again && (there() || busy.isVisible() || nameless != null)) return;
+        if (about(selected)) decide(selected);
+        else load(new Wanted(selected, listing, workbench.activePlanProperty().get(), null, false, null, false));
     }
 
-    /** The product of the plan on screen; empty while there is none or while another one is being read. */
-    private Optional<InstrumentRef> bought() {
-        return editor.basis() == null || busy.isVisible() ? Optional.empty() : editor.named().or(() -> editor.product().map(PlanProduct::product));
+    /** What the title names at this moment; before the login the security it waits for. */
+    private Optional<Selection> named() {
+        return workspace.shown();
     }
 
+    private void follow() {
+        Selection named = named().orElse(null);
+        showInstrument(named == null ? null : named.instrument(), named == null ? null : named.listing());
+    }
+
+    /** Whether the plan on screen is about the security: its share, or the product it buys. */
+    private boolean about(Instrument security) {
+        if (!there() || busy.isVisible()) return false;
+        InstrumentRef asked = InstrumentRef.of(security);
+        return asked.sameInstrument(InstrumentRef.of(editor.basis().share()))
+                || editor.named().or(() -> editor.product().map(PlanProduct::product)).filter(asked::sameInstrument).isPresent();
+    }
+
+    /** The user has chosen the product in another window that the plan has only proposed so far; that decides it. */
+    private void decide(Instrument security) {
+        if (editor.readOnly() || editor.named().isPresent() || editor.basis().share().sameAs(security)) return;
+        editor.product().ifPresent(proposed -> {
+            editor.choose(proposed);
+            changed(false);
+        });
+    }
+
+    /** The user opens exactly this plan. */
     private void open(TradePlan plan) {
-        load(new Wanted(null, null, plan.id(), plan, false, null));
+        load(Wanted.exactly(plan));
     }
 
-    private void openChosen(PlanId chosen) {
-        if (chosen == null || plan().map(plan -> plan.id().equals(chosen)).orElse(false)) return;
-        if (wanted != null && busy.isVisible() && wanted.plan() != null && wanted.plan().id().equals(chosen)) return;
-        desk.plans().plan(chosen).ifPresent(this::open);
+    /** Another window wants to plan for a security, or to have a plan opened that is there already. */
+    private void asked(TradingWorkbench.Asked<TradingWorkbench.PlanRequest> wish) {
+        // Every perspective has a trade plan of its own; it is meant for the one the user has asked in.
+        if (wish == null || !wish.desk().same(workspace)) return;
+        workbench.planAskedProperty().set(null);
+        told = named().map(Selection::instrument).orElse(null);
+        TradingWorkbench.PlanRequest request = wish.request();
+        if (request.plan() == null) take(request);
+        else if (busy.isVisible() || plan().filter(shown -> shown.id().equals(request.plan())).isEmpty()) {
+            desk.plans().plan(request.plan()).ifPresentOrElse(this::open, this::follow);
+        }
     }
 
-    /** Another window wants to plan for a security; if it is the one on screen, what it brings joins what is here. */
+    /** If the security is the one on screen, what the other window brings joins what is here. */
     private void take(TradingWorkbench.PlanRequest request) {
-        workbench.planRequestProperty().set(null);
-        asked = request.instrument();
-        boolean here = editor.basis() != null && !busy.isVisible() && !editor.readOnly() && request.product() != null
-                && editor.basis().share().equals(request.instrument());
+        Instrument security = request.instrument();
+        boolean here = there() && !busy.isVisible() && !editor.readOnly() && request.product() != null && editor.basis().share().sameAs(security);
         if (!here) {
-            load(new Wanted(request.instrument(), request.listing(), workbench.activePlanProperty().get(), null, false, request));
+            boolean said = told != null && (told.sameAs(security) || InstrumentRef.of(told).sameInstrument(request.product()));
+            // The title names it at once; without its venue it is not known well enough for that.
+            if (!said && request.listing() != null) turnTo(security, request.listing());
+            load(new Wanted(security, request.listing(), workbench.activePlanProperty().get(), null, false, request, true));
             return;
         }
         boolean fits = join(request);
-        if (request.terms() != null) editor.buy(request.product(), request.terms());
-        else lookUp(ProductLinks.instrument(request.product()), request.product());
-        changed(true);
+        if (request.terms() != null) chooseProduct(request.product(), request.terms());
+        else {
+            lookUp(ProductLinks.instrument(request.product()), request.product());
+            changed(true);
+        }
         if (!fits) say(OTHER_CURRENCY, true);
+    }
+
+    // ---- the title goes along ----
+
+    /**
+     * After the user has opened another plan or put another product into this one: where the title names neither the
+     * share nor the product, it goes to one of them.
+     */
+    private void name() {
+        naming.invalidate();
+        told = named().map(Selection::instrument).orElse(null);
+        // While another plan is being read this one is on its way out, whatever has been dropped on it before.
+        if (!there() || busy.isVisible() || told != null && about(told)) return;
+        // Who has a product in all windows gets the one of this plan.
+        InstrumentRef product = told != null && links().find(told).product() ? editor.named().orElse(null) : null;
+        PlanBasis basis = editor.basis();
+        if (product == null) turnTo(basis.share(), basis.listing());
+        else turnTo(product, () -> turnTo(basis.share(), basis.listing()));
+    }
+
+    /** @param unknown what to do when the bank does not know the product */
+    private void turnTo(InstrumentRef product, Runnable unknown) {
+        Instrument share = editor.basis().share();
+        DerivativeTerms terms = editor.product().filter(chosen -> chosen.real() && chosen.product().sameInstrument(product)).map(PlanProduct::terms).orElse(null);
+        naming.run(() -> PlanDeeds.atTheBank(context, product, share, terms), found -> found.ifPresentOrElse(paper -> turnTo(paper, null), unknown), failure -> unknown.run());
+    }
+
+    /** The title names another security from now on, and with it the windows linked with this one. */
+    private void turnTo(Instrument security, Listing listing) {
+        // In a perspective that is not in front nobody has asked for anything, and the one in front would hear it.
+        if (!context.research().find(ActiveDesk.class).map(ActiveDesk::get).map(workspace::same).orElse(true)) return;
+        turns++;
+        workspace.turnTo(security, listing).whenComplete((result, failure) -> Platform.runLater(() -> {
+            turns--;
+            // What the user has asked this window for since then is newer than what the title says.
+            if (closed || turns > 0 || busy.isVisible() && wanted.leads()) return;
+            follow();
+            // The title goes on naming the other one; the plan stays all the same, because the user has asked for it.
+            if (result != null && !result.ok() && told != null && there() && !busy.isVisible() && !about(told)) say(result.message(), true);
+        }));
     }
 
     /** @return false when the prices it brings are in another currency than the plan */
@@ -514,20 +596,16 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     // ---- reading ----
 
     private void load(Wanted next) {
-        keep();
-        nameless = null;
-        underlying.show(null);
-        searchSoon.stop();
-        stopSearching();
-        sources.nothing();
+        leave();
         wanted = next;
-        if (next.instrument() == null && next.plan() != null && past != null && about(next.plan(), editor.basis().share()) && sameVenue(next.plan())) {
-            reading.invalidate();
-            show(next, new Loaded(past, editor.basis(), next.plan(), null, null));
+        Loaded known = known(next);
+        if (known != null) {
+            show(next, known);
             return;
         }
         busy.setVisible(true);
-        if (editor.basis() == null) empty.action(null, null).loading("Kurse werden gelesen …");
+        if (there()) slow.playFromStart();
+        else loading();
         boolean offline = Offline.is(context.connection());
         reading.run(() -> read(next), loaded -> {
             show(next, loaded);
@@ -538,17 +616,63 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         });
     }
 
+    /** What goes with the plan on screen ends, because another one comes. */
+    private void leave() {
+        reading.invalidate();
+        naming.invalidate();
+        nameless = null;
+        underlying.show(null);
+        searchSoon.stop();
+        stopSearching();
+        sources.nothing();
+    }
+
+    /** The plan on screen is not the one the title names, so it does not stay there while the other one is read. */
+    private void loading() {
+        show(false);
+        empty.action(null, null).loading("Kurse werden gelesen …");
+    }
+
+    /** The title names no security. */
+    private void nothing() {
+        leave();
+        slow.stop();
+        wanted = null;
+        busy.setVisible(false);
+        show(false);
+        empty.show(Icons.TICKET, "Noch kein Wert gewählt.").action(null, null);
+    }
+
+    /** Another plan about the share whose prices are here, or another product on it; null where something has to be read. */
+    private Loaded known(Wanted next) {
+        if (past == null || next.request() != null || next.fresh()) return null;
+        PlanBasis basis = editor.basis();
+        TradePlan plan = next.plan();
+        InstrumentRef product = null;
+        DerivativeTerms terms = null;
+        if (plan == null) {
+            ProductLink link = links().find(next.instrument());
+            if (!link.known() || link.terms().isEmpty() || !link.subject().sameAs(basis.share())) return null;
+            product = InstrumentRef.of(next.instrument());
+            terms = link.terms().get();
+            plan = kept(basis.share(), product, next.active()).orElse(null);
+        }
+        return plan == null || about(plan, basis.share()) && sameVenue(plan) ? new Loaded(past, basis, plan, product, terms) : null;
+    }
+
     /** What could not be read while nobody was logged in is read as soon as somebody is; what was entered stays. */
     private void login() {
         if (closed || wanted == null || busy.isVisible()) return;
-        PlanBasis basis = editor.basis();
+        PlanBasis basis = there() ? editor.basis() : null;
         if (basis != null && !basis.candles().isEmpty() && basis.price() != null) return;
         if (Offline.is(context.connection())) {
             if (basis == null && nameless == null) signedOut();
             return;
         }
         past = null;
-        load(wanted);
+        load(basis == null ? wanted : new Wanted(basis.share(), basis.listing(), null, editor.plan().orElse(null), editor.plan().isEmpty(), null, wanted.leads()));
+        // It is the same plan, only with prices.
+        slow.stop();
     }
 
     private void signedOut() {
@@ -611,11 +735,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         return desk.plans().plans().stream().sorted(Comparator.comparing((TradePlan plan) -> plan.current().createdAt()).reversed()).toList();
     }
 
-    private Optional<TradePlan> newest() {
-        return plansNewestFirst().stream().filter(plan -> plan.current().state() != ThesisState.CLOSED).findFirst();
-    }
-
     private void show(Wanted next, Loaded loaded) {
+        slow.stop();
+        // Whoever went on typing while the other one was read finds it again.
+        keep();
         busy.setVisible(false);
         past = loaded.past();
         offer = null;
@@ -640,10 +763,12 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         sources.about(loaded.basis(), loaded.past());
         events.prepare(loaded.basis().share());
         search();
+        if (next.leads()) name();
         if (!fits) say(OTHER_CURRENCY, true);
     }
 
     private void failed(Wanted next, Throwable failure) {
+        slow.stop();
         busy.setVisible(false);
         show(false);
         if (failure instanceof UnknownUnderlying unknown) {
@@ -659,6 +784,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** Whether there is something to plan with; otherwise a sentence says why not. */
     private void show(boolean there) {
+        if (!there) keep();
         body.setVisible(there);
         empty.setVisible(!there);
         planChip.setDisable(!there && desk.plans().plans().isEmpty());
@@ -672,7 +798,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     }
 
     private void refreshPrice() {
-        if (closed || editor.basis() == null || busy.isVisible() || getScene() == null || getScene().getWindow() == null || !getScene().getWindow().isShowing()) return;
+        if (closed || !there() || busy.isVisible() || getScene() == null || getScene().getWindow() == null || !getScene().getWindow().isShowing()) return;
         PlanBasis before = editor.basis();
         refreshing.run(() -> before.now(desk), latest -> {
             if (latest == before || editor.basis() != before) return;
@@ -684,7 +810,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     }
 
     private void profileChanged() {
-        if (closed || editor.basis() == null) return;
+        if (closed || !there()) return;
         editor.refresh(editor.basis(), profile());
         fill();
         search();
@@ -704,7 +830,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         Optional<PlanProducts.Wish> wish = editor.wish();
         if (closed || wish.isEmpty()) {
             offer = null;
-            if (editor.basis() != null) fill();
+            fill();
             return;
         }
         int mine = round;
@@ -725,7 +851,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** It is taken when it is about the same share. */
     private void lookUp(Instrument asProduct, InstrumentRef product) {
-        if (editor.basis() == null || editor.readOnly()) return;
+        if (!there() || editor.readOnly()) return;
         Instrument share = editor.basis().share();
         InstrumentRef about = InstrumentRef.of(share);
         if (product.sameInstrument(about)) {
@@ -733,7 +859,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             return;
         }
         looking.run(() -> links().await(asProduct, PATIENCE), link -> {
-            if (editor.basis() == null || !editor.basis().share().equals(share)) return;
+            if (!there() || !editor.basis().share().equals(share)) return;
             if (!link.product()) say(product.label() + " ist kein Papier auf " + share.name() + ".", true);
             else if (link.known() && !InstrumentRef.of(link.subject()).sameInstrument(about)) say(product.label() + " bezieht sich auf " + link.subject().name() + ".", true);
             else chooseProduct(product, link.terms().orElse(null));
@@ -742,9 +868,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** Buy exactly this one. */
     public void chooseProduct(InstrumentRef product, DerivativeTerms terms) {
-        if (editor.basis() == null || editor.readOnly()) return;
+        if (!there() || editor.readOnly()) return;
         editor.buy(product, terms);
         changed(true);
+        name();
     }
 
     // ---- what the user decides ----
@@ -777,7 +904,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** @param search whether another product may fit now */
     private void changed(boolean search) {
-        if (editor.basis() == null) return;
+        if (!there()) return;
         if (!summary.said().isEmpty()) summary.say("", false);
         fill();
         keepSoon.playFromStart();
@@ -791,7 +918,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** @return whether the plan is kept as it stands on screen */
     private boolean save() {
-        if (editor.basis() == null) return false;
+        if (!there()) return false;
         if (!editor.changed()) return editor.plan().isPresent();
         Optional<String> missing = editor.missing();
         if (missing.isPresent()) {
@@ -831,14 +958,14 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private void keep() {
         boolean waiting = keepSoon.getStatus() == Animation.Status.RUNNING;
         keepSoon.stop();
-        if (editor.basis() == null || editor.readOnly() || !waiting && editor.entries().isEmpty()) return;
+        if (!there() || editor.readOnly() || !waiting && editor.entries().isEmpty()) return;
         drafts.keep(draftKey(), editor.entries().orElse(null));
     }
 
     private MenuItem discard() {
         MenuItem item = new MenuItem("Eingaben verwerfen");
         item.setId("plan-discard");
-        item.setDisable(editor.basis() == null || editor.entries().isEmpty());
+        item.setDisable(!there() || editor.entries().isEmpty());
         item.setOnAction(event -> {
             keepSoon.stop();
             drafts.keep(draftKey(), null);
@@ -854,7 +981,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** Another window, an advisor or this one has kept a new version. */
     private void planChanged(TradePlan changed) {
-        if (closed || saving || editor.basis() == null) return;
+        if (closed || saving || !there()) return;
         if (editor.plan().isEmpty()) {
             // An advisor has just written the plan for this security: it takes the place of the proposals, never of the user's own entries.
             if (changed.versions().size() > 1 || !about(changed, editor.basis().share())) return;
@@ -935,14 +1062,15 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     private List<MenuItem> planMenu() {
         List<MenuItem> items = new ArrayList<>();
-        Instrument share = editor.basis() == null ? null : editor.basis().share();
+        Instrument share = there() ? editor.basis().share() : null;
         MenuItem fresh = new MenuItem(share == null ? "Neuer Plan" : "Neuer Plan für " + share.name());
         fresh.setId("plan-new");
         fresh.setMnemonicParsing(false);
         fresh.setDisable(share == null || editor.plan().isEmpty());
         fresh.setOnAction(event -> {
-            keep();
-            show(new Wanted(share, null, null, null, true, null), new Loaded(past, editor.basis(), null, null, null));
+            leave();
+            wanted = new Wanted(share, null, null, null, true, null, true);
+            show(wanted, new Loaded(past, editor.basis(), null, null, null));
         });
         items.add(fresh);
         List<TradePlan> plans = plansNewestFirst(), own = plans.stream().filter(plan -> share != null && about(plan, share)).toList();
@@ -983,10 +1111,9 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** Everything from the editor; called after every change, so it only sets what differs. */
     private void fill() {
+        if (closed || !there()) return;
         PlanBasis basis = editor.basis();
-        if (closed || basis == null) return;
         String unit = basis.currency();
-        title.set(basis.share().name() + " – Handelsplan");
         PlanMarks marks = editor.marks();
         BigDecimal in = editor.entry(), out = editor.stop(), goal = editor.target();
         boolean usable = !editor.readOnly() && !editor.falling();
@@ -1051,7 +1178,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     /** Fill the order ticket with a planned sale. Nothing is sent; the user decides there. */
     private void prepareSale(ExitPlanView.TicketRequest request) {
         String product = details.instrumentId().orElse("");
-        if (workspace == null || product.isEmpty()) {
+        if (product.isEmpty()) {
             say("Das Papier ist bei deiner Bank nicht gefunden, deshalb lässt sich die Order nicht vorbereiten.", true);
             return;
         }
@@ -1066,9 +1193,9 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         searchSoon.stop();
         keepSoon.stop();
         quiet.stop();
+        slow.stop();
         stopSearching();
-        workbench.activePlanProperty().removeListener(planChosen);
-        workbench.planRequestProperty().removeListener(planWanted);
+        workbench.planAskedProperty().removeListener(planWanted);
         if (context.accountOverview() != null) {
             context.accountOverview().portfolioProperty().removeListener(depotChanged);
             context.accountOverview().bankAccountProperty().removeListener(bankChanged);
@@ -1083,6 +1210,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         reading.close();
         refreshing.close();
         looking.close();
+        naming.close();
         deeds.close();
         sources.close();
         chart.close();

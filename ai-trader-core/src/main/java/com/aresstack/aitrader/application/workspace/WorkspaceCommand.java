@@ -16,7 +16,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * UI-independent user intentions. JavaFX, the integrated assistant and MCP issue the same
@@ -175,6 +174,20 @@ public sealed interface WorkspaceCommand {
 
         public static AssignInstrument of(String panelId, Instrument instrument, Listing listing) {
             return new AssignInstrument(panelId, instrument, listing, null);
+        }
+    }
+
+    /**
+     * A window turns to an instrument without the user naming it there: the order ticket back to an order begun, the
+     * trade plan to a plan opened from its menu, the strategies to the share of a menu elsewhere. Its chain stays as it
+     * is: a window that goes along with the others takes them with it, as a pick in a list does, one with a colour takes
+     * that colour along, and an unlinked one changes the instrument of its own.
+     *
+     * @param panelId the window; null outside of any, which speaks to the plainly linked ones
+     */
+    record TurnToInstrument(String panelId, Instrument instrument, Listing listing) implements WorkspaceCommand {
+        public TurnToInstrument {
+            Objects.requireNonNull(instrument, "instrument");
         }
     }
 

@@ -637,6 +637,7 @@ class LessonInProgramTest {
         });
         String mine = active(), search = hands.open("warrants", "DEMOA1");
         List<String> before = perspectives();
+        hands.set(search, "Ansicht", "Vorschläge");
         hands.set(search, "Kursziel", "+12 %");
         hands.set(search, "Bis wann", "6 Monate");
         await("the user's own search", () -> hands.value(search, "Kursziel").orElse("").contains("(+12 %)"));

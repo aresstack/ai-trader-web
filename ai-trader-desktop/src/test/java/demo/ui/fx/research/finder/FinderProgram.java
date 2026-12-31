@@ -107,7 +107,7 @@ abstract class FinderProgram {
     }
 
     static String text(String panel, String field) throws Exception {
-        return onFx(() -> view(panel).lookup("#" + field) instanceof TextField input ? input.getText() : ((Label) view(panel).lookup("#" + field)).getText());
+        return onFx(() -> view(panel).lookup("#" + field) instanceof SayField said ? said.says() : view(panel).lookup("#" + field) instanceof TextField input ? input.getText() : ((Label) view(panel).lookup("#" + field)).getText());
     }
 
     static void press(String panel, String button) throws Exception {

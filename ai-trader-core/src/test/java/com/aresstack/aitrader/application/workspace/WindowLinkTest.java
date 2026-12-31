@@ -335,6 +335,39 @@ class WindowLinkTest {
         assertEquals("BMW", shown(news), "the newer choice replaces the older one");
     }
 
+    /** The trade plan does it when the user opens another plan in it: nobody named an instrument there. */
+    @Test void aWindowThatTurnsToAnInstrumentKeepsItsChain() {
+        start();
+        String company = side(PanelKind.COMPANY);
+        String plan = run(OpenPanel.of(PanelKind.TRADE_PLAN)).reference();
+        run(SelectInstrument.of("A", sap, sapEtr));
+        run(new TurnToInstrument(plan, eon, eonFra));
+        assertTrue(panel(plan).followsFocus());
+        assertEquals(eonFra, state().selectionOf(plan).orElseThrow().listing());
+        assertEquals("EOAN", shown(company), "a linked one takes the others along");
+        run(SelectInstrument.of("A", sap, sapEtr));
+        assertEquals("SAP", shown(plan), "and goes along with the next pick again");
+
+        run(new LinkPanel(plan, null));
+        run(new TurnToInstrument(plan, bmw, null));
+        assertFalse(panel(plan).linked());
+        assertEquals("BMW", shown(plan));
+        run(SelectInstrument.of("A", sap, sapEtr));
+        assertEquals(List.of("BMW", "SAP"), List.of(shown(plan), shown(company)));
+
+        String chart = chart(sap, sapEtr);
+        run(new LinkPanel(chart, YELLOW.id()));
+        run(new LinkPanel(plan, YELLOW.id()));
+        assertEquals("SAP", shown(plan));
+        run(new TurnToInstrument(plan, eon, null));
+        assertEquals(YELLOW, panel(plan).colour().orElseThrow());
+        assertEquals(List.of("EOAN", "EOAN"), List.of(shown(plan), shown(chart)), "the whole colour turns");
+
+        run(new TurnToInstrument(null, bmw, null));
+        assertEquals(List.of("BMW", "EOAN", "EOAN"), List.of(shown(company), shown(plan), shown(chart)), "from outside of a window it is for the linked ones");
+        assertFalse(bus.execute(new TurnToInstrument("gone", sap, null)).join().ok());
+    }
+
     @Test void unlinkingCanAlsoKeepWhatIsShown() {
         start();
         String chart = chart(sap, sapEtr);

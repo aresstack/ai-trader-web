@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -187,13 +188,22 @@ final class PlanDeeds {
         }
         DerivativeTerms terms = editor.product().map(product -> product.terms()).orElse(null);
         String name = editor.product().map(product -> product.name()).filter(text -> !text.isBlank()).orElse(planned.product().label());
-        looking.run(() -> {
-            Optional<Instrument> found = context.trading().data().instrument(planned.product());
-            // Whoever trades the product later finds the way back to the share.
-            found.ifPresent(product -> context.research().find(ProductLinks.class).ifPresent(links -> links.learn(product, share, terms)));
-            return found;
-        }, found -> found.ifPresentOrElse(product -> then.accept(new Purchase(planned, product, null, stake)),
+        looking.run(() -> atTheBank(context, planned.product(), share, terms), found -> found.ifPresentOrElse(product -> then.accept(new Purchase(planned, product, null, stake)),
                 () -> say.accept(name + " ist bei deiner Bank gerade nicht zu finden.", true)), failure -> say.accept("Deine Bank antwortet gerade nicht.", true));
+    }
+
+    /**
+     * What a plan buys, as the broker knows it. Blocking.
+     *
+     * @param share what the plan is about; whoever comes across the product later finds the way back to it
+     * @param terms {@code null} while nobody knows them
+     */
+    static Optional<Instrument> atTheBank(DesktopContext context, InstrumentRef product, Instrument share, DerivativeTerms terms) {
+        Optional<Instrument> found = context.trading().data().instrument(product);
+        if (!product.sameInstrument(InstrumentRef.of(share))) {
+            found.ifPresent(paper -> context.research().find(ProductLinks.class).ifPresent(links -> links.learn(paper, share, terms)));
+        }
+        return found;
     }
 
     private void practise(Purchase purchase) {

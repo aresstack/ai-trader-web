@@ -237,7 +237,7 @@ class SecReportsTest {
         assertEquals(Instant.parse("2026-03-09T21:05:00Z"), items.get(0).publishedAt());
         assertEquals("DEMO", items.get(0).links().get(0).key());
         assertEquals("Demo Test Corp: Quartalsbericht 10-Q", items.get(1).title());
-        assertThrows(NotCovered.class, () -> news.marketNews(CLOCK.instant()), "no announcement is about the market as a whole, which is no failure either");
+        assertThrows(NotCovered.class, () -> news.marketNews(CLOCK.instant()), "no announcement is about the market as a whole");
         assertThrows(IllegalStateException.class, () -> news.companyNews("NOPE", CLOCK.instant()));
     }
 }

@@ -197,6 +197,12 @@ Bereitet ein anderes Fenster eine Order vor, nennt `PrepareOrder` das Papier gle
 hat, behält ihre Kette und nimmt die mit ihr verknüpften Fenster mit. Erst dann bekommt sie Stückzahl und Preis
 (`OrderDraftPrepared`), so stehen diese nie neben einem anderen Papier.
 
+**Der Handelsplan** (`TradePlanView`) handelt von dem Wert, den sein Titel nennt: einer Aktie, einem Index oder einem Schein darauf,
+den der Plan dann kauft. Kommt dort ein anderer Wert hin, erscheint der Plan, den es zu ihm schon gibt, sonst ein neuer. Umgekehrt
+nimmt ein Plan, den der Nutzer in diesem Fenster oder aus einem anderen öffnet, den Titel und die verknüpften Fenster mit. So geht
+jedes Fenster vor, das von sich aus zu einem anderen Wert wechselt: `workspace.turnTo(…)` (`TurnToInstrument`) lässt seine Kette, wie
+sie ist. Nur wer den Wert im Titel selbst nennt, löst damit ein verknüpftes Fenster.
+
 **Zweite Stufe: Ort und Branche.** Fenster mit Listen teilen auch, worauf sie eingegrenzt sind: auf ein Land, eine Region oder einen
 Index, und auf eine Branche (`MarketScope`). Wählt der Nutzer in einem Fenster „Japan“, zeigen alle Fenster mit derselben Kette nur noch
 Japan, soweit sie das können (`PanelKind.narrowedBy()`).
@@ -247,6 +253,7 @@ kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 | Instrument im Titel eingeben oder hineinziehen | ein verknüpftes Fenster wird unverknüpft, ein unverknüpftes wechselt sein Instrument, bei einer Farbe wechselt die ganze Farbe | `AssignInstrument(panelId, …)` |
 | Doppelklick oder Enter in einer Liste, die andere Fenster steuert | der Wert geht an alle Fenster mit der Kette der Liste | `PickInstrument` |
 | in einer Liste Land, Region, Index oder Branche wählen | alle Listen mit derselben Kette zeigen nur noch das | `ShowPlace`, `ShowBranch` |
+| einen anderen Plan oder die angefangene Order öffnen, „Strategien prüfen“ im Menü eines Werts | das Fenster geht zu diesem Wert, behält seine Kette und nimmt die mit ihr verknüpften Fenster mit | `TurnToInstrument(panelId, …)` |
 | Treffer der Suche, „Im neuen Chart zeigen“ im Menü einer Zeile | neuer Chart mit eigenem Instrument (durchgestrichene Kette) an dem Platz, der zu Charts passt | `OpenInstrumentPanel.of(CHART, …)` |
 | Doppelklick auf einen Handelsplatz | neuer Chart an genau diesem Platz; er behält ihn auch nach einem Neustart (`Selection.venueChosen`) | `OpenInstrumentPanel.at(CHART, …)` |
 | Kette ohne Farbe wählen | das Fenster mit dem Fokus behält sein Instrument, bis anderswo etwas gewählt wird; ein anderes zeigt, was die verknüpften Fenster zeigen | `LinkPanel(panelId, FOKUS)` |
@@ -286,6 +293,7 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `SelectInstrument` | `group`, `instrumentId` oder `listingId`, optional `source` | setzt Auswahl der Gruppe; Listing wird nach `SelectionDefaults` ergänzt |
 | `SelectListing` | `group`, `listingId` | wechselt Handelsplatz der Gruppe |
 | `PickInstrument` | `panelId` der Liste, Instrument und optional `listing`, `chart` | gibt einen Wert dorthin, wohin die Kette der Liste führt; `chart` sagt, ob ein Chart ihn zeigen soll: `NONE`, `THERE` (einer soll da sein) oder `IN_FRONT` |
+| `TurnToInstrument` | `panelId` oder null, `instrument`, `listing` | ein Fenster wechselt von sich aus zu einem Instrument; ohne Farbe gilt es für alle verknüpften, mit Farbe für die Farbe, durchgestrichen nur für das Fenster |
 | `ShowPlace` / `ShowBranch` | `panelId`, `place` oder `branch`, null für alles | grenzt die Listen mit derselben Kette ein, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster) |
 | `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
 | `ClosePanel` | `panelId` | |

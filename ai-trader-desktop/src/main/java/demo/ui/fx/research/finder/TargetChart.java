@@ -302,13 +302,16 @@ final class TargetChart extends Region implements Presentable {
         targetText.setText(OpinionText.level(price, picture.now(), picture.currency()) + " · " + OpinionText.shortDay(picture.today().plusDays(days)).substring(0, 6));
         double wide = Math.ceil(targetText.prefWidth(-1));
         boolean above = targetY > HEAD + LINE + 12;
-        place(targetText, Math.min(targetX - wide / 2, width - EDGE - wide), above ? targetY - LINE - 9 : targetY + 9, width);
+        double targetLeft = Math.min(targetX - wide / 2, width - EDGE - wide), targetTop = above ? targetY - LINE - 9 : targetY + 9;
+        place(targetText, targetLeft, targetTop, width);
         nowText.setText(OpinionText.price(picture.now(), picture.currency()));
-        // At the right edge, on the side the target is not on; on the other one where the stop is in the way there.
-        boolean below = targetY <= y(now);
-        double stopAt = stopped ? y(stop.doubleValue()) : Double.NaN, side = below ? y(now) + 1 : y(now) - LINE - 1, other = below ? y(now) - LINE - 1 : y(now) + 1;
-        boolean taken = stopped && stopAt > side - 4 && stopAt < side + LINE + 4, free = Math.abs(targetY - y(now)) > LINE + 8 || targetX < width - 80;
-        place(nowText, width - EDGE - Math.ceil(nowText.prefWidth(-1)), taken && free ? other : side, width);
+        // At the right edge, on the side the target is not on; on the other one where something is in the way there.
+        double nowLeft = width - EDGE - Math.ceil(nowText.prefWidth(-1)), below = y(now) + 1, over = y(now) - LINE - 1;
+        double first = targetY <= y(now) ? below : over, second = first == below ? over : below;
+        int one = inTheWay(first, nowLeft, targetTop, targetLeft + wide), two = inTheWay(second, nowLeft, targetTop, targetLeft + wide);
+        place(nowText, nowLeft, two < one ? second : first, width);
+        // Two texts on top of each other can be read by nobody, and the line itself stays.
+        nowText.setVisible(Math.min(one, two) < 2);
         List<Close> past = past();
         from.setText(past.isEmpty() ? "" : MONTH.format(past.getFirst().day()));
         middle.setText("heute");
@@ -316,6 +319,16 @@ final class TargetChart extends Region implements Presentable {
         place(from, 2, ground + 1, width);
         place(middle, nowX - middle.prefWidth(-1) / 2, ground + 1, width);
         place(to, Math.max(nowX + 24, targetX - to.prefWidth(-1) / 2), ground + 1, width);
+    }
+
+    /** What stands where the present price is to be written: 2 another text or the target itself, 1 the line of the stop, 0 nothing. */
+    private int inTheWay(double top, double left, double targetTop, double targetRight) {
+        double targetY = handle.getCenterY();
+        boolean text = targetRight > left - 4 && Math.abs(targetTop - top) < LINE, point = handle.getCenterX() > left - 8 && targetY > top - 6 && targetY < top + LINE + 6;
+        boolean written = stop != null && stopText.getLayoutX() + stopText.prefWidth(-1) > left - 4 && Math.abs(stopText.getLayoutY() - top) < LINE;
+        if (text || point || written) return 2;
+        double stopAt = stop == null ? Double.NaN : y(stop.doubleValue());
+        return stopAt > top - 4 && stopAt < top + LINE + 4 ? 1 : 0;
     }
 
     private void course(double nowX, double now) {

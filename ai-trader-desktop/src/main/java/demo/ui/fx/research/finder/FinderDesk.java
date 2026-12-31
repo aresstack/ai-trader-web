@@ -60,7 +60,7 @@ import java.util.function.Consumer;
  */
 public final class FinderDesk {
     /** What the windows show of all this, by its name there; it comes back with {@link #rehearse} and need not be set again. */
-    public static final Set<String> SETTINGS = Set.of("Ich erwarte: Die Aktie", "Kursziel", "Bis wann", "Stopp", "Produktart", "Emittent");
+    public static final Set<String> SETTINGS = Set.of("Ich erwarte: Die Aktie", "Kursziel", "Kursziel in", "Bis wann", "Stopp", "Stopp in", "Produktart", "Emittent");
     private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", LIST = "list.";
     /** Answers that are there at once when the user comes back to a share. */
     private static final int REMEMBERED = 60;

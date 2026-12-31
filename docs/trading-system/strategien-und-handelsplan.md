@@ -110,6 +110,15 @@ schon sinnvoll eingetragen; fertig ist der Plan, sobald in Schritt 1 ein Satz st
 steht immer daneben (schmale Fenster: darunter): Risiko, Chance, Gewinnschwelle, Gebühren und höchstens drei
 Warnhinweise. Aus jedem Fenster führt der Rechtsklick „Handelsplan“ her.
 
+Zu welchem Wert der Plan gehört, steht wie überall im Titel, mit Kette, Kürzel und Suche
+([Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster)):
+
+- Ein anderer Wert im Titel bringt den Plan, den es zu ihm schon gibt, sonst einen neuen. Was noch nicht gespeichert war, steht
+  beim Zurückkommen wieder da.
+- Steht dort ein Schein, geht es um seine Aktie, und der Plan kauft diesen Schein.
+- Ein Plan aus der Auswahl oben links nimmt den Titel und die verknüpften Fenster mit, ebenso einer, den ein anderes Fenster öffnet.
+- In der Liste der Produkte legt ein Klick fest, was der Plan kauft. Erst ein Doppelklick zeigt das Papier auch in den anderen Fenstern.
+
 | Schritt | Inhalt |
 |---|---|
 | Idee | ein Satz und die Haltedauer. Ein Klick in das leere Feld bietet an, was bekannt ist: Handelsideen, Rücksetzer, Kaufsignale, Kursverlauf, Nachrichten |

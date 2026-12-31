@@ -10,10 +10,11 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.text.Text;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * One part of the sentence the user says about a share, typed the way one says it: "212", "+10 %", "3 Monate". It shows
- * what came of it, e.g. "212 $ (+10 %)", in a quiet colour while the program filled it in by itself. Enter or leaving
+ * One part of the sentence the user says about a share, typed the way one says it: "212", "+10 %", "3 Monate". It holds
+ * only what the user says; what the program assumes and works out stands beside it. Enter or leaving
  * the field takes the entry, Escape goes back; whatever cannot be read stays, with the reason below the field.
  */
 final class SayField extends TextField {
@@ -26,6 +27,7 @@ final class SayField extends TextField {
     private final Tooltip reason = new Tooltip();
     private String shown = "";
     private boolean own;
+    private Supplier<String> meaning;
 
     /**
      * @param width the least width; a longer entry gets the room it needs
@@ -61,6 +63,17 @@ final class SayField extends TextField {
             selectAll();
             event.consume();
         });
+    }
+
+    /** What the entry means together with what stands beside it, for whoever only reads it. */
+    void reads(Supplier<String> whole) {
+        meaning = whole;
+        AdvisorMay.means(this, whole);
+    }
+
+    /** The same as one reads it in the window, e.g. "225 $ (+10 %)". */
+    String says() {
+        return meaning == null ? getText() : meaning.get();
     }
 
     /**
