@@ -65,6 +65,10 @@ public final class FinderChoices {
         return before;
     }
 
+    synchronized boolean isShown() {
+        return shown != null;
+    }
+
     /** All that is chosen. */
     synchronized Map<String, String> all() {
         return Map.copyOf(shown == null ? values : shown);

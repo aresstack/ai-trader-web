@@ -21,7 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * The criteria "Alle Kriterien" begins with, per finder and product type, e.g. "Call · 3 Monate bis 1 Jahr" for
+ * The criteria the whole list begins with, per finder and product type, e.g. "Call · 3 Monate bis 1 Jahr" for
  * warrants. Kept from the menu of the window ("Kriterien als Standard merken"), listed and forgotten in the settings.
  * Persisted as {@code finder-defaults.json}; one instance for all panels like the other settings holders.
  */

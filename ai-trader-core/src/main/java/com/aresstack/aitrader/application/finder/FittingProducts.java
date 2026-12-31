@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
@@ -53,6 +54,11 @@ public interface FittingProducts {
      */
     default Result value(Request request, List<Picked> products) {
         return new Result(request, State.FAILED, null, Map.of(), null, List.of(), null, "", 0, 0, "Das lässt sich hier nicht berechnen.", null);
+    }
+
+    /** A product by its WKN or ISIN, also one the provider's lists do not have. Blocks. */
+    default Numbered numbered(InstrumentRef number) {
+        return Numbered.missing("Das lässt sich hier nicht nachschlagen.");
     }
 
     /** Issuers the provider offers to choose from, as far as its forms were read. */
@@ -169,6 +175,20 @@ public interface FittingProducts {
         /** A row of the provider's list, with the terms that were read from it. */
         public static Picked of(DerivativeHit hit, DerivativeTerms terms, Instant at) {
             return new Picked(terms, FinderRows.bid(hit).orElse(null), FinderRows.ask(hit).orElse(null), hit.url(), at);
+        }
+    }
+
+    /**
+     * What a WKN or ISIN stands for.
+     *
+     * @param hit        the provider's row of it, or the same made from the product's own page; {@code null} when nobody knows it
+     * @param underlying what moves it; {@code null} while that is not known for certain
+     * @param listed     whether the provider's finder has it
+     * @param message    why there is nothing, a sentence for the user
+     */
+    record Numbered(DerivativeHit hit, ProductFamily family, Instrument underlying, boolean listed, String source, String message) {
+        static Numbered missing(String why) {
+            return new Numbered(null, null, null, false, "", why);
         }
     }
 

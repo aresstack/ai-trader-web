@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 
 import java.time.Clock;
@@ -38,6 +39,7 @@ public final class ProductSearch implements FittingProducts {
     private final FinderRows finder;
     private final SearchRun.Sources sources;
     private final ProductQuotes quotes;
+    private final ProductByNumber numbers;
     /** Newest first. */
     private final Deque<Search> searches = new ArrayDeque<>();
     private boolean working;
@@ -65,6 +67,7 @@ public final class ProductSearch implements FittingProducts {
         UnderlyingReader reader = new UnderlyingReader(data, rates, venues, clock);
         this.sources = new SearchRun.Sources(new Markets(reader, clock), reader, this.finder, new ProductEvaluation(derivatives, reader, clock), patience, clock);
         this.quotes = new ProductQuotes(data, clock);
+        this.numbers = new ProductByNumber(finder, data, derivatives, quotes, clock);
     }
 
     /** One search and who wants to hear of it. */
@@ -132,6 +135,10 @@ public final class ProductSearch implements FittingProducts {
             run.fail("Die Berechnung ist an einem Fehler gescheitert.");
             return run.result();
         }
+    }
+
+    @Override public Numbered numbered(InstrumentRef number) {
+        return numbers.find(number);
     }
 
     @Override public List<String> issuers() {

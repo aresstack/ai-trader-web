@@ -1,6 +1,7 @@
 package demo.ui.fx.research.finder;
 
 import com.aresstack.aitrader.application.DerivativeFinder;
+import com.aresstack.aitrader.application.finder.FittingProducts.Numbered;
 import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
@@ -53,6 +54,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The provider's own finder with every criterion he has, for the share of the window. The list is there as soon as the
@@ -84,6 +86,8 @@ public final class CriteriaView extends Region implements AutoCloseable {
     private final CriteriaForm form;
     private final ScrollPane criteria;
     private final TypeBox types;
+    /** The one product somebody has a number of; while there is one nothing else counts. */
+    private final CriteriaField code = CriteriaField.number("WKN, ISIN");
     private final CompactComboBox<About> about = new CompactComboBox<>(About::name);
     private final Label says = new Label(), status = new Label();
     private final ProgressIndicator turning = new ProgressIndicator();
@@ -99,6 +103,8 @@ public final class CriteriaView extends Region implements AutoCloseable {
     private List<FinderOption> candidates = List.of();
     private boolean everywhere, filling, working, again, anyway, waiting, closed;
     private int number = 1;
+    /** What the number stands for; null as long as none is looked for or it is not known. */
+    private Numbered one;
     private FinderResultPage page;
 
     public CriteriaView(FinderKind kind, FinderDesk desk, FxWorkspace workspace) {
@@ -122,6 +128,13 @@ public final class CriteriaView extends Region implements AutoCloseable {
             if (!filling && chosen != null) take(chosen);
         });
         form.begin("Basiswert", about);
+        code.setId("criteria-code");
+        code.setOnChanged(() -> {
+            one = null;
+            words();
+            begin();
+        });
+        form.begin("WKN, ISIN", code);
         form.setOnChanged(this::changed);
         form.unfold(memory.further());
         form.setOnUnfolded(shown -> {
@@ -189,8 +202,9 @@ public final class CriteriaView extends Region implements AutoCloseable {
         share = next;
         candidates = List.of();
         offer();
-        if (sheet != null) form.show(sheet, aboutShare(), form.values());
+        if (sheet != null) form.show(sheet, aboutShare(), held());
         if (everywhere) return;
+        anyNumber();
         // The hits of another share would be read as those of this one.
         page = null;
         number = 1;
@@ -209,10 +223,32 @@ public final class CriteriaView extends Region implements AutoCloseable {
         offer();
         if (sheet == null) return;
         types.show(sheet);
-        form.show(sheet, aboutShare(), other.form.values());
+        form.show(sheet, aboutShare(), held(other.form.values()));
         issuer = other.issuer;
         words();
         later(CHOICE_PAUSE);
+    }
+
+    /** What is set, as it holds for what the search is about now: a strike belongs to one share and is back when the share is. */
+    private Map<String, String> held() {
+        return held(form.values());
+    }
+
+    private Map<String, String> held(Map<String, String> values) {
+        Map<String, String> held = FormLine.withoutLevels(values);
+        held.putAll(memory.levels(type(), scope()));
+        return held;
+    }
+
+    /** What strikes and barriers are kept for. */
+    private String scope() {
+        return aboutShare() ? InstrumentRef.of(share).key() : "";
+    }
+
+    /** Back from the one product to the list. */
+    private void anyNumber() {
+        one = null;
+        if (!code.value().isEmpty() || !code.getText().isEmpty()) code.show("");
     }
 
     private boolean aboutShare() {
@@ -235,12 +271,15 @@ public final class CriteriaView extends Region implements AutoCloseable {
         everywhere = wanted.all();
         if (wanted.option() != null) desk.named(kind, share, wanted.option());
         offer();
-        if (sheet != null) form.show(sheet, aboutShare(), form.values());
+        anyNumber();
+        if (sheet != null) form.show(sheet, aboutShare(), held());
+        words();
         begin();
     }
 
     private void changed() {
-        memory.values(type(), form.values());
+        anyNumber();
+        memory.values(type(), scope(), form.values());
         // Whose products the user wants is said once for all searches; the other tabs stay as they are.
         form.issuer().filter(chosen -> !chosen.equals(issuer)).ifPresent(chosen -> {
             issuer = chosen;
@@ -268,6 +307,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
 
     void reset() {
         if (sheet == null) return;
+        anyNumber();
         form.set(standard());
         sort = "";
         memory.sort(type(), sort);
@@ -333,6 +373,16 @@ public final class CriteriaView extends Region implements AutoCloseable {
             finder.knownForm(kind, type).ifPresentOrElse(this::opened, () -> work(() -> finder.form(kind, type), this::opened));
             return;
         }
+        if (!code.value().isEmpty()) {
+            String wanted = code.value();
+            anyway = false;
+            if (one == null) hits.loading("„" + wanted + "“ wird gesucht …");
+            status.setText("");
+            work(() -> desk.products().numbered(wanted.length() == 12 ? new InstrumentRef("", "", wanted, "") : InstrumentRef.ofWkn(wanted, "")), found -> {
+                if (!again && wanted.equals(code.value())) show(wanted, found);
+            });
+            return;
+        }
         if (share == null && !everywhere) {
             hits.choose("Zu welcher Aktie suchst du ein Produkt?").action(About.ALL.name(), () -> take(About.ALL));
             status.setText("");
@@ -341,7 +391,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
         if (aboutShare() && named() == null) {
             if (!candidates.isEmpty()) return;
             Instrument wanted = share;
-            work(() -> finder.underlying(kind, wanted).map(List::of).orElseGet(() -> finder.underlyings(kind, wanted.name())), found -> named(wanted, found));
+            work(() -> finder.underlying(kind, wanted).map(List::of).orElseGet(() -> finder.candidates(kind, wanted)), found -> named(wanted, found));
             return;
         }
         FinderQuery query = query();
@@ -382,7 +432,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
         filling = false;
         sort = memory.sort(type());
         form.show(sheet, aboutShare(), Map.of());
-        form.set(memory.values(type()).map(values -> form.from(desk.issuerInForms(), values)).orElseGet(this::standard));
+        form.set(memory.values(type(), scope()).map(values -> form.from(desk.issuerInForms(), values)).orElseGet(this::standard));
         issuer = form.issuer().orElse("");
         words();
         requestLayout();
@@ -435,8 +485,10 @@ public final class CriteriaView extends Region implements AutoCloseable {
         }
         page = found;
         if (found.hits().isEmpty()) {
-            var nothing = hits.nothing(Icons.SEARCH, aboutShare() ? "Zu diesen Kriterien gibt es auf " + share.name() + " nichts." : "Zu diesen Kriterien gibt es nichts.");
-            if (!form.is(standard())) nothing.action("Zurücksetzen", this::reset);
+            String about = aboutShare() ? " auf " + share.name() : "", set = String.join(" · ", set());
+            boolean limited = !form.says().isEmpty();
+            var nothing = hits.nothing(Icons.SEARCH, limited ? "Zu diesen Kriterien gibt es" + about + " nichts:\n" + set : "comdirect führt" + about + " gerade nichts.");
+            if (limited) nothing.action("Zurücksetzen", this::open);
         } else {
             hits.show(found);
         }
@@ -446,6 +498,46 @@ public final class CriteriaView extends Region implements AutoCloseable {
         status.setMinWidth(USE_PREF_SIZE);
         status.setText((found.hits().isEmpty() ? "" : count + " Treffer · ") + (today ? TIME : DAY_AND_TIME).format(at.atZone(desk.clock().getZone())));
         status.setTooltip(new Tooltip("Stand der Preise, von " + found.source() + ". Die Liste lädt von selbst neu, sobald sie älter als fünf Minuten ist."));
+    }
+
+    /** The one product with this number, and whether the provider's list has it. */
+    private void show(String wanted, Numbered found) {
+        one = found;
+        page = null;
+        if (found.hit() == null) {
+            one = null;
+            hits.nothing(Icons.SEARCH, "„" + wanted + "“ wurde nicht gefunden.")
+                    .reason(hand.online() ? found.message() : "Ohne Anmeldung lässt sich eine WKN nicht nachschlagen.").action("Ganze Liste", this::wholeList);
+            return;
+        }
+        FinderQuery asked = new FinderQuery(found.family().finder().orElse(kind), found.family().finder().filter(kind::equals).isPresent() ? sheet.productType() : "", Map.of("WKN", wanted), 1, "");
+        page = new FinderResultPage(asked, List.copyOf(found.hit().cells().keySet()), Map.of(), "", List.of(found.hit()), 1, 1, 1, desk.clock().instant(), found.source(), "", null);
+        hits.show(page);
+        hits.table().getSelectionModel().select(0);
+        List<String> parts = new ArrayList<>();
+        Instrument about = found.underlying();
+        if (about != null && (share == null || !InstrumentRef.of(about).sameInstrument(InstrumentRef.of(share)))) parts.add("auf " + about.name());
+        if (!found.listed()) parts.add("fehlt in der Liste von comdirect");
+        parts.add(TIME.format(page.collectedAt().atZone(desk.clock().getZone())));
+        String text = String.join(" · ", parts);
+        problem(text);
+        status.setTooltip(new Tooltip(found.listed() ? "Aus der Liste von " + found.source() + "." : "Die Suche von comdirect führt dieses Papier nicht. Die Angaben sind von seiner eigenen Seite."));
+    }
+
+    private void wholeList() {
+        anyNumber();
+        words();
+        ask();
+    }
+
+    /** Takes back what limits the list; where that is only what the user always begins with, this as well. */
+    private void open() {
+        if (!form.is(standard())) {
+            reset();
+            return;
+        }
+        form.set(Map.of());
+        changed();
     }
 
     private void failed(String reason) {
@@ -494,11 +586,13 @@ public final class CriteriaView extends Region implements AutoCloseable {
 
     /** What is set, for the line that stays when the criteria are folded away. */
     private void words() {
-        List<String> parts = set();
-        if (everywhere) parts.addFirst(About.ALL.name());
+        boolean numbered = !code.value().isEmpty();
+        List<String> parts = numbered ? new ArrayList<>(List.of(code.value())) : set();
+        if (everywhere && !numbered) parts.addFirst(About.ALL.name());
+        form.aside(numbered);
         says.setText(parts.isEmpty() ? "Ohne Einschränkung" : String.join(" · ", parts));
         says.setTooltip(new Tooltip(String.join("\n", says.getText().split(" · "))));
-        boolean standard = form.isEmpty() || form.is(standard()) && !(everywhere && share != null);
+        boolean standard = !numbered && (form.isEmpty() || form.is(standard()) && !(everywhere && share != null));
         reset.setVisible(!standard);
         reset.setManaged(!standard);
     }
@@ -551,9 +645,9 @@ public final class CriteriaView extends Region implements AutoCloseable {
         chart.setOnAction(event -> chart());
         compare.setOnAction(event -> {
             List<DerivativeHit> several = hits.several();
-            if (!several.isEmpty()) desk.compare(workspace, kind, subject(), several, page.collectedAt(), this::problem);
+            if (!several.isEmpty()) desk.compare(workspace, kind(), subject(), several, page.collectedAt(), this::problem);
         });
-        plan.setOnAction(event -> hits.selected().ifPresent(hit -> TradingActions.takeProduct(desk.context(), workspace, kind, hit, subject(), this::problem)));
+        plan.setOnAction(event -> hits.selected().ifPresent(hit -> TradingActions.takeProduct(desk.context(), workspace, kind(), hit, subject(), this::problem)));
         open.setOnAction(event -> hits.selected().ifPresent(hit -> MarketIntelUi.browse(hit.url())));
         menu.getItems().addAll(buy, chart, compare, plan, InstrumentActions.place(), new SeparatorMenuItem(), open);
         menu.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING, event -> {
@@ -577,11 +671,16 @@ public final class CriteriaView extends Region implements AutoCloseable {
 
     /** What moves the hits, as far as it is known for certain; null when they are about all kinds of underlyings. */
     private Instrument subject() {
-        return aboutShare() ? share : null;
+        return one != null ? one.underlying() : aboutShare() ? share : null;
+    }
+
+    /** Of which finder the hits are; a number may be that of a product the other window is for. */
+    private FinderKind kind() {
+        return page == null ? kind : page.query().kind();
     }
 
     private HandOver.Paper paper(DerivativeHit hit) {
-        DerivativeTerms terms = desk.context().trading().derivatives().terms(kind, hit).map(read -> UnderlyingLink.attach(read, subject())).orElse(null);
+        DerivativeTerms terms = desk.context().trading().derivatives().terms(kind(), hit).map(read -> UnderlyingLink.attach(read, subject())).orElse(null);
         return HandOver.Paper.of(hit, terms);
     }
 
@@ -591,7 +690,9 @@ public final class CriteriaView extends Region implements AutoCloseable {
         MenuItem save = new MenuItem("Kriterien als Standard merken"), forget = new MenuItem("Standard vergessen"), back = new MenuItem(RESET);
         save.setDisable(sheet == null);
         save.setOnAction(event -> {
-            FinderDefaults.get().save(kind, type(), form.values(), String.join(" · ", set()));
+            // A strike in dollars says nothing about the next share.
+            String said = form.saysForEveryShare(), sort = types.getValue() == null ? "" : types.getValue().label();
+            FinderDefaults.get().save(kind, type(), FormLine.withoutLevels(form.values()), String.join(" · ", Stream.of(sort, said).filter(part -> !part.isEmpty()).toList()));
             words();
         });
         forget.setDisable(sheet == null || saved().isEmpty());

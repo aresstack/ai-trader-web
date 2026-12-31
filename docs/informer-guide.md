@@ -88,11 +88,11 @@ Anmeldung sehen, ob eine Seite anders aussieht als angenommen.
 
 ## Optionsschein- und Zertifikatefinder
 
-Die Fenster „Optionsscheine“ und „Zertifikate“ öffnen sich mit der Suche nach der eigenen Erwartung. Der Trichter „Alle
-Kriterien“ in der Titelleiste zeigt stattdessen jedes Kriterium der Bank und ihre Trefferliste. Beides beschreibt
+Die Fenster „Optionsscheine“ und „Zertifikate“ öffnen sich mit jedem Kriterium der Bank und ihrer Trefferliste. Rechts
+neben den Reitern führt „Vorschläge“ zur Suche nach der eigenen Erwartung. Beides beschreibt
 [Optionsscheine und Zertifikate finden](oberflaeche/derivate-finden.md).
 
-![Alle Kriterien](screenshots/finder-warrants-metal.png)
+![Ganze Liste](screenshots/finder-warrants-metal.png)
 
 Die Suche braucht keine Anmeldung. Für Kurse, Charts, Watchlist und Order ist die Brokerverbindung nötig; ein Schein, den der
 Broker nicht kennt, wird als solcher gemeldet.
