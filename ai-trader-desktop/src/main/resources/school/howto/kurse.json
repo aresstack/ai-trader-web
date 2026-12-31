@@ -445,9 +445,9 @@
   {
     "id": "watchlist-anlegen",
     "question": "Wie lege ich eine zweite Watchlist an?",
-    "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen"],
+    "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen", "Watchlist vom Berater anlegen lassen"],
     "window": "watchlist",
-    "answer": "Klick in der Watchlist auf die drei Punkte und dann auf „Neue Watchlist …“. Umbenennen und Löschen stehen im selben Menü.\nZwischen den Listen wechselst du oben mit der Auswahl.",
+    "answer": "Klick in der Watchlist auf die drei Punkte und dann auf „Neue Watchlist …“. Umbenennen und Löschen stehen im selben Menü.\nZwischen den Listen wechselst du oben mit der Auswahl.\nEin Berater legt dir auch eine fertige Liste an, etwa auf die Bitte „Leg eine Liste mit den zehn größten Chipherstellern an“.",
     "steps": [
       {"say": "Das Menü mit den drei Punkten legt Listen an und räumt sie auf.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
     ],

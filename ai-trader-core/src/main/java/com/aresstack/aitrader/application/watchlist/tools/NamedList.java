@@ -49,12 +49,14 @@ public record NamedList(Watchlist list, SmartList automatic, boolean standard) {
         return !list.entriesOf(entry.listing().instrumentId(), entry.isin()).isEmpty();
     }
 
-    /** "„Tech“ (8 Werte, Standardliste)". */
+    /** "„Tech“ (8 Werte, Standardliste)". A list that fills itself does so only once somebody looks at it; until then nothing is said about how much is on it. */
     String brief(boolean front) {
         int count = list.entries().size();
-        List<String> parts = new ArrayList<>(List.of(count == 0 ? "leer" : count == 1 ? "1 Wert" : count + " Werte"));
+        List<String> parts = new ArrayList<>();
+        if (count > 0) parts.add(count == 1 ? "1 Wert" : count + " Werte");
+        else if (automatic == null) parts.add("leer");
         if (standard) parts.add("Standardliste");
         if (front) parts.add("auf dem Bildschirm");
-        return quoted() + " (" + String.join(", ", parts) + ")";
+        return parts.isEmpty() ? quoted() : quoted() + " (" + String.join(", ", parts) + ")";
     }
 }

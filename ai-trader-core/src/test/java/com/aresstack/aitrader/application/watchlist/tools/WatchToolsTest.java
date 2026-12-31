@@ -110,7 +110,7 @@ class WatchToolsTest {
         inThisOrder(told("watchlist_read", "list", "bewegt sich"), "Demo Chip Corp", "Demo");
         world.automatic.add(InventedWorld.filling("depot", "Depot", Order.WINDOW, 9, null));
         says(told("watchlist_read", "list", "Depot"), "„Depot“ ist leer. Gerade ist nichts da.");
-        says(told("watchlist_read"), "füllen sich selbst: „Ideen“ (3 Werte), „Bewegt sich“ (3 Werte), „Depot“ (leer).");
+        says(told("watchlist_read"), "füllen sich selbst: „Ideen“ (3 Werte), „Bewegt sich“ (3 Werte), „Depot“.");
     }
 
     @Test void aboutSingleValuesThereIsEverything() {
