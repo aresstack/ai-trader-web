@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.MarketMap.Company;
 import com.aresstack.aitrader.application.MarketMap.Filter;
 import com.aresstack.aitrader.application.MarketMap.IndexEntry;
 import com.aresstack.aitrader.application.OverviewScope;
+import com.aresstack.aitrader.application.indexes.BranchBoard;
 import com.aresstack.aitrader.application.indexes.BranchBoard.Home;
 import com.aresstack.aitrader.application.indexes.BranchGuide;
 import com.aresstack.aitrader.application.indexes.IndexBoard;
@@ -577,7 +578,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
             settled.playFromStart();
         }
         boolean reading = desk.progress().filter(IndexesView::reading).isPresent() || desk.progress(home).filter(IndexesView::reading).isPresent();
-        branches.show(home.name(), why(), found, text != null, reading, desk.prices().orElse(null));
+        branches.show(home.name(), why(), known == null ? "" : unknown(known.board()), found, text != null, reading, desk.prices().orElse(null));
         arrive(branches);
         if (known == null) nowhere.loading("Die Branchen werden zusammengestellt …").action(null, null);
         else nothing(nowhere, "Hier gibt es weder einen Index noch ein Unternehmen.");
@@ -591,6 +592,12 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         if (home.name().equals(chosen) || filter.index().isPresent()) return "Alle Zahlen dieser Liste gelten für „" + home.name() + "“.";
         return home.countries().contains("US") ? "Alle Zahlen dieser Liste kommen aus den USA, dort sind die meisten Unternehmen. Ein anderes Land oder eine Region steht oben zur Wahl."
                 : "Für „" + chosen + "“ allein hat comdirect keine Branchenindizes. Die Zahlen gelten für „" + home.name() + "“.";
+    }
+
+    /** Of many companies far away nobody has told the program what they do; empty where nearly all are known. */
+    private static String unknown(BranchBoard board) {
+        return board.unknown() * 20 < board.priced() || board.unknown() == 0 ? ""
+                : "Von " + number(board.unknown()) + " der " + number(board.priced()) + " Unternehmen dort ist die Branche nicht bekannt. Sie fehlen in dieser Liste.";
     }
 
     /** The row somebody has asked for is selected as soon as the list has it. */

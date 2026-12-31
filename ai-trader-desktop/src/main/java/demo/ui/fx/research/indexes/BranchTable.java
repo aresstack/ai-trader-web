@@ -112,22 +112,23 @@ final class BranchTable extends LineTable {
      *
      * @param place    where all numbers come from
      * @param why      why it is this place, in a sentence
+     * @param unknown  which companies there are in none of them; empty when all are
      * @param measures in alphabetical order
      * @param whole    whether nothing is left out, because somebody looks for a word
      * @param reading  whether further prices are about to arrive
      * @param prices   the stored days of the indexes; null while nobody has read any
      */
-    void show(String place, String why, List<BranchMeasure> measures, boolean whole, boolean reading, MarketFacts prices) {
+    void show(String place, String why, String unknown, List<BranchMeasure> measures, boolean whole, boolean reading, MarketFacts prices) {
         List<BranchRow> next = new ArrayList<>();
         for (BranchMeasure measure : measures) {
             for (IndexEntry index : measure.shelf().indexes()) indexes.of(index, prices);
             BranchRow row = rows.computeIfAbsent(measure.shelf().name(), BranchRow::new);
-            row.measured(measure, measure.index() == null ? null : indexes.get(measure.index().index().isin()), place, reading);
+            row.measured(measure, measure.index() == null ? null : indexes.get(measure.index().index().isin()), place, unknown, reading);
             next.add(row);
         }
         boolean other = found.isEmpty() || !place.equals(this.place);
         this.place = place;
-        this.why = why;
+        this.why = unknown.isEmpty() ? why : why + " " + unknown;
         this.whole = whole;
         found = next;
         arrange();

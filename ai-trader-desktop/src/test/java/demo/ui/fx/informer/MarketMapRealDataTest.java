@@ -124,13 +124,17 @@ class MarketMapRealDataTest {
         measured(MarketMap.Filter.ALL.withRegion("Europa"), "Europa", 284, 6, 22, List.of("Biotech", "Elektronik und Geräte"), told);
         measured(MarketMap.Filter.ALL.withCountry("Frankreich"), "Europa", 284, 6, 22, List.of("Biotech", "Elektronik und Geräte"), "a country of Europe is measured by all of it");
         measured(MarketMap.Filter.ALL.withCountry("Japan"), "Japan", 225, 0, 28, List.of("Papier und Verpackung"), told);
+        BranchBoard canada = BranchBoard.of(MAP, MarketMap.Filter.ALL.withCountry("Kanada"));
+        assertEquals(228, canada.priced());
+        assertEquals(159, canada.unknown(), "the window says that they are missing");
     }
 
     private static void measured(MarketMap.Filter place, String home, int priced, int byIndex, int byCompanies, List<String> without, String told) {
         BranchBoard board = BranchBoard.of(MAP, place);
         List<Shelf> computed = board.shelves().stream().filter(shelf -> shelf.own().isEmpty()).toList();
         assertEquals(home, board.home().name(), told);
-        assertEquals(priced, board.home().priced(MAP).size(), home + ": companies " + told);
+        assertEquals(priced, board.priced(), home + ": companies " + told);
+        assertEquals(0, board.unknown(), home + ": companies without a line of business");
         assertEquals(byIndex, board.shelves().size() - computed.size(), home + ": lines with an index " + told);
         assertEquals(byCompanies, computed.stream().filter(shelf -> shelf.kept().size() >= BranchCourse.MINIMUM).count(), home + ": lines computed from companies " + told);
         assertEquals(without, computed.stream().filter(shelf -> shelf.kept().size() < BranchCourse.MINIMUM).map(Shelf::name).toList(), home + ": lines without a number " + told);

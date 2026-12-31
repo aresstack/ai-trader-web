@@ -23,7 +23,7 @@ final class BranchRow extends Quoted {
 
     private final ChangeListener<Object> moved = (observable, before, now) -> like(this.index);
     private BranchMeasure measure;
-    private String place = "";
+    private String place = "", unknown = "";
     private boolean reading;
     /** The row of the official index; null for a computed line and for one without any. */
     private IndexRow index;
@@ -41,9 +41,10 @@ final class BranchRow extends Quoted {
      * @param next    what the line of business is measured by from now on
      * @param row     the row of the official index; null without one
      * @param place   where it is measured
+     * @param unknown which companies there are in no line of business; empty when all are
      * @param reading whether further prices are about to arrive
      */
-    void measured(BranchMeasure next, IndexRow row, String place, boolean reading) {
+    void measured(BranchMeasure next, IndexRow row, String place, String unknown, boolean reading) {
         if (row != index) {
             if (index != null) {
                 index.stored().removeListener(moved);
@@ -57,6 +58,7 @@ final class BranchRow extends Quoted {
         }
         measure = next;
         this.place = place;
+        this.unknown = unknown;
         this.reading = reading;
         if (index != null) like(index);
         else if (next.facts() != facts()) only(next.facts());
@@ -124,7 +126,8 @@ final class BranchRow extends Quoted {
         } else {
             text.append(reading ? "Die Kurse werden gerade gelesen." : "Dafür fehlen noch die Kurse.");
         }
-        return text.append('\n').append(counts()).toString();
+        text.append('\n').append(counts()).append('.');
+        return unknown.isEmpty() ? text.toString() : text.append(' ').append(unknown).toString();
     }
 
     @Override String told(LocalDate today) {

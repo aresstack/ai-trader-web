@@ -31,8 +31,10 @@ import java.util.stream.Stream;
  *
  * @param home    where all numbers come from
  * @param shelves the lines of business that have an index or a company there, in alphabetical order
+ * @param priced  of how many companies the daily prices stand for the place
+ * @param unknown how many of those are on no shelf, because nobody knows what they do
  */
-public record BranchBoard(Home home, List<Shelf> shelves) {
+public record BranchBoard(Home home, List<Shelf> shelves, int priced, int unknown) {
     /**
      * A place whose companies are measured together.
      *
@@ -193,14 +195,18 @@ public record BranchBoard(Home home, List<Shelf> shelves) {
         own.values().forEach(entries -> entries.sort(Comparator.comparingInt(BranchBoard::size).reversed().thenComparing(order)));
         others.values().forEach(entries -> entries.sort(order));
         Map<String, List<Company>> companies = new LinkedHashMap<>();
-        for (Company company : companies(map, home, kept)) for (String line : company.sectors()) companies.computeIfAbsent(line, name -> new ArrayList<>()).add(company);
+        int unknown = 0;
+        for (Company company : companies(map, home, kept)) {
+            if (company.sectors().isEmpty() && kept.contains(company.isin())) unknown++;
+            for (String line : company.sectors()) companies.computeIfAbsent(line, name -> new ArrayList<>()).add(company);
+        }
         List<Shelf> shelves = new ArrayList<>();
         for (String line : map.sectors()) {
             List<Company> its = companies.getOrDefault(line, List.of());
             if (its.isEmpty() && !own.containsKey(line) && !others.containsKey(line)) continue;
             shelves.add(new Shelf(line, own.getOrDefault(line, List.of()), others.getOrDefault(line, List.of()), its, kept(its, kept)));
         }
-        return new BranchBoard(home, shelves);
+        return new BranchBoard(home, shelves, kept.size(), unknown);
     }
 
     private static List<Company> companies(MarketMap map, Home home, Set<String> kept) {

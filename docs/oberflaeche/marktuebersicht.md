@@ -92,7 +92,8 @@ comdirect wurde „Lebensmittel und Getränke“, die Suche findet beides.
   Bau USA stehen dort unter Kommunikation, Handel Deutschland unter Internet, drei Internet-Indizes der USA unter gar nichts.
 - **Ein Unternehmen** gehört zu der Branche, in der es arbeitet, und zusätzlich zur breiten, etwa Siemens zu Elektrotechnik
   und Industrie. Früher zählte, in welchem Index es zufällig stand. 2.240 der 5.683 Unternehmen haben eine Branche, darunter
-  alle aus den großen Indizes. Die übrigen bekommen keine geratene.
+  alle aus S&P 500, Nasdaq 100, der DAX-Familie, Euro Stoxx, Cboe UK 100 und Nikkei 225. Die übrigen, vor allem in Kanada,
+  Hongkong und Australien, bekommen keine geratene. Fehlen an einem Ort mehr als 5 %, sagt es der Tooltip mit der Zahl.
 
 **23 Unternehmen und kein Index (#636).** So stand es bei „Essen und Trinken“ in den USA. comdirect hat dafür einen Index, den
 „Dow Jones U.S. Food“, sagt aber zu keinem Branchenindex, wo er zu Hause ist. Das Programm leitete das Land aus den
@@ -107,9 +108,11 @@ und den USA. Für 17 der 30 Branchen in den USA gibt es ebenfalls keinen. Dort s
 
 Ein Klick markiert nur. Ein Doppelklick oder Enter gibt den Index oder die Aktie an die verknüpften Fenster weiter. Ein Index
 ist dabei zweierlei: ein Wertpapier für Charts und eine Gruppe von Aktien für Listen. Eine Branche geht an die Listen und ihr
-Index an den Chart. In „Nach Branche“ bleibt die Liste dabei vollständig, die gewählte Branche ist nur markiert. Region, Land und Branche gelten in
-beide Richtungen ([Zweite Stufe: Ort und Branche](../architecture/workspace-and-commands.md#verknüpfung-der-fenster)), die Suche
-gehört dem Fenster allein. Es merkt sich Ansicht, Auswahl, Zeitraum, Spalten und Breiten.
+Index an den Chart. In „Nach Branche“ bleibt die Liste dabei vollständig, die gewählte Branche ist nur markiert.
+
+Region, Land und Branche gelten in beide Richtungen
+([Zweite Stufe: Ort und Branche](../architecture/workspace-and-commands.md#verknüpfung-der-fenster)), die Suche gehört dem
+Fenster allein. Es merkt sich Ansicht, Auswahl, Zeitraum, Spalten und Breiten.
 
 ## Namen und Erklärungen
 

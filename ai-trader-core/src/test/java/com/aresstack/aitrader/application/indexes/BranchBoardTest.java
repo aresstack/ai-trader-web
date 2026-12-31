@@ -114,6 +114,16 @@ class BranchBoardTest {
         assertTrue(BranchBoard.of(map, Filter.ALL.withCountry("Japan")).shelf("Chemie").isEmpty(), "nothing there, so no line");
     }
 
+    /** Of many companies in Toronto or Hong Kong nobody has told the program what they do. They are in no line, and that is said. */
+    @Test
+    void companiesWhoseBusinessNobodyKnowsAreCounted() {
+        assertEquals(0, BranchBoard.of(map, Filter.ALL).unknown(), "none of the four big American ones");
+        MarketMap japan = MarketMap.of(new IndexCatalog(AT, "Test", "", List.of(with(NIKKEI, TOYOTA, "JP0000000017"))), isin -> Optional.ofNullable(members.get(isin)));
+        BranchBoard board = BranchBoard.of(japan, Filter.ALL.withCountry("Japan"));
+        assertEquals(2, board.priced());
+        assertEquals(1, board.unknown());
+    }
+
     /** The same line of business is chosen in the window, but the list shows all of them. */
     @Test
     void whatIsChosenBesideThePlaceLeavesNothingOut() {

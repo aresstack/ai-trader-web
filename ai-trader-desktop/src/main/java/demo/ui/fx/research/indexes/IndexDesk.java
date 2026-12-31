@@ -60,7 +60,7 @@ public final class IndexDesk {
      *
      * @param measures in alphabetical order
      */
-    record Branches(Home home, List<BranchMeasure> measures) {
+    record Branches(BranchBoard board, List<BranchMeasure> measures) {
         Branches {
             measures = List.copyOf(measures);
         }
@@ -303,7 +303,8 @@ public final class IndexDesk {
         Basis basis = basis(home);
         Branches found = null;
         try {
-            found = new Branches(home, BranchMeasure.of(BranchBoard.of(basis.map(), filter),
+            BranchBoard board = BranchBoard.of(basis.map(), filter);
+            found = new Branches(board, BranchMeasure.of(board,
                     isin -> basis.indexes() == null ? null : basis.indexes().find(isin).orElse(null), basis.companies()));
         } catch (RuntimeException failure) {
             System.getLogger(IndexDesk.class.getName()).log(System.Logger.Level.WARNING, "Branchen nicht berechnet: " + failure.getMessage(), failure);
