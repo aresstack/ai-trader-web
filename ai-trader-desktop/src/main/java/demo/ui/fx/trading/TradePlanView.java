@@ -19,10 +19,8 @@ import com.aresstack.aitrader.application.trading.plan.PlanOutlook;
 import com.aresstack.aitrader.application.trading.plan.PlanProduct;
 import com.aresstack.aitrader.application.trading.plan.PlanProducts;
 import com.aresstack.aitrader.application.trading.plan.PlanSizes;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.Instrument;
@@ -1057,12 +1055,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             say("Das Papier ist bei deiner Bank nicht gefunden, deshalb lässt sich die Order nicht vorbereiten.", true);
             return;
         }
-        workspace.execute(WorkspaceCommand.SelectInstrument.byId(WorkspaceState.DEFAULT_GROUP, product)).thenAccept(selected -> {
-            if (!selected.ok()) return;
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL,
-                    OrderDraft.Type.LIMIT, request.quantity(), request.limit(), null, null));
-        });
+        workspace.execute(WorkspaceCommand.PrepareOrder.byId(product).with(OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, request.quantity(), request.limit()));
     }
 
     @Override public void close() {

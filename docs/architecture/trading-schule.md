@@ -76,8 +76,8 @@ geschlossenes Fenster wird dafür nicht aufgebaut. Deshalb beginnt und endet ein
 
 ### Orders nur im Übungskonto
 
-Öffnet eine Lektion die Ordermaske oder die Orderliste, oder verlangt sie eine Übungsorder, wählt `LessonDepot` für ihre
-Dauer das Übungskonto. Geht der Nutzer zwischendurch in seine eigenen Fenster, gilt dort wieder sein Depot, ebenso am Ende
+Öffnet eine Lektion die Ordermaske oder die Orderliste, zeigt sie nur darauf, weil „Üben“ in der Suche die Maske ausgefüllt
+hat, oder verlangt sie eine Übungsorder, wählt `LessonDepot` für ihre Dauer das Übungskonto. Geht der Nutzer zwischendurch in seine eigenen Fenster, gilt dort wieder sein Depot, ebenso am Ende
 und nach einem Absturz beim nächsten Start. Von einem Depot der Bank merkt sich die Schule dabei nur, dass es eines war,
 nie die Nummer. „Zeig es mir“ füllt bei `practiceOrder` die Ordermaske aus und umrandet „Übungsorder senden“; senden muss
 der Nutzer selbst. Gibt es kein Übungskonto, erklärt der Berater den Schritt nur.
@@ -229,6 +229,7 @@ Antworten verbreitete Irrtümer sind). Die Reihenfolge der Antworten mischt das 
 | `{"point":{"window":"warrants","target":"Restlaufzeit"}}` | Name einer Einstellung, eines Knopfs, einer Spalte oder ein Wort im Fenster; freiwillig `table`, wenn es mehrere Tabellen gibt |
 | `{"select":{"window":"warrants","row":"1"}}` | Zeilennummer ab 1 oder Wörter aus der Zeile; freiwillig `table` |
 | `{"press":{"window":"warrants","button":"Üben"}}` | nur Knöpfe, die das Fenster den Beratern freigibt (`AdvisorMay.press`), nie einer der Ordermaske |
+| `{"search":{"instrument":"aktie","by":"wkn"}}` | Der Berater tippt oben in das Suchfeld, Buchstabe für Buchstabe, und die Treffer erscheinen. `instrument` wie bei `open`; `by` freiwillig: `name` (der Anfang davon, ohne Angabe), `symbol`, `wkn`, `isin`. Für etwas aus dem Programm selbst steht statt beidem `text`: `{"search":{"text":"Kalender"}}`. Das Feld ist dabei eingerahmt, ein `point` braucht es nicht. Text und Treffer gelten wie der Rahmen nur für ihren Schritt; sollen sie beim nächsten Satz noch da sein, bekommt er dasselbe `search`. |
 | `{"draw":{"window":"chart","what":"unterstuetzung","text":"Hier kamen Käufer"}}` | `what`: `unterstuetzung`, `widerstand`, `trendlinie`, `letzter-kurs` (Linien), `letzte-kerze`, `groesste-kerze`, `hoechster-umsatz` (Rahmen um eine Kerze). Das Programm sucht die Stelle selbst, weil Kurse und Zeiten bei jedem anders sind. `text` freiwillig, höchstens 40 Zeichen. |
 | `{"indicator":{"window":"chart","name":"rsi","show":true}}` | `name`: `sma`, `ema`, `bollinger`, `rsi`, `macd`, `volume`, `atr`, … (Kennungen aus `IndicatorType`); `show` freiwillig, sonst an |
 

@@ -110,6 +110,10 @@ final class ListPanelFrame implements WorkspacePanel {
         return panel.needsInstrument();
     }
 
+    @Override public boolean asksForInstrument() {
+        return panel.asksForInstrument();
+    }
+
     @Override public boolean showsLastState() {
         return panel.showsLastState();
     }

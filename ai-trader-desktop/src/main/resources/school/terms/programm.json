@@ -20,6 +20,16 @@
     "lesson": "programm/watchlist"
   },
   {
+    "term": "Wunschkurs",
+    "also": ["Wunschpreis", "Nächster Wunschkurs"],
+    "short": "Der Kurs, zu dem du einen Wert gern hättest. Du trägst ihn in der Watchlist ein, und sie zeigt dir, wie weit es noch ist.",
+    "example": "Aktie bei 48 €, Wunschkurs 44 €: Es fehlen noch 8,3 %.",
+    "watch": "Überleg ihn dir, solange du ruhig bist. Ist er erreicht, schau trotzdem zuerst nach, warum der Kurs gefallen ist.",
+    "show": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Notiz und Wunschkurs …"},
+    "related": ["Watchlist", "Kursalarm", "Limit-Order"],
+    "lesson": "programm/watchlist"
+  },
+  {
     "term": "Kursalarm",
     "also": ["Alarm", "Alarme", "Kursalarme", "Preisalarm", "Price Alert"],
     "short": "Das Programm beobachtet für dich einen Kurs, eine Linie oder ein Ereignis und sagt Bescheid, wenn es so weit ist.",
@@ -157,8 +167,8 @@
     "term": "Handelsberater",
     "short": "Der Berater für Kauf, Verkauf, Order und Produkte.",
     "example": "„Was spricht gegen diesen Kauf?“ ist die beste Frage, die du ihm stellen kannst.",
-    "watch": "Bestätigen musst immer du. Ein echter Auftrag geht nie von allein hinaus.",
-    "show": {"window": "assistant", "target": "Berater"},
+    "watch": "Bestätigen musst immer du. Eine echte Order geht nie von allein hinaus.",
+    "show": {"window": "assistant", "target": "Handelsberater."},
     "related": ["Berater", "Politikberater", "Forschungsberater"],
     "lesson": "programm/berater"
   },
@@ -167,7 +177,7 @@
     "short": "Der Berater für Nachrichten, Notenbanken, Wahlen, Zölle und alles, was die Welt bewegt.",
     "example": "„Was ändert sich für Autohersteller, wenn die Zölle kommen?“",
     "watch": "Seine Einschätzung ist eine Meinung mit Quellen und keine Vorhersage. Klick auf die Quellen.",
-    "show": {"window": "assistant", "target": "Berater"},
+    "show": {"window": "assistant", "target": "Politikberater."},
     "related": ["Berater", "Weltlage", "Zoll"],
     "lesson": "programm/berater"
   },
@@ -176,7 +186,7 @@
     "short": "Der Berater zum Nachrechnen. Er prüft eine Vermutung an alten Kursen, statt darüber zu philosophieren.",
     "example": "„Steigen Aktien nach einem Minus von 5 % am nächsten Tag?“ Als Antwort kommen eine Quote und eine Fallzahl.",
     "watch": "Frag immer nach der Zahl der Fälle und nach dem Vergleich mit einem beliebigen Tag.",
-    "show": {"window": "lab", "target": "Forschungslabor"},
+    "show": {"window": "assistant", "target": "Forschungsberater."},
     "related": ["Forschungslabor", "Rücktest", "Fallzahl", "Überanpassung"],
     "lesson": "pruefen/forschungsberater"
   },
@@ -281,7 +291,7 @@
     "short": "Das Fenster mit dem, was gerade in der Welt läuft: Zölle, Zinsen, Kriege, Wahlen. Daneben steht, welche deiner Werte es trifft, und eine Kugel zeigt, wo.",
     "example": "US-Zölle auf Halbleiter: seit zehn Tagen neun Meldungen, vier deiner Werte sind betroffen.",
     "watch": "Eine Meldung am anderen Ende der Welt betrifft dich erst, wenn eine deiner Firmen dort etwas zu tun hat.",
-    "show": {"window": "world", "target": "Vorgänge"},
+    "show": {"window": "world", "target": "Zeile 1", "table": "Vorgänge"},
     "related": ["Politikberater", "Handelszeiten", "Ereigniskalender"],
     "lesson": "nachrichten/weltlage-kugel"
   },
@@ -347,19 +357,19 @@
     "short": "Ein Depot nur auf dem Papier. Es zeigt, was aus den Ideen geworden wäre, wenn jemand sie alle gekauft hätte.",
     "example": "Musterdepot plus 3 %, der Markt im selben Zeitraum plus 5 %: Einfach den Markt zu kaufen wäre besser gewesen.",
     "watch": "Ohne Vergleich mit dem Markt sagt ein Plus gar nichts.",
-    "show": {"window": "evaluation", "target": "Vergleichsdepot"},
+    "show": {"window": "ideas", "target": "Was das Fenster zeigt"},
     "related": ["Ideenbuch", "Übungskonto", "Vergleichswert"],
     "lesson": "pruefen/handelsideen"
   },
   {
     "term": "Auswertung",
-    "also": ["Echte Geschäfte"],
-    "short": "Rechnet aus deinen echten Käufen und Verkäufen aus, was wirklich hängen geblieben ist.",
-    "example": "20 Geschäfte, 9 im Plus, trotzdem 340 € Gewinn: Die Gewinne waren größer als die Verluste.",
-    "watch": "Schau sie dir einmal im Monat an und nicht nach jedem Geschäft.",
-    "show": {"window": "evaluation", "target": "Echte Geschäfte"},
-    "related": ["Trefferquote", "Handelstagebuch", "Gebühren"],
-    "lesson": "risiko/handelstagebuch"
+    "also": ["Anders verkaufen", "Stopp ausprobieren"],
+    "short": "Rechnet nach, was eine Strategie an einer Aktie in Euro gebracht hätte, und was ein anderer Stopp oder ein anderes Ziel geändert hätte.",
+    "example": "Aus 2.000 € wären in fünf Jahren 2.600 € geworden, mit einfachem Halten 2.900 €: Dann war die Regel die Mühe nicht wert.",
+    "watch": "Der beste Stopp von gestern ist selten der beste von morgen. Trau einem Wert erst, wenn die Werte daneben auch gut aussehen.",
+    "show": {"window": "evaluation", "target": "Stopp"},
+    "related": ["Rücktest", "Strategie", "Überanpassung", "Kaufen und Halten"],
+    "lesson": "pruefen/ruecktest"
   },
   {
     "term": "Zeitreise",

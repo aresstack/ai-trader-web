@@ -58,7 +58,12 @@ public record ListCondition(String list, String name, AlertCondition each) imple
     }
 
     @Override public String about() {
-        return "Jeder in „" + name + "“";
+        return about(name);
+    }
+
+    /** What stands for all the securities of a list where otherwise the name of one stands. */
+    public static String about(String list) {
+        return "Jeder in „" + list + "“";
     }
 
     @Override public String text(Alert alert) {

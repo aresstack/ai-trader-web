@@ -21,6 +21,7 @@ auftaucht. Kommentare, Namen im Code und englische Texte für Entwickler und Mod
 | **Order** (die eigene und die anderer Leute im Orderbuch) | Auftrag | Aufträge eines Unternehmens; Suchwort für das Fenster „Orders“ |
 | **Volumen** (Stücke, die an einem Tag gehandelt werden) | Umsatz | „Umsatz“ ist, was ein Unternehmen einnimmt; „Umsätze“ sind die einzelnen Geschäfte an der Börse |
 | **Fenster** | Panel | |
+| **Vorlage** (Aussehen eines Charts unter einem Namen) | Indikatorprofil | Suchwort |
 | **Suche** (nach Optionsscheinen und Zertifikaten) | Finder | Suchwort für die Einstellungen |
 | **comdirect** (woher Firmendaten und Suchtreffer kommen) | Informer | „Comdirect Informer“ als Name der Quelle |
 

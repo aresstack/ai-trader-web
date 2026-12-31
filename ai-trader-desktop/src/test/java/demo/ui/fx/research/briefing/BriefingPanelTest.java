@@ -134,7 +134,7 @@ class BriefingPanelTest {
         assertTrue(head.stream().anyMatch(text -> text.matches("4\\d\\d,\\d\\d \\$")), "what it costs: " + head);
 
         assertEquals(List.of("Warum bewegt sie sich?", "Teuer oder günstig?", "Läuft das Geschäft?", "Was steht an?", "Was sagen andere?", "Nachrichten",
-                "Stärken und Schwächen", "Ähnliche Werte", "Meine Position", "Notizen"), onFx(() -> cards(panel).stream().map(card -> ((Label) card.lookup(".card-title")).getText()).toList()));
+                "Weltlage", "Stärken und Schwächen", "Ähnliche Werte", "Meine Position", "Notizen"), onFx(() -> cards(panel).stream().map(card -> ((Label) card.lookup(".card-title")).getText()).toList()));
         assertFalse(answer(panel, REASON).isBlank());
         assertTrue(says(panel, REASON, "Software") && says(panel, REASON, "Demo-US-Index"), "alone, with its industry or with the market");
         // The invented price moves from day to day, and with it which of the three answers is right.
@@ -152,6 +152,18 @@ class BriefingPanelTest {
                 && label.getParent().getStyleClass().stream().noneMatch("rows"::equals)).stream().map(Labeled::getText).toList());
         assertTrue(cut.stream().allMatch(text -> onlyInPeers(panel, text)), "cut off: " + cut);
         desk.shot("briefing-us-share.png");
+    }
+
+    /** What is said about the world leads to the event on the globe. */
+    @Test void theCardAboutTheWorldLeadsToTheEvent() throws Exception {
+        String panel = open("DEMO-LMOD");
+        await("the events", () -> says(panel, WORLD, "US-Zölle auf Halbleiter"));
+        assertTrue(answer(panel, WORLD).matches("(Eher |)(Gegenwind|Rückenwind)[: ].*|Gemischt: .*"), answer(panel, WORLD));
+        assertTrue(onFx(() -> texts(card(panel, WORLD)).stream().anyMatch(text -> text.replace('\u00a0', ' ').equals("Umsatz: China 22 %, Taiwan 14 %"))), "and where it does business");
+        click(card(panel, WORLD), "Seltene Erden");
+        await("the event in the world window", () -> onFx(() -> desk.stage().getScene().getRoot().lookup("#world-title") instanceof Label title
+                && title.getText().equals("Seltene Erden und kritische Rohstoffe") && title.getScene() != null));
+        desk.run(new WorkspaceCommand.ClosePanel(onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WORLD).orElseThrow().panelId())));
     }
 
     /** Long names of other companies may end early, where the room goes to their figures. */

@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import demo.ui.fx.SelectionDefaults;
 
@@ -33,14 +34,26 @@ final class ShareReader implements ShareReading.Reader {
     }
 
     @Override public ShareReading read(String security, int tradingDays) {
+        return lab.read(history(share(security)), tradingDays);
+    }
+
+    @Override public PastCases past(String security, String subjectId, Situation situation, int days) {
+        PriceArchive.Listed share = share(security);
+        // What the measurement has stored is there at once; any other share is searched now.
+        return lab.situation(share.isin()).equals(Situation.ANY) ? lab.past(history(share), subjectId, situation, days) : lab.past(subjectId, situation, share.isin(), days);
+    }
+
+    private PriceArchive.Listed share(String security) {
         if (security == null || security.isBlank()) throw new IllegalArgumentException("Welche Aktie? view_list nennt die, die der Nutzer gerade ansieht.");
-        PriceArchive.Listed share = measured(security.strip()).or(() -> searched(security.strip()))
-                .orElseThrow(() -> new IllegalArgumentException("Zu „" + security + "“ finde ich keine Aktie."));
+        return measured(security.strip()).or(() -> searched(security.strip())).orElseThrow(() -> new IllegalArgumentException("Zu „" + security + "“ finde ich keine Aktie."));
+    }
+
+    private PriceHistory history(PriceArchive.Listed share) {
         HomeMarket home = prices.home(share.market()).orElseThrow(() -> new IllegalArgumentException("Die Tageskurse sind noch nicht bereit."));
         DailyHistory history = services.find(DailyHistory.class).orElseThrow(() -> new IllegalArgumentException("Die Tageskurse sind noch nicht bereit."));
         Optional<DailySeries> series = history.series(share.isin(), share.name(), home, HistoryKeeper.ALL_SESSIONS);
         Optional<PriceHistory> known = series.map(found -> prices.history(found, share.name(), share.market(), home)).filter(found -> found.size() > 0);
-        return lab.read(known.orElseThrow(() -> new IllegalArgumentException("Für " + share.name() + " gibt es keine Tageskurse.")), tradingDays);
+        return known.orElseThrow(() -> new IllegalArgumentException("Für " + share.name() + " gibt es keine Tageskurse."));
     }
 
     /** A share of the indexes by ISIN or name; no request needed. */

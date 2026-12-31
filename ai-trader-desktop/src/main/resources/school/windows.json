@@ -2,7 +2,7 @@
   {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["zeitraum-aendern", "trend-in-worten", "indikator-einblenden", "linie-zeichnen", "chance-und-risiko", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "kurse-vergleichen", "index-treiber", "schein-im-chart", "schein-marken", "chart-darstellung", "chart-zoomen", "indikator-ton", "kurs-als-musik"],
+    "howto": ["zeitraum-aendern", "trend-in-worten", "indikator-einblenden", "linie-zeichnen", "chance-und-risiko", "kauf-ueber-marke", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "kurse-vergleichen", "index-treiber", "schein-im-chart", "schein-marken", "chart-darstellung", "chart-zoomen", "indikator-ton", "kurs-als-musik"],
     "lesson": "chart/kerzen",
     "terms": ["Kerze", "Volumen", "Unterstützung", "Trend", "Indikator"]
   },
@@ -25,7 +25,7 @@
     "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
     "howto": ["wert-beobachten", "viele-werte-einfuegen", "wunschkurs", "watchlist-anlegen", "watchlist-gruppen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
-    "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
+    "terms": ["Watchlist", "Wunschkurs", "Smarte Liste", "Veränderung"]
   },
   {
     "window": "exchanges",
@@ -72,7 +72,7 @@
   {
     "window": "indices",
     "purpose": "Alle wichtigen Indizes auf einen Blick, und dahinter die Aktien, die in ihnen stecken.",
-    "howto": ["markt-heute", "index-chart", "index-als-watchlist"],
+    "howto": ["markt-heute", "land-auswaehlen", "index-chart", "index-als-watchlist"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Index", "S&P 500", "Marktbreite"]
   },
@@ -100,7 +100,7 @@
   {
     "window": "world",
     "purpose": "Was gerade in der Welt passiert, welche deiner Werte es trifft, und die Erdkugel mit Börsen, Kursen und Branchen der Länder.",
-    "howto": ["welt-heute", "branche-welt", "boerse-offen", "zeit-vordrehen"],
+    "howto": ["welt-heute", "welt-aktie", "land-auswaehlen", "branche-welt", "boerse-offen", "zeit-vordrehen"],
     "lesson": "nachrichten/weltlage-kugel",
     "terms": ["Weltlage", "Handelszeiten", "Zoll", "Sanktionen"]
   },
@@ -156,7 +156,7 @@
   {
     "window": "stock_briefing",
     "purpose": "Beantwortet auf einer Seite die wichtigsten Fragen zu einem Wert: warum er sich bewegt, ob er teuer ist, wie das Geschäft läuft und was ansteht.",
-    "howto": ["aktie-schnell-pruefen", "warum-faellt-die-aktie", "staerken-und-schwaechen", "notiz-schreiben", "ueberblick-teile-wegklappen", "falle-erkennen"],
+    "howto": ["aktie-schnell-pruefen", "warum-faellt-die-aktie", "staerken-und-schwaechen", "notiz-schreiben", "ueberblick-teile-wegklappen", "falle-erkennen", "welt-aktie"],
     "lesson": "unternehmen/firmen-vergleichen",
     "terms": ["Aktienüberblick", "Wertfalle", "Quartalszahlen"]
   },
@@ -198,14 +198,14 @@
   {
     "window": "warrants",
     "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
-    "howto": ["optionsschein-finden", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
+    "howto": ["optionsschein-finden", "suche-behalten", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
     "lesson": "derivate/optionsschein-auswaehlen",
     "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spanne", "Implizite Volatilität"]
   },
   {
     "window": "certificates",
     "purpose": "Findet Zertifikate und Knock-outs, vom Discount bis zum Kapitalschutz.",
-    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "produkte-vergleichen", "emittent-pruefen"],
+    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "suche-behalten", "produkte-vergleichen", "emittent-pruefen"],
     "lesson": "derivate/zertifikat-finden",
     "terms": ["Zertifikat", "Discount-Zertifikat", "Bonus-Zertifikat", "Knock-out-Zertifikat", "Barriere"]
   },
@@ -219,7 +219,7 @@
   {
     "window": "screener",
     "purpose": "Durchsucht einen ganzen Markt nach Aktien, die zu deinen Bedingungen passen.",
-    "howto": ["gefallene-aktien-finden", "us-aktien-finden", "eigene-suche"],
+    "howto": ["gefallene-aktien-finden", "us-aktien-finden", "dividende-suchen", "eigene-suche"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Screener", "Aktienuniversum", "Rücksetzer", "RSI"]
   },
@@ -254,7 +254,7 @@
   {
     "window": "order",
     "purpose": "Hier gibst du einen Kauf oder Verkauf ein und siehst vorher, was er kostet.",
-    "howto": ["order-aufgeben", "limit-setzen", "stopp-setzen", "ziel-und-stopp", "schein-statt-aktie", "schein-in-kursen-der-aktie", "order-kosten", "angefangene-order"],
+    "howto": ["order-aufgeben", "limit-setzen", "kauf-ueber-marke", "stopp-setzen", "ziel-und-stopp", "schein-statt-aktie", "schein-in-kursen-der-aktie", "order-kosten", "angefangene-order"],
     "lesson": "order/market-oder-limit",
     "terms": ["Limit-Order", "Stop-Order", "Ordergültigkeit", "Gebühren"]
   },
@@ -288,10 +288,10 @@
   },
   {
     "window": "evaluation",
-    "purpose": "Zeigt, was deine echten Geschäfte gebracht haben, mit Gebühren und Steuern.",
-    "howto": ["echtes-ergebnis", "steuern-verstehen", "verluste-verrechnen"],
-    "lesson": "risiko/handelstagebuch",
-    "terms": ["Auswertung", "Realisierter Gewinn", "Gebühren", "Verlusttopf"]
+    "purpose": "Rechnet in Euro nach, was eine Strategie gebracht hätte, und was ein anderer Stopp oder ein anderes Ziel geändert hätte.",
+    "howto": ["strategie-in-euro", "stopp-ausprobieren", "strategie-mit-schein", "steuern-verstehen", "verluste-verrechnen"],
+    "lesson": "pruefen/ruecktest",
+    "terms": ["Auswertung", "Rücktest", "Kaufen und Halten", "Überanpassung", "Haltedauer"]
   },
   {
     "window": "ideas",
@@ -303,7 +303,7 @@
   {
     "window": "journal",
     "purpose": "Dein Tagebuch: jeder Handel mit Grund, Ergebnis und dem, was du daraus gelernt hast.",
-    "howto": ["tagebuch-fuehren", "aus-fehlern-lernen", "womit-verdiene-ich", "handelsstil-finden", "trefferquote-lesen", "fruehere-kaeufe-einlesen", "warum-habe-ich-das-gekauft"],
+    "howto": ["tagebuch-fuehren", "aus-fehlern-lernen", "womit-verdiene-ich", "echtes-ergebnis", "handelsstil-finden", "trefferquote-lesen", "fruehere-kaeufe-einlesen", "warum-habe-ich-das-gekauft"],
     "lesson": "risiko/handelstagebuch",
     "terms": ["Handelstagebuch", "Trefferquote", "Je Euro Risiko"]
   },

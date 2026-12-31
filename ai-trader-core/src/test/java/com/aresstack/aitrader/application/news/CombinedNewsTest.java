@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.news;
 
 import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.application.sources.SourceNeed;
 import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.Instrument;
@@ -70,6 +71,14 @@ class CombinedNewsTest {
         assertEquals(NewsSourceState.Status.FAILED, result.externalState().status());
         assertFalse(result.comparison().complete());
         assertTrue(result.comparison().describe().contains("Seite nicht erreichbar"));
+    }
+
+    @Test void aSourceWithoutGeneralNewsIsNoFailure() {
+        Source source = new Source();
+        source.failure = new NotCovered("gibt es nur zu einzelnen Unternehmen");
+        CombinedNews.Result result = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5)).load(new LiveNews(() -> feed), null, null);
+        assertEquals(NewsSourceState.Status.OFF, result.externalState().status());
+        assertEquals("Testfeed: gibt es nur zu einzelnen Unternehmen", result.sources().getFirst().describe());
     }
 
     @Test void aFailingBrokerFeedIsReportedAndTheAdditionalSourceStillShows() {

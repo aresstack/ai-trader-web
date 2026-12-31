@@ -17,6 +17,9 @@
 .notice-text .notice-up { -fx-fill: -at-up; }
 .notice-text .notice-down { -fx-fill: -at-down; }
 .notice-text .notice-gap { -fx-font-size: 5px; }
+/* Several things on one card: far enough apart that a line that wraps is not read as two. */
+.notice-lines { -fx-spacing: 4; -fx-padding: 1 0 0 0; }
+.notice-lines .notice-text.opens:hover .notice-words { -fx-fill: -at-text; -fx-underline: true; }
 .notice-time { -fx-text-fill: -at-text-faint; -fx-font-size: 11px; -fx-padding: 1 0 0 0; }
 .notice-alarm .notice-symbol .icon, .notice-problem .notice-symbol .icon { -fx-stroke: -at-warn; }
 .notice-card .notice-close { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }

@@ -205,7 +205,7 @@ public final class NoticeCenter implements AutoCloseable {
     }
 
     private void amended(Notice notice) {
-        cards.amend(notice);
+        cards.amend(notice, time(notice));
         ringing.computeIfPresent(notice.id(), (id, before) -> notice);
     }
 
@@ -252,8 +252,11 @@ public final class NoticeCenter implements AutoCloseable {
     }
 
     private NoticeCard card(Notice notice) {
-        return new NoticeCard(notice, NoticeTimes.moment(notice.time(), clock.instant(), clock.getZone()), history.open(notice),
-                () -> notifications.settle(notice.id()));
+        return new NoticeCard(notice, time(notice), history.open(notice), () -> notifications.settle(notice.id()));
+    }
+
+    private String time(Notice notice) {
+        return NoticeTimes.moment(notice.time(), clock.instant(), clock.getZone());
     }
 
     private boolean quietNow(NoticeSettings.Choice wishes) {
@@ -349,9 +352,14 @@ public final class NoticeCenter implements AutoCloseable {
         }
     }
 
-    /** For tests: the cards that are up. */
+    /** For tests: what there are cards for, whether there is room for them or not. */
     List<Notice> shown() {
         return cards == null ? List.of() : cards.notices();
+    }
+
+    /** For tests: the cards on the screen. */
+    List<Notice> up() {
+        return cards == null ? List.of() : cards.up();
     }
 
     /** For tests: looks now whether something has to ring again. */

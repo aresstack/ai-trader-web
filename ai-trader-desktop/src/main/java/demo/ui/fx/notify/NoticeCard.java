@@ -29,7 +29,9 @@ import java.util.Locale;
 final class NoticeCard extends HBox {
     static final double WIDTH = 350;
 
-    private final NoticeText text;
+    private final Label title = new Label(), clock = new Label();
+    private final NoticeText text = new NoticeText("");
+    private final NoticeLines lines;
     private Notice notice;
 
     /**
@@ -47,14 +49,12 @@ final class NoticeCard extends HBox {
         // The stack may be squeezed in a low window; a card then goes whole instead of losing its last line.
         setMinHeight(Region.USE_PREF_SIZE);
 
-        Label title = new Label(Ui.unitsKept(notice.title()));
         title.getStyleClass().add("notice-title");
         title.setWrapText(true);
         title.setMinHeight(Region.USE_PREF_SIZE);
         title.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(title, Priority.ALWAYS);
         keep(notice, title);
-        Label clock = new Label(time);
         clock.getStyleClass().add("notice-time");
         clock.setMinWidth(Region.USE_PREF_SIZE);
         IconButton close = new IconButton(Icons.CLOSE, notice.kind() == Notice.Kind.ALARM ? "Bestätigen" : "Schließen");
@@ -63,9 +63,9 @@ final class NoticeCard extends HBox {
         HBox head = new HBox(6, title, clock, close);
         head.setAlignment(Pos.TOP_LEFT);
 
-        text = new NoticeText(notice.text());
         keep(notice, text);
-        VBox words = new VBox(2, head, text);
+        lines = new NoticeLines(line -> keep(notice, line));
+        VBox words = new VBox(2, head, text, lines);
         HBox.setHgrow(words, Priority.ALWAYS);
         if (!notice.actions().isEmpty()) {
             FlowPane actions = new FlowPane(6, 4);
@@ -74,6 +74,7 @@ final class NoticeCard extends HBox {
             words.getChildren().add(actions);
         }
         getChildren().addAll(symbol(notice.kind(), 16), words);
+        say(time);
 
         if (open != null) {
             setCursor(Cursor.HAND);
@@ -96,9 +97,16 @@ final class NoticeCard extends HBox {
     }
 
     /** More is known by now. Only the words change, so that whoever is about to press one of its buttons still does. */
-    void amend(Notice later) {
+    void amend(Notice later, String time) {
         notice = later;
-        text.say(later.text());
+        say(time);
+    }
+
+    private void say(String time) {
+        title.setText(Ui.unitsKept(notice.title()));
+        clock.setText(time);
+        text.say(notice.lines().isEmpty() ? notice.text() : "");
+        lines.say(notice.lines());
     }
 
     /** The symbol of this sort of notice, in its colour. */

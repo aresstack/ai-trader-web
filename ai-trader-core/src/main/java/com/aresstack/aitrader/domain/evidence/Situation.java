@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The circumstances a signal appeared in: where the share is at home, where the share itself was
@@ -112,9 +114,12 @@ public record Situation(Market market, Trend trend, Phase phase) {
 
     /** E.g. "US-Aktien im Aufwärtstrend bei steigendem Gesamtmarkt". */
     public String text() {
-        StringBuilder text = new StringBuilder(market.label());
-        if (trend != Trend.ANY) text.append(' ').append(trend.label());
-        if (phase != Phase.ANY) text.append(' ').append(phase.label());
-        return text.toString();
+        String days = days();
+        return days.isEmpty() ? market.label() : market.label() + " " + days;
+    }
+
+    /** What it says about the days alone, whatever the shares: "im Aufwärtstrend bei steigendem Gesamtmarkt"; empty when it leaves both open. */
+    public String days() {
+        return Stream.of(trend == Trend.ANY ? "" : trend.label(), phase == Phase.ANY ? "" : phase.label()).filter(part -> !part.isEmpty()).collect(Collectors.joining(" "));
     }
 }

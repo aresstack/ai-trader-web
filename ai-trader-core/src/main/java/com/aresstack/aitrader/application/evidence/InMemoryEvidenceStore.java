@@ -35,6 +35,10 @@ public final class InMemoryEvidenceStore implements EvidenceStore {
         for (Entry entry : all) if (entry.rules().equals(rules)) reader.accept(entry.share());
     }
 
+    @Override public synchronized Optional<ShareSignals> share(String rules, String key) {
+        return Optional.ofNullable(shares.get(key)).filter(entry -> entry.rules().equals(rules)).map(Entry::share);
+    }
+
     @Override public synchronized void forget(String rules, Set<String> keys) {
         shares.entrySet().removeIf(entry -> !entry.getValue().rules().equals(rules) || keys.contains(entry.getKey()));
     }

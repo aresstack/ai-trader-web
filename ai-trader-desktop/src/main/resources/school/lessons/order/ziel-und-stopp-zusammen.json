@@ -4,7 +4,7 @@
   "minutes": 4,
   "advisor": "handel",
   "needs": ["order/stop-und-stop-limit"],
-  "opening": "Ein Kauf ohne Ausgang ist ein Risiko mit offener Tür. Du kannst beide Ausgänge gleich mit in den Auftrag legen.",
+  "opening": "Ein Kauf ohne Ausgang ist ein Risiko mit offener Tür. Du kannst beide Ausgänge gleich mit in die Order legen.",
   "steps": [
     {"say": "OCO heißt: Eine Order löscht die andere. Ziel und Stopp liegen gleichzeitig am Markt, und wird eine ausgeführt, verschwindet die andere.", "picture": "oco.svg"},
     {"say": "Unser Beispiel: gekauft bei fünfzig Euro, Ziel achtundfünfzig, Stopp sechsundvierzig. Erreicht die Aktie achtundfünfzig, wird verkauft, und der Stopp ist weg.", "picture": "oco.svg"},
@@ -19,7 +19,7 @@
     {"say": "Vergisst du den Ausgang doch einmal, fragt dich das Programm nach dem Kauf, ob es Stopp und Ziel als Alarm setzen soll. So ein Alarm verkauft nicht für dich, aber er ruft dich."},
     {"task": "Jetzt du: Schau dir im Orderfenster an, welche Ordertypen dein Handelsplatz anbietet. Nur anschauen, gesendet wird nichts.", "until": {"opened": {"window": "order"}}, "hint": "Das Orderfenster steht im Menü unter Fenster öffnen in der Gruppe Handel und Depot."}
   ],
-  "remember": "Ziel und Stopp gehören zusammen und in einen Auftrag. Sonst löscht keiner den anderen, und du musst daran denken.",
+  "remember": "Ziel und Stopp gehören zusammen und in eine Order. Sonst löscht keiner den anderen, und du musst daran denken.",
   "next": ["order/handelsplatz", "risiko/chance-zu-risiko"],
   "terms": ["OCO-Order", "Folgeorder", "Ordergültigkeit", "Kursziel", "Stopp"],
   "asOf": "2026-12-30"
