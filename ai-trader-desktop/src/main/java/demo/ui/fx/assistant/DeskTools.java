@@ -254,7 +254,7 @@ public final class DeskTools {
             if (panel.kind().linkable()) node.put("link", ViewTools.link(panel));
             String narrowed = state.scopeOf(panel).name();
             if (!narrowed.isEmpty()) node.put("narrowedTo", narrowed);
-            state.selectionOf(panel.panelId()).ifPresent(selection -> describe(node.putObject("selection"), selection));
+            state.subjectOf(panel.panelId()).ifPresent(selection -> describe(node.putObject("selection"), selection));
         }
         return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root);
     }

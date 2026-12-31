@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.application.workspace;
 
-import com.aresstack.aitrader.application.news.story.StoryFilter;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.domain.ChartRange;
 
@@ -94,9 +93,8 @@ public final class PerspectiveTemplates {
         return List.of(
                 today(),
                 // The indices at the left, one market as a map with the chart of what was chosen and what is due below it, and
-                // at the right the news that matter to everyone, not those about one share.
-                template("market", "Marktüberblick", Set.of(PanelKind.INDICES),
-                        docked(PanelKind.NEWS, new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT), "RIGHT_BOTTOM"),
+                // at the right the news of the same: about a share, or about an index and its market.
+                template("market", "Marktüberblick", Set.of(PanelKind.INDICES, PanelKind.NEWS),
                         window(PanelKind.MARKET_MAP, 0, 0, 1, 0.55),
                         window(PanelKind.CHART, 0, 0.55, 0.45, 0.45), window(PanelKind.EVENT_CALENDAR, 0.45, 0.55, 0.55, 0.45)),
                 // The globe fills the middle; watchlist and news stay within reach at the sides.

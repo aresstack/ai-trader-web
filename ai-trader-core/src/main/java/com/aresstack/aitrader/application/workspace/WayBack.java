@@ -77,7 +77,7 @@ final class WayBack {
         WorkspaceState before = workspace.state();
         PanelState gone = before.panel(panelId).orElse(null);
         if (gone == null) return () -> null;
-        String shown = named(before.selectionOf(panelId));
+        String shown = named(before.subjectOf(panelId));
         Map<String, SelectionReference> awaited = new LinkedHashMap<>(perspectives.pendingSelections(before.perspectiveId()));
         awaited.keySet().removeIf(key -> !PanelState.belongsTo(panelId, key));
         return () -> {

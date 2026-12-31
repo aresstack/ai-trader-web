@@ -81,16 +81,18 @@ public final class Perspectives implements AutoCloseable {
         start = first == null ? null : configurations.stream().filter(configuration -> configuration.id().equals(lastActive))
                 .flatMap(configuration -> StartInstrument.of(configuration).stream()).findFirst().orElse(first);
         boolean renew = !fresh && !stored.introduced().contains(FormerLayouts.DONE);
+        boolean goAlong = !fresh && !stored.introduced().contains(FormerLayouts.NEWS_GO_ALONG);
         for (WorkspaceConfiguration configuration : configurations) {
-            add(FormerLayouts.joined(renew ? FormerLayouts.renewed(configuration) : configuration), workspaces.size(), false);
+            WorkspaceConfiguration kept = goAlong ? FormerLayouts.goingAlong(configuration) : configuration;
+            add(FormerLayouts.joined(renew ? FormerLayouts.renewed(kept) : kept), workspaces.size(), false);
         }
         activeId = lastActive != null && workspaces.containsKey(lastActive) ? lastActive : configurations.get(0).id();
         introduced.addAll(stored.introduced());
-        introduced.add(FormerLayouts.DONE);
+        introduced.addAll(List.of(FormerLayouts.DONE, FormerLayouts.NEWS_GO_ALONG));
         if (!fresh) introduce(templates);
         for (WorkspaceConfiguration template : templates) introduced.add(template.id());
         // Recorded right away: a start that changes nothing else must not renew a layout a second time.
-        if (renew) scheduleSave();
+        if (renew || goAlong) scheduleSave();
     }
 
     /** Opens the templates that came with an update, each right behind the nearest one that comes before it in the work. */

@@ -27,6 +27,10 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
   gewählt wird, und ist mit dem nächsten Wert wieder da. Dieselbe Aktie noch einmal zu wählen genügt, ebenso „Dieser Wert“ in
   der Auswahl oder ein Klick auf den Ort im Titel. Die Meldungen eines Werts richten sich nie nach einem Ort. Sind zwei
   verknüpfte Nachrichtenfenster zu sehen, behält das mit dem Wert ihn, und das andere zeigt den Ort.
+- **Der Titel sagt, wovon die Liste handelt.** Den Wert nennt er nur, solange dessen Meldungen zu sehen sind, bei „Wichtiges“,
+  „Alles“, einem Thema oder einem Ort nicht (`WorkspacePanel.aboutInstrument`). Dasselbe erfahren die Berater
+  (`WorkspaceState.subjectOf`). Ein Wert, der in dieses Fenster gezogen oder für es genannt wird, stellt es auf „Dieser Wert“
+  (`PanelSettings.turnedToInstrument`), ein in einer Liste für alle gewählter nicht.
 - **Ein Klick auf einen Firmennamen** geht an die Fenster mit derselben Kette. Eine Liste zu einem Ort bleibt dabei stehen.
 - **Themen verfolgen:** Das Feed-Zeichen neben der Suche, das im Artikel und „Thema verfolgen …“ im Menü einer Meldung oder
   eines Wertpapiers öffnen denselben Streifen (`FollowInput`). Vorgeschlagen ist, was gerade gesucht wird, sonst der Wert,

@@ -61,7 +61,9 @@ import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.value.ChangeListener;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableMap;
 import javafx.event.EventHandler;
@@ -206,6 +208,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private MarketScope market = MarketScope.ALL;
     /** What of it means nothing for the news on screen, see {@link #gaps()}. */
     private final ObservableMap<MarketScope.Part, String> gaps = FXCollections.observableMap(new EnumMap<>(MarketScope.Part.class));
+    /** See {@link #aboutSecurity()}. */
+    private final ReadOnlyBooleanWrapper aboutSecurity = new ReadOnlyBooleanWrapper(true);
     private Instrument instrument;
     private Board board;
     private Focus focus = Focus.none();
@@ -505,6 +509,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         tellCategories();
         themes.setChosen(wanted.themes());
         periods.setWanted(wanted.period());
+        // Until there is a page, nothing on screen speaks against the title.
+        if (page.sections().isEmpty()) tellSubject();
         compute(true);
     }
 
@@ -530,6 +536,11 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         if (!scopes.turn(false)) return;
         tellPlace();
         compute(true);
+    }
+
+    /** Whether the news on screen are those of the window's security, or would be if it had one, as a window's title wants to know it. */
+    public ObservableValue<Boolean> aboutSecurity() {
+        return aboutSecurity.getReadOnlyProperty();
     }
 
     /** What of the shared place and line of business means nothing for the news on screen, as a window's title wants to know it. */
@@ -782,6 +793,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         scopes.fresh(fresh);
         tellPlace();
         tellGaps(narrowed.market());
+        tellSubject();
         reachBack();
         tellCategories();
         nothing();
@@ -911,6 +923,10 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         else MarketParts.obstacle(shown).ifPresent(why -> now.put(MarketScope.Part.PLACE, why));
         gaps.keySet().retainAll(now.keySet());
         gaps.putAll(now);
+    }
+
+    private void tellSubject() {
+        aboutSecurity.set(scopes.asked().scope() == Scope.THIS);
     }
 
     // --- Topics the user follows -----------------------------------------------------------------

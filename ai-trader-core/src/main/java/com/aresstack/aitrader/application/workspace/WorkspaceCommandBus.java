@@ -405,7 +405,8 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /**
      * A drop or a choice in the window's title. In an unlinked window it replaces the window's own instrument, in
-     * a window with a colour that of the whole colour. A window that follows another one is unlinked by it.
+     * a window with a colour that of the whole colour. A window that follows another one is unlinked by it. One that
+     * was set to something else, such as the news that matter to everybody, turns to the instrument.
      */
     private CommandResult assignInstrument(Workspace workspace, AssignInstrument command) {
         PanelState panel = workspace.state().panel(command.panelId()).orElse(null);
@@ -423,7 +424,9 @@ public final class WorkspaceCommandBus implements CommandBus {
         Selection selection = selectionFor(panel.kind(), instrument, command.listing(), false);
         if (!keeps) {
             CommandResult result = show(workspace, panel.selectionGroup(), selection, null, sequence);
-            return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
+            if (!result.ok()) return result;
+            CommandResult turned = updatePanel(workspace, command.panelId(), WorkspaceCommandBus::turnedToInstrument, PanelConfigured::new);
+            return CommandResult.ok(turned.state(), command.panelId());
         }
         // What the window shows and what it remembers stay as they are when the choice cannot be shown.
         if (selection.listing() == null) return CommandResult.failed(workspace.state(), noVenue(instrument));
@@ -431,7 +434,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             PanelState existing = current.panel(panel.panelId()).orElse(null);
             boolean gone = existing == null || tab != null && existing.tab(tab).isEmpty();
             if (gone || isStale(key, sequence)) return Workspace.Transition.unchanged(current);
-            PanelState changed = existing.linkedTo(tab, null);
+            PanelState changed = turnedToInstrument(existing.linkedTo(tab, null));
             String place = existing.ownGroupOf(tab);
             WorkspaceState updated = current.withSelection(place, selection).withPanel(changed);
             return new Workspace.Transition(updated, List.of(
@@ -442,6 +445,10 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (next.selection(place).isPresent()) perspectives.settlePendingSelection(next.perspectiveId(), place);
         }
         return CommandResult.ok(next, command.panelId());
+    }
+
+    private static PanelState turnedToInstrument(PanelState panel) {
+        return panel.withSettings(panel.settings().turnedToInstrument());
     }
 
     /**

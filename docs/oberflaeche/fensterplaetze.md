@@ -79,7 +79,7 @@ handeln, nach dem Depot sehen.
 | Perspektive | Links | Mitte | Rechts |
 |---|---|---|---|
 | Heute | | Die Startseite auf der ganzen Fläche, siehe `docs/architecture/startseite-heute.md` | |
-| Marktüberblick | Marktübersicht | Marktkarte, darunter Chart und Ereigniskalender | Nachrichten, auf „Wichtiges“ gestellt |
+| Marktüberblick | Marktübersicht | Marktkarte, darunter Chart und Ereigniskalender | Nachrichten zu dem Wert im Chart |
 | Weltlage | Watchlist | Weltkarte | Nachrichten |
 | Analyse | Watchlist | Chart über ein Jahr, darunter der Aktienüberblick | Berater, Nachrichten |
 | Handel planen | Watchlist, Screener | Strategien über dem Chart eines halben Jahres, daneben der Handelsplan | |
@@ -107,6 +107,8 @@ Wert, den man gerade ansieht.
 
 **Ältere Anordnungen.** Wer das Programm schon benutzt, behält alles, was er selbst geändert hat. Eine Perspektive, die
 nie angefasst wurde, bekommt die neue Anordnung einmal (`FormerLayouts`). Danach fasst das Programm sie nicht mehr an.
+Ebenso einmal geht im Marktüberblick das Nachrichtenfenster von „Wichtiges“, womit er am 30.12.2026 kam, auf „Dieser Wert“
+über, weil es sonst neben dem Chart stehen bliebe. Wer danach „Wichtiges“ wählt, behält es.
 
 **Eine neue Perspektive im Programm.** Sie erscheint einmal bei allen, auch bei denen, die schon eine eigene Anordnung
 haben (`Perspectives.introduce`), gleich hinter der nächsten offenen, die in der Reihe vor ihr steht. Alle anderen bleiben

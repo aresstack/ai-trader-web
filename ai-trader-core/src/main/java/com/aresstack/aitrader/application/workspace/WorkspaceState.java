@@ -167,6 +167,11 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return panel(panelId).flatMap(panel -> selection(panel.selectionGroup()));
     }
 
+    /** Selection a panel is about: the one it shows, but none while it is set to something else, see {@link PanelState#aboutInstrument}. */
+    public Optional<Selection> subjectOf(String panelId) {
+        return panel(panelId).filter(PanelState::aboutInstrument).flatMap(panel -> selection(panel.selectionGroup()));
+    }
+
     /**
      * Selection a tab shows, also one that is not in front: its own, else what its group shows. For a tab that goes by the
      * other windows its own is what they showed before its window took the lead; without one it shows what they show.

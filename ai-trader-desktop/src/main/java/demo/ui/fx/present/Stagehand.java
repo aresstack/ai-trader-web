@@ -22,6 +22,7 @@ import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.application.Platform;
+import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Bounds;
@@ -182,7 +183,7 @@ public final class Stagehand {
         Optional<String> shows = instrument == null || !kind.instrumentBound() ? Optional.empty() : onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             // One on the wanted tab goes first, then one that has it as its own: a linked window may show something else a click later.
-            return state.panels().stream().filter(panel -> panel.kind() == kind.window() && state.selectionOf(panel.panelId())
+            return state.panels().stream().filter(panel -> panel.kind() == kind.window() && state.subjectOf(panel.panelId())
                             .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false))
                     .min(Comparator.comparing((PanelState panel) -> !panel.shows(kind)).thenComparing(PanelState::followsFocus)).map(PanelState::panelId);
         });
@@ -357,11 +358,12 @@ public final class Stagehand {
 
     /**
      * The security a window is about, with the share it shows where that one is a warrant; empty for one that only stands
-     * in a group of linked windows and shows none, e.g. the map of the world. On the JavaFX thread.
+     * in a group of linked windows and shows none, e.g. the map of the world or the news of a country. On the JavaFX thread.
      */
     Optional<String> security(WorkspaceState state, PanelState panel) {
         var window = host.active().registry().existing(panel.panelId());
-        return state.selectionOf(panel.panelId()).map(selection -> selection.instrument().name()).filter(name -> panel.kind().instrumentBound()
+        if (!window.map(WorkspacePanel::aboutInstrument).map(ObservableValue::getValue).orElse(true)) return Optional.empty();
+        return state.subjectOf(panel.panelId()).map(selection -> selection.instrument().name()).filter(name -> panel.kind().instrumentBound()
                 || window.map(shown -> shown.title().getValue()).filter(title -> title.contains(name)).isPresent())
                 .map(name -> name + window.map(WorkspacePanel::titleLead).filter(WindowTitle.Lead.class::isInstance).map(WindowTitle.Lead.class::cast)
                         .map(lead -> lead.subject().getValue()).filter(behind -> !behind.isEmpty()).map(behind -> " (zeigt " + behind + ")").orElse(""));

@@ -126,6 +126,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
                 search, overview::asKnown, links, instrument -> assign(InstrumentTransfer.of(instrument)));
         lead.code().setId("instrument-code-" + state.panelId());
         lead.chips().text().addListener((observable, before, text) -> showTitle());
+        if (panel.aboutInstrument() != null) panel.aboutInstrument().addListener((observable, before, about) -> showInstrument());
 
         star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
         swap.setId("product-swap-" + state.panelId());
@@ -192,10 +193,11 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();
-        items.add(star.menuItem());
+        // Of no use where nothing says which instrument it would put there.
+        if (lead.named()) items.add(star.menuItem());
         List<MenuItem> own = panel.options();
         if (!own.isEmpty()) {
-            items.add(new SeparatorMenuItem());
+            if (!items.isEmpty()) items.add(new SeparatorMenuItem());
             items.addAll(own);
         }
         return items;
@@ -251,10 +253,15 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         return panel.outOfScope();
     }
 
+    @Override public ObservableValue<Boolean> aboutInstrument() {
+        return panel.aboutInstrument();
+    }
+
     /** Names the instrument, also one the window still waits for after a start before the login. */
     private void showInstrument() {
         Instrument instrument = instrument();
         shown.expect(instrument);
+        lead.setNamed(panel.aboutInstrument() == null || panel.aboutInstrument().getValue());
         lead.show(instrument);
         String behind = behind();
         lead.about(behind, behind.isEmpty() ? "" : behind + ", Basiswert von " + ProductText.brief(shown.link()));
@@ -270,11 +277,11 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     /** The name of the share behind the product while the window shows that one, else nothing. */
     private String behind() {
-        return shown.behind() == null ? "" : overview.commonName(shown.behind());
+        return shown.behind() == null || !lead.named() ? "" : overview.commonName(shown.behind());
     }
 
     private void showTitle() {
-        Instrument instrument = instrument();
+        Instrument instrument = lead.named() ? instrument() : null;
         title.set(WindowTitle.text(Stream.of(instrument == null ? "" : overview.commonName(instrument), lead.chips().text().get())
                 .filter(part -> !part.isEmpty()).collect(Collectors.joining(", ")), WindowTitle.about(name.get(), behind())));
     }
@@ -286,16 +293,17 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     /** A panel that still works without an instrument (news) shows its content instead. */
     private void showEmptyState() {
-        boolean asks = shown.open() && !state.kind().choosesUnderlying();
+        // What the window shows without the instrument does not have to wait for it.
+        boolean asks = lead.named() && shown.open() && !state.kind().choosesUnderlying(), looks = lead.named() && shown.waiting();
         var waiting = workspace.pendingSelection(state.selectionGroup());
         // A panel that still shows the last state of the instrument it waits for stays visible.
         boolean nothing = panel.needsInstrument() ? !panel.showsLastState() : panel.asksForInstrument() && waiting.isPresent();
-        boolean show = asks || shown.waiting() || selection == null && nothing;
+        boolean show = asks || looks || selection == null && nothing;
         empty.setVisible(show);
         empty.setManaged(show);
         if (!show) return;
         login.setManaged(!asks);
-        if (asks || shown.waiting()) {
+        if (asks || looks) {
             boolean connected = context.connection().stateProperty().get() == ConnectionController.State.CONNECTED;
             heading.setText(overview.commonName(selection.instrument()));
             heading.setVisible(true);
@@ -315,7 +323,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     /** The user opened the window; without an instrument to show, the next thing is to name one. */
     @Override public void opened() {
-        if (lead.code().instrument() == null) lead.choose();
+        if (lead.named() && lead.code().instrument() == null) lead.choose();
     }
 
     @Override public demo.ui.fx.present.Presentable presentable() {

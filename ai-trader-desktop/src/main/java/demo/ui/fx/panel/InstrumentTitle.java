@@ -7,6 +7,7 @@ import demo.ui.fx.present.Setting;
 import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.WindowTitle;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -18,6 +19,8 @@ import javafx.scene.Scene;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
@@ -25,7 +28,8 @@ import java.util.function.UnaryOperator;
  * What every window that shows an instrument has before its name in the title bar: the {@link WindowChain} and the
  * instrument's code. A click on the code turns it into a search field in its place, until the user chooses an
  * instrument or turns to something else; a window without an instrument has the field there from the start. A window
- * that can also be narrowed to a place or a line of business, such as the news, shows that behind the code.
+ * that can also be narrowed to a place or a line of business, such as the news, shows that behind the code. While it shows
+ * something that is not about the instrument, the code is left out.
  */
 final class InstrumentTitle extends HBox implements WindowTitle.Lead {
     private final WindowChain chain;
@@ -40,6 +44,9 @@ final class InstrumentTitle extends HBox implements WindowTitle.Lead {
     private Node beside;
     /** The code gave way to the search field. */
     private boolean searching;
+    /** What the window shows is about the instrument, so the title names it. */
+    private boolean named = true;
+    private final ReadOnlyBooleanWrapper naming = new ReadOnlyBooleanWrapper(true);
     /** The scene watched for the user turning to something else. */
     private Scene watched;
     /** After the release, not on the press: the bar gets narrower again, and a button in it must not slip away under the mouse. */
@@ -74,7 +81,8 @@ final class InstrumentTitle extends HBox implements WindowTitle.Lead {
         // Two quick clicks in here are not a double click on the bar, which would maximize the window.
         addEventHandler(MouseEvent.MOUSE_CLICKED, Event::consume);
         sceneProperty().addListener((observable, before, scene) -> leave());
-        getChildren().addAll(chain, code, chips);
+        getChildren().addAll(chain, chips);
+        chips.naming().addListener(observable -> arrange());
         arrange();
     }
 
@@ -116,11 +124,29 @@ final class InstrumentTitle extends HBox implements WindowTitle.Lead {
     }
 
     private void arrange() {
-        Node shown = searching || code.instrument() == null ? search : code;
-        if (getChildren().get(1) != shown) getChildren().set(1, shown);
-        if (beside == null) return;
-        if (shown != code) getChildren().remove(beside);
-        else if (!getChildren().contains(beside)) getChildren().add(2, beside);
+        List<Node> wanted = new ArrayList<>();
+        if (searching || named && code.instrument() == null) wanted.add(search);
+        else if (named) {
+            wanted.add(code);
+            if (beside != null) wanted.add(beside);
+        }
+        // The chain and the chips stay in their place, or one of them would lose the focus or its menu.
+        List<Node> between = getChildren().subList(1, getChildren().size() - 1);
+        if (!between.equals(wanted)) {
+            between.clear();
+            between.addAll(wanted);
+        }
+        naming.set(!wanted.isEmpty() || chips.naming().get());
+    }
+
+    /** Whether the title names the instrument; it should not while the window shows something that is not about it. */
+    void setNamed(boolean about) {
+        named = about;
+        arrange();
+    }
+
+    boolean named() {
+        return named;
     }
 
     /** Something that belongs to the code, directly behind it. */
@@ -159,6 +185,10 @@ final class InstrumentTitle extends HBox implements WindowTitle.Lead {
     void about(String name, String why) {
         subject.set(name);
         explanation.set(why);
+    }
+
+    @Override public ObservableValue<Boolean> naming() {
+        return naming.getReadOnlyProperty();
     }
 
     @Override public ObservableValue<String> subject() {

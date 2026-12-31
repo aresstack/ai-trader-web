@@ -78,12 +78,13 @@ class PerspectiveTemplatesTest {
         }
     }
 
-    @Test void marketOverviewShowsTheIndexesTheMarketAsAMapWhatIsDueAndTheNewsThatMatterToEveryone() {
+    @Test void marketOverviewShowsTheIndexesTheMarketAsAMapWhatIsDueAndTheNewsOfWhatWasChosen() {
         WorkspaceConfiguration market = PerspectiveTemplates.byId("market").orElseThrow();
         assertEquals(Set.of(PanelKind.INDICES, PanelKind.NEWS), openSide(market));
         assertEquals(List.of(PanelKind.MARKET_MAP, PanelKind.CHART, PanelKind.EVENT_CALENDAR), central(market));
         PanelConfiguration news = market.panels().stream().filter(panel -> panel.kind() == PanelKind.NEWS).findFirst().orElseThrow();
-        assertEquals(StoryFilter.Scope.IMPORTANT, ((PanelSettings.NewsSettings) news.settings()).scope(), "not those about one share");
+        assertEquals(StoryFilter.Scope.THIS, ((PanelSettings.NewsSettings) news.settings()).scope(), "those of the chart beside it");
+        assertEquals(WorkspaceState.DEFAULT_GROUP, news.group());
         assertEquals("RIGHT_BOTTOM", news.placement());
     }
 
@@ -206,6 +207,42 @@ class PerspectiveTemplatesTest {
             again.load(StartInstrument.DAX);
             assertEquals(List.of(PanelKind.QUOTE), central(perspective(again, "venues")));
         }
+    }
+
+    /** For a day the market overview came with news that stayed on "Wichtiges" whatever the chart beside them showed. */
+    @Test void theNewsOfAStoredMarketOverviewGoAlongWithTheSecurityUnlessTheUserWantsItOtherwise() {
+        PanelSettings came = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT), along = new PanelSettings.NewsSettings(StoryFilter.Scope.THIS);
+        PanelSettings chosen = new PanelSettings.NewsSettings(StoryFilter.Scope.MINE);
+        List<String> known = new java.util.ArrayList<>(PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::id).toList());
+        known.add(FormerLayouts.DONE);
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>(new PerspectiveSet(List.of(withNews("market", came), withNews("world", came)), "market", known));
+        try (Perspectives perspectives = new Perspectives(store(saved))) {
+            perspectives.load();
+            assertEquals(along, news(perspective(perspectives, "market")));
+            assertEquals(came, news(perspective(perspectives, "world")), "there the user has chosen it");
+            perspectives.saveNow();
+        }
+        // From now on "Wichtiges" is the user's own choice.
+        saved.set(new PerspectiveSet(List.of(withNews("market", came)), "market", saved.get().introduced()));
+        try (Perspectives again = new Perspectives(store(saved))) {
+            again.load();
+            assertEquals(came, news(perspective(again, "market")));
+        }
+        saved.set(new PerspectiveSet(List.of(withNews("market", chosen)), "market", known));
+        try (Perspectives other = new Perspectives(store(saved))) {
+            other.load();
+            assertEquals(chosen, news(perspective(other, "market")), "changed by the user before");
+        }
+    }
+
+    private static WorkspaceConfiguration withNews(String id, PanelSettings settings) {
+        WorkspaceConfiguration template = PerspectiveTemplates.byId(id).orElseThrow();
+        return new WorkspaceConfiguration(id, template.name(), template.tools(), template.panels().stream()
+                .map(panel -> panel.kind() == PanelKind.NEWS ? panel.withSettings(settings) : panel).toList(), Map.of());
+    }
+
+    private static PanelSettings news(WorkspaceConfiguration configuration) {
+        return configuration.panels().stream().filter(panel -> panel.kind() == PanelKind.NEWS).findFirst().orElseThrow().settings();
     }
 
     /** The perspectives exactly as the program delivered them until December 2026. */
