@@ -75,30 +75,30 @@ class OrderOutlookInTicketTest {
             assertEquals("", offer(), "who has not said what a trade may lose is not warned");
             assertFalse(onFx(() -> risk().isDisable()));
 
-            // From now on one trade may lose 100 euros.
-            desk.services().find(TraderProfiles.class).orElseThrow().change(profile -> profile.withLossPerTrade(Money.eur("100")));
-            await("fewer pieces", () -> "Mit 709 Stück höchstens 100 € Verlust".equals(offer()));
+            // From now on one trade may lose 90 euros, and the ticket says so at once.
+            desk.services().find(TraderProfiles.class).orElseThrow().change(profile -> profile.withLossPerTrade(Money.eur("90")));
+            await("fewer pieces", () -> "Mit 632 Stück höchstens 90 € Verlust".equals(offer()));
             press("order-safer");
-            await("taken over", () -> "709".equals(onFx(() -> control("order-quantity", TextField.class).orElseThrow().getText())));
-            await("less to lose", () -> "Am Ziel etwa +113 €, am Stopp etwa −100 €".equals(text("order-practice-outlook")));
+            await("taken over", () -> "632".equals(onFx(() -> control("order-quantity", TextField.class).orElseThrow().getText())));
+            await("less to lose", () -> "Am Ziel etwa +100 €, am Stopp etwa −90 €".equals(text("order-practice-outlook")));
             assertEquals("", offer());
             type("order-quantity", "1300");
-            assertEquals("Höchstens 100 € Verlust", onFx(() -> risk().getText()));
+            assertEquals("Höchstens 90 € Verlust", onFx(() -> risk().getText()));
             onFx(() -> {
                 risk().fire();
                 return null;
             });
-            await("the same from the menu", () -> "709".equals(onFx(() -> control("order-quantity", TextField.class).orElseThrow().getText())));
+            await("the same from the menu", () -> "632".equals(onFx(() -> control("order-quantity", TextField.class).orElseThrow().getText())));
 
             press("order-send");
-            await("the question says it as well", () -> question().contains("Am Ziel etwa +113 €, am Stopp etwa −100 €"));
+            await("the question says it as well", () -> question().contains("Am Ziel etwa +100 €, am Stopp etwa −90 €"));
             press("order-confirm-send");
-            await("bought", () -> practice.broker().held(account, CALL).compareTo(new BigDecimal("709")) == 0);
+            await("bought", () -> practice.broker().held(account, CALL).compareTo(new BigDecimal("632")) == 0);
 
-            // 638.10 less the fee, against 588.47 and the fee.
+            // 568.80 less the fee, against 524.56 and the fee.
             show(desk, call, exchange);
-            sell("709");
-            await("what the sale has earned", () -> "Ergebnis etwa +42 €".equals(text("order-practice-outlook")));
+            sell("632");
+            await("what the sale has earned", () -> "Ergebnis etwa +36 €".equals(text("order-practice-outlook")));
 
             // The bank's own ticket reckons with its price list, and for a sale with the price the depot states: 1,000 for 2.02 each.
             choose(desk, new AccountId("DEMO-DEPOT-1"));
