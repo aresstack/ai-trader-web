@@ -54,16 +54,17 @@ class DemoTodayMarketsTest {
     @Test void everyMarketIsFoundAndMovesLikeAMarket() {
         DemoBroker broker = at("2026-12-29T16:00:00Z");
         for (MarketEntry entry : DemoTodayMarkets.entries()) {
-            for (String id : entry.ids()) {
-                if (id.equals("EUR/USD") || entry.key().equals("eurusd")) continue;
-                Instrument instrument = broker.market().resolve(id).orElseThrow(() -> new AssertionError(entry.key() + ": " + id));
-                assertEquals(entry.name(), instrument.name());
-                List<Candle> days = days(broker, instrument, LocalDate.of(2026, 1, 5));
-                assertTrue(days.size() > 200, entry.key() + " has " + days.size() + " days");
-                for (int i = 1; i < days.size(); i++) {
-                    double move = days.get(i).close().doubleValue() / days.get(i - 1).close().doubleValue() - 1;
-                    assertTrue(Math.abs(move) < 0.12, entry.key() + " moves " + move + " on " + days.get(i).time());
-                }
+            if (entry.ids().isEmpty() || entry.key().equals("eurusd")) continue;
+            // The market finds it by the first one, the daily prices kept on this computer by its ISIN.
+            String id = entry.ids().getFirst();
+            Instrument instrument = broker.market().resolve(id).orElseThrow(() -> new AssertionError(entry.key() + ": " + id));
+            assertEquals(entry.name(), instrument.name());
+            assertEquals(List.of(instrument.id(), instrument.isin()), entry.ids(), entry.key());
+            List<Candle> days = days(broker, instrument, LocalDate.of(2026, 1, 5));
+            assertTrue(days.size() > 200, entry.key() + " has " + days.size() + " days");
+            for (int i = 1; i < days.size(); i++) {
+                double move = days.get(i).close().doubleValue() / days.get(i - 1).close().doubleValue() - 1;
+                assertTrue(Math.abs(move) < 0.12, entry.key() + " moves " + move + " on " + days.get(i).time());
             }
         }
         broker.shutdown();
