@@ -17,8 +17,12 @@ public final class Later implements AutoCloseable {
 
     /** @param worker runs the task when its time has come; may refuse once the program closes */
     public void after(Duration delay, Executor worker, Runnable task) {
+        if (closed) return;
         CompletableFuture<Void> time = new CompletableFuture<>();
-        time.thenRunAsync(task, worker);
+        // Its time may come in the very moment in which the program closes.
+        time.thenRunAsync(() -> {
+            if (!closed) task.run();
+        }, worker);
         waiting.add(time);
         time.whenComplete((nothing, calledOff) -> waiting.remove(time));
         time.completeOnTimeout(null, delay.toMillis(), TimeUnit.MILLISECONDS);
