@@ -104,6 +104,14 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
         return state.settings() instanceof PanelSettings.CompanySettings company ? company.tab() : CompanyTab.PROFILE;
     }
 
+    @Override public boolean quarters() {
+        return state.settings() instanceof PanelSettings.CompanySettings company && company.quarters();
+    }
+
+    @Override public void quarters(boolean wanted) {
+        if (wanted != quarters()) workspace.execute(new WorkspaceCommand.ShowQuarters(state.panelId(), wanted));
+    }
+
     // ── The security ──────────────────────────────────────────
 
     @Override public void selectionChanged(Selection next) {
@@ -334,7 +342,9 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     }
 
     @Override public void apply(PanelState next) {
+        boolean before = quarters();
         state = next;
+        if (before != quarters() && tab(next) == wanted) paint();
         turn(tab(next));
     }
 

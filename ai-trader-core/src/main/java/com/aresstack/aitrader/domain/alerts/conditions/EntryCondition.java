@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
 import com.aresstack.aitrader.domain.alerts.AlertNeed;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.Distance;
 import com.aresstack.aitrader.domain.alerts.Finding;
 import com.aresstack.aitrader.domain.alerts.Situation;
 import com.aresstack.aitrader.domain.currency.CurrencyUnit;
@@ -100,6 +101,18 @@ public record EntryCondition(boolean below, BigDecimal percent, Entries entries)
         return entry(now.alert()).map(this::markOf);
     }
 
+    private Mark.Way way() {
+        return below ? Mark.Way.DOWN : Mark.Way.UP;
+    }
+
+    @Override public Optional<Distance> distance(Situation now) {
+        return mark(now).flatMap(mark -> now.price().flatMap(spot -> Mark.distance(spot.price(), mark, way())));
+    }
+
+    @Override public String already(Situation now) {
+        return mark(now).flatMap(mark -> now.price().map(spot -> Mark.already(spot.price(), mark, way()))).orElse("");
+    }
+
     @Override public Finding check(Situation now) {
         AlertMemory memory = now.memory();
         BigDecimal entry = entry(now.alert()).orElse(null);
@@ -113,7 +126,7 @@ public record EntryCondition(boolean below, BigDecimal percent, Entries entries)
             memory = Mark.forget(memory).with(KNOWN, paid.amount().toPlainString()).with(PAID_IN, converted ? paid.currency() : null);
         }
         BigDecimal price = now.price().get().price();
-        Mark.Step step = Mark.step(memory, price, markOf(entry), below ? Mark.Way.DOWN : Mark.Way.UP);
+        Mark.Step step = Mark.step(memory, price, markOf(entry), way());
         if (!step.crossed()) return Finding.nothing(step.memory());
         double change = price.doubleValue() / entry.doubleValue() * 100 - 100;
         String size = AlertText.percent(change) + (change < 0 ? " unter" : " über");

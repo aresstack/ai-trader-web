@@ -105,6 +105,10 @@ class CompanyWindowTest {
         done(bus, new ConfigureCompany(window, CompanyTab.DIVIDENDS));
         assertEquals(CompanyTab.DIVIDENDS, tab(bus, window));
         assertFalse(bus.execute(new ConfigureCompany("ghost", CompanyTab.BALANCE)).get().ok());
+        done(bus, new ShowQuarters(window, true));
+        done(bus, new ConfigureCompany(window, CompanyTab.BALANCE));
+        done(bus, new ConfigureCompany(window, CompanyTab.DIVIDENDS));
+        assertEquals(new CompanySettings(CompanyTab.DIVIDENDS, true), bus.workspace().state().panel(window).orElseThrow().settings(), "another tab changes nothing but the tab");
         String chart = done(bus, OpenPanel.fresh(PanelKind.CHART));
         done(bus, new ConfigureCompany(chart, CompanyTab.BALANCE));
         assertInstanceOf(PanelSettings.ChartSettings.class, bus.workspace().state().panel(chart).orElseThrow().settings(), "only the company window has tabs");

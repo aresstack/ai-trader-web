@@ -16,9 +16,28 @@ import java.util.Optional;
  *
  * @param rows   the rows that can be shown, in reading order
  * @param answer the short answer to "Läuft das Geschäft?"
+ * @param lately how the newest quarter went, as long as no whole year has been reported since
  */
-public record BusinessTrend(List<Row> rows, String answer) {
+public record BusinessTrend(List<Row> rows, String answer, Lately lately) {
     static final int YEARS = 5;
+    /** By so many percent sales or profit of one quarter have to differ from the year before to be more than chance. */
+    private static final double SALES_TURN = 3, PROFIT_TURN = 10;
+
+    /**
+     * The newest quarter beside the same one a year before.
+     *
+     * @param text    e.g. "Letztes Quartal: Umsatz +8,1 %, Gewinn −3 % zum Vorjahr"; empty when nobody reports quarters
+     * @param numbers the values behind it, one line each
+     * @param turn    what is no longer as in the years before, e.g. "weniger Gewinn"; empty when the quarter goes on like them
+     * @param better  whether that is good news
+     */
+    public record Lately(String text, String numbers, String turn, boolean better) {
+        static final Lately NONE = new Lately("", "", "", false);
+
+        public boolean isEmpty() {
+            return text.isEmpty();
+        }
+    }
 
     public enum Kind {
         REVENUE("Umsatz", CompanyFigure.REVENUE),
@@ -96,6 +115,7 @@ public record BusinessTrend(List<Row> rows, String answer) {
     public BusinessTrend {
         rows = rows == null ? List.of() : List.copyOf(rows);
         answer = answer == null ? "" : answer;
+        lately = lately == null ? Lately.NONE : lately;
     }
 
     public boolean isEmpty() {
@@ -136,8 +156,83 @@ public record BusinessTrend(List<Row> rows, String answer) {
         if (!margins.isEmpty()) rows.add(new Row(Kind.MARGIN, "%", margins, marginDirection(margins), marginWord(margins.getLast().value().doubleValue())));
         if (!debt.isEmpty()) rows.add(new Row(Kind.DEBT, currency(debt), bars(debt, quarter), growth(debt, 5, 25), debtWord(figures, debt.getLast(), profit, quarter)));
         String answer = answer(rows);
-        return new BusinessTrend(rows, quarter.isEmpty() || answer.isEmpty() ? answer : "Letztes Quartal: " + finding(answer));
+        if (!quarter.isEmpty()) return new BusinessTrend(rows, answer.isEmpty() ? answer : "Letztes Quartal: " + finding(answer), Lately.NONE);
+        Lately lately = figures.lately().map(newest -> lately(newest, rows)).orElse(Lately.NONE);
+        return new BusinessTrend(rows, answer.isEmpty() || lately.turn().isEmpty() ? answer : finding(answer) + (answer.contains("aber") ? ", zuletzt " : ", zuletzt aber ") + lately.turn(), lately);
     }
+
+    // ── The newest quarter ────────────────────────────────────
+
+    /** What a figure was in one quarter and in the same one a year before. */
+    private record Pair(CompanyFigures.Year before, CompanyFigures.Year now) {
+        static Pair of(CompanyFigures figures, CompanyFigure figure) {
+            List<CompanyFigures.Year> both = figures.reported(figure);
+            return both.size() == 2 ? new Pair(both.getFirst(), both.getLast()) : null;
+        }
+
+        /** In percent; NaN where a loss makes that meaningless. */
+        double change() {
+            return before.value().signum() <= 0 || now.value().signum() < 0 ? Double.NaN : (now.value().doubleValue() / before.value().doubleValue() - 1) * 100;
+        }
+
+        boolean loss() {
+            return now.value().signum() <= 0;
+        }
+
+        String numbers(String name) {
+            String currency = CompanyFigures.currency(now.unit());
+            return name + " " + BriefingText.money(now.value(), currency) + ", ein Jahr davor " + BriefingText.money(before.value(), currency);
+        }
+    }
+
+    private static Lately lately(CompanyFigures.Quarter quarter, List<Row> years) {
+        Pair sales = Pair.of(quarter.figures(), CompanyFigure.REVENUE), profit = Pair.of(quarter.figures(), CompanyFigure.NET_INCOME);
+        if (sales == null && profit == null) return Lately.NONE;
+        List<String> compared = new ArrayList<>(), numbers = new ArrayList<>();
+        numbers.add(FigureTable.quarter(quarter.name() + " " + (sales == null ? profit : sales).now().year()));
+        String told = "";
+        if (sales != null) {
+            numbers.add(sales.numbers("Umsatz"));
+            if (!Double.isNaN(sales.change())) compared.add("Umsatz " + BriefingText.signed(sales.change()));
+        }
+        if (profit != null) {
+            numbers.add(profit.numbers(profit.loss() ? "Ergebnis" : "Gewinn"));
+            double change = profit.change();
+            if (profit.loss()) told = profit.before().value().signum() > 0 ? "Verlust statt Gewinn" : profit.now().value().compareTo(profit.before().value()) > 0 ? "weniger Verlust" : "weiter Verlust";
+            else if (Double.isNaN(change)) told = "Gewinn statt Verlust";
+            else if (change > 300) told = "Gewinn vervielfacht";
+            else compared.add("Gewinn " + BriefingText.signed(change));
+        }
+        List<String> all = new ArrayList<>();
+        if (!compared.isEmpty()) all.add(String.join(", ", compared) + " zum Vorjahr");
+        if (!told.isEmpty()) all.add(told);
+        if (all.isEmpty()) return Lately.NONE;
+        Turn turn = turn(sales, profit, years);
+        return new Lately("Letztes Quartal: " + String.join(", ", all), String.join("\n", numbers), turn.text(), turn.better());
+    }
+
+    private record Turn(String text, boolean better) {
+    }
+
+    /** What the quarter has turned round, seen from the years before it; nothing when one thing got better and another worse. */
+    private static Turn turn(Pair sales, Pair profit, List<Row> years) {
+        Direction sold = direction(years, Kind.REVENUE), earned = direction(years, Kind.PROFIT);
+        boolean losses = years.stream().anyMatch(row -> row.kind() == Kind.PROFIT && row.last().value().signum() <= 0);
+        boolean lessSold = sales != null && sold != Direction.DOWN && sales.change() <= -SALES_TURN, moreSold = sales != null && sold == Direction.DOWN && sales.change() >= SALES_TURN;
+        boolean loss = profit != null && profit.loss() && !losses, gain = profit != null && !profit.loss() && losses;
+        boolean lessEarned = profit != null && !losses && earned != Direction.DOWN && profit.change() <= -PROFIT_TURN;
+        boolean moreEarned = profit != null && !losses && earned == Direction.DOWN && profit.change() >= PROFIT_TURN;
+        boolean worse = lessSold || loss || lessEarned, better = moreSold || gain || moreEarned;
+        if (worse == better) return new Turn("", false);
+        if (worse) return new Turn(loss ? lessSold ? "weniger Umsatz und Verlust" : "Verlust" : lessSold ? lessEarned ? "weniger Umsatz und Gewinn" : "weniger Umsatz" : "weniger Gewinn", false);
+        return new Turn(gain ? moreSold ? "mehr Umsatz und Gewinn" : "Gewinn" : moreSold ? moreEarned ? "mehr Umsatz und Gewinn" : "mehr Umsatz" : "mehr Gewinn", true);
+    }
+
+    private static Direction direction(List<Row> rows, Kind kind) {
+        return rows.stream().filter(row -> row.kind() == kind).map(Row::direction).findFirst().orElse(Direction.UNKNOWN);
+    }
+
+    // ── The years ─────────────────────────────────────────────
 
     private static List<CompanyFigures.Year> recent(List<CompanyFigures.Year> years) {
         return years.size() > YEARS ? years.subList(years.size() - YEARS, years.size()) : years;

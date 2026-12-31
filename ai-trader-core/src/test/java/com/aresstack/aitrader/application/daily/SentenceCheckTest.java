@@ -61,10 +61,56 @@ class SentenceCheckTest {
         falls("Der S&P 500 stieg gestern um 0,6 %, während der DAX 0,3 % verlor.", "Richtung");
     }
 
+    /** The mark a model puts behind a sentence: the number of the statement that begins with these words. */
+    private String mark(String words) {
+        return " [" + draft.shareable().stream().filter(fact -> DailyText.plain(fact.statement()).startsWith(words)).findFirst().orElseThrow().id() + "]";
+    }
+
+    @Test
+    void tellingAWarrantFromItsShare() {
+        stands("Demo Industrie verlor gestern 4,2 %, dein Call darauf 18,5 %.");
+        stands("Demo Industrie und dein Call darauf verloren gestern 4,2 und 18,5 Prozent.");
+        falls("Demo Industrie hat gestern 18,5 % verloren.", "gehört zu etwas anderem");
+        falls("Dein Call auf Demo Industrie hat gestern 4,2 % verloren.", "gehört zu etwas anderem");
+        falls("Demo Industrie und dein Call darauf verloren gestern 18,5 und 4,2 Prozent.", "gehört zu etwas anderem");
+    }
+
+    @Test
+    void refusingAWrongWayToALevel() {
+        stands("Demo Autobau fiel auf 58,10 Euro.");
+        falls("Demo Autobau stieg auf 58,10 Euro.", "Richtung");
+        falls("Die Rendite ist auf 4,12 % gefallen." + mark("Zehnjährige US-Staatsanleihen"), "Richtung");
+    }
+
+    @Test
+    void refusingAWrongWayToldWithoutAFigure() {
+        stands("Der DAX legte gestern zu.");
+        falls("Der DAX gab gestern nach.", "Richtung");
+        falls("Der DAX fiel und schloss bei 24.318 Punkten.", "Richtung");
+    }
+
+    @Test
+    void tellingWhatIsExpectedFromWhatCame() {
+        stands("Die US-Inflation lag zuletzt bei 3,0 %, erwartet werden 3,1 %.");
+        falls("Die US-Inflation kam mit 3,1 %.", "nicht gemeldet");
+        falls("Zuletzt lag die US-Inflation bei 3,1 %.", "nicht das letzte Mal");
+        falls("Bei der US-Inflation werden 3,0 % erwartet.", "nicht die Erwartung");
+        falls("Die US-Inflation kam wie erwartet.", "steht in keinem Baustein");
+    }
+
+    @Test
+    void refusingADateSomebodyMadeUp() {
+        SentenceCheck knowing = new SentenceCheck(draft.shareable(), DatePart.FIGURES, DailyFixtures.TUESDAY, DailyFixtures.PLACES::countries);
+        assertEquals(List.of("Um 14:30 Uhr kommt auch der ZEW-Index. (ZEW steht in keinem Baustein)"), knowing.part("Um 14:30 Uhr kommt auch der ZEW-Index." + mark("Um 14:30")).dropped());
+        assertEquals(List.of(), knowing.part("Um 10 Uhr kommt das ifo-Geschäftsklima." + mark("Um 10")).dropped());
+    }
+
     @Test
     void refusingTheWrongDay() {
         falls("Der S&P 500 hat heute 0,6 % verloren.", "passt zu keinem Baustein");
+        falls("Demo Industrie hat heute 4,2 % verloren.", "passt zu keinem Baustein");
         falls("Am Freitag entscheidet sich viel.", "passt zu keinem Baustein");
+        falls("Übermorgen kommt die US-Inflationsrate.", "passt zu keinem Baustein");
         falls("Die US-Inflationsrate kommt morgen um 14:30 Uhr.", "passt zu keinem Baustein");
         stands("Heute um 14:30 Uhr kommt die US-Inflationsrate.");
     }
@@ -74,6 +120,8 @@ class SentenceCheckTest {
         falls("Auch der MDAX war schwach.", "steht in keinem Baustein");
         falls("Demo Fremdling zieht mit.", "steht in keinem Baustein");
         falls("In Brasilien hat die Notenbank eingegriffen.", "Land");
+        // The Nikkei is in this report, but what it cites is about China.
+        falls("Auch Japan droht mit Zöllen." + mark("„USA drohen China"), "Land");
         falls("Der DAX steht vor einem Rekord.", "nicht belegt");
         falls("Dazu heißt es: „Die Zölle kommen schon in dieser Woche ganz sicher“.", "Zitat");
     }

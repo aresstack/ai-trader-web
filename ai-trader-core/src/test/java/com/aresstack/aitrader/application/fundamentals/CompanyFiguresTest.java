@@ -131,6 +131,17 @@ class CompanyFiguresTest {
         grown[quarters.length + 1] = figure("Umsatz", "2025", "38", "Mio. USD", Kind.HISTORICAL);
         assertTrue(figures(grown).lastQuarter().isEmpty(), "whole years in two currencies are whole years");
         assertTrue(figures(grown).quarters().isEmpty());
+        CompanyFigures.Quarter lately = figures(grown).lately().orElseThrow();
+        assertEquals("Q3", lately.name(), "how it went since is known all the same");
+        assertEquals(List.of(2025, 2026), lately.figures().reported(CompanyFigure.REVENUE).stream().map(CompanyFigures.Year::year).toList());
+        assertFalse(figures(grown).everyQuarter().isEmpty());
+        assertEquals(4 * 2026 + 3, figures(grown).newestSinceTheYear());
+        assertEquals(CompanyFigures.NOW, figures(figure("Umsatz", "2025", "38", "Mio. USD", Kind.HISTORICAL), quarters[0], figure("Umsatz", "letzte 12 Monate", "50", "Mio. USD", Kind.CURRENT))
+                .running("Umsatz").orElseThrow().year());
+        FundamentalFigure[] later = {figure("Umsatz", "2026", "61", "Mio. USD", Kind.HISTORICAL), quarters[0], quarters[2]};
+        assertTrue(figures(later).lately().isEmpty(), "the whole year has been reported since");
+        assertEquals(0, figures(later).newestSinceTheYear());
+        assertTrue(figures(later).running("Umsatz").isEmpty());
     }
 
     @Test void debtAndEquityRatioFollowFromTheBalanceSheet() {

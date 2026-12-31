@@ -13,7 +13,7 @@ Wert wissen will. Wer nur die fetten Zeilen liest, kennt das Wichtigste.
 | Warum bewegt sie sich? | allein, mit der Branche oder mit dem Markt, und der Anlass | Tageskurse, Kalender, Analysten, Nachrichten |
 | Gewinner und Verlierer, Zusammensetzung | nur beim Index | Indexmitglieder und ihre Tageskurse |
 | Teuer oder günstig? | gegenüber früher und gegenüber ähnlichen Firmen | Geschäftszahlen und Tageskurse |
-| Läuft das Geschäft? | Umsatz, Gewinn, Marge, Schulden über fünf Jahre | [Unternehmensdaten](../research/unternehmensdaten.md) |
+| Läuft das Geschäft? | Umsatz, Gewinn, Marge, Schulden über fünf Jahre, darunter das letzte Quartal gegenüber demselben im Vorjahr; läuft es anders als die Jahre davor, sagt das auch die Antwort | [Unternehmensdaten](../research/unternehmensdaten.md) |
 | Was steht an? | nächste Zahlen, Dividende, Hauptversammlung, der letzte Bericht in Worten, Reaktion des Kurses auf die letzten acht | Terminkalender (`UpcomingEvents`, `EarningsHistory`) |
 | Was sagen andere? | Empfehlungen, Kursziele, Insider | Analysten, Insidermeldungen |
 | Nachrichten | die fünf wichtigsten, Listen und Doppeltes zuletzt | Nachrichtenbestand |

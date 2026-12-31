@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
+import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.AnalystConsensus;
@@ -69,7 +70,10 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
         int index = DemoCompanies.everywhere().indexOf(company) % 20;
         BigDecimal price = price(company);
         String currency = company.instrument().currency();
-        int current = clock.instant().atZone(ZONE).getYear();
+        // Those over there report every three months, and with them the one at home at Demo Xetra whose figures are in dollars.
+        List<DemoReports.Report> reports = currency.equals("USD") ? DemoReports.past(company.instrument().symbol(), clock.instant(), 8) : List.of();
+        // A whole year is out together with its fourth quarter; at the others it counts as reported once it is over.
+        int current = reports.isEmpty() ? today().getYear() : quarter(reports.getFirst()) / 4;
         Map<String, String> attributes = new LinkedHashMap<>();
         attributes.put("Sitz", american ? "Demo City" : "Demostadt");
         attributes.put("Gründung", String.valueOf(1950 + index * 4));
@@ -80,7 +84,7 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
         CompanyProfile profile = new CompanyProfile(company.instrument().name(),
                 DemoPortraits.sentence(company) + " " + company.instrument().name() + " ist frei erfunden, alle Angaben auf dieser Seite sind ausgedacht.",
                 company.sector(), company.branch(), american ? "Demo-USA" : "Demoland", attributes);
-        DemoFigures business = new DemoFigures(company, price.doubleValue(), current);
+        DemoFigures business = reports.isEmpty() ? new DemoFigures(company, price.doubleValue(), current) : DemoFigures.told(company);
         Map<Integer, BigDecimal> closes = closes(company);
         Rows rows = new Rows("Mio. " + currency, currency);
         List<DividendRecord> dividends = new ArrayList<>();
@@ -88,11 +92,8 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             DemoFigures.Year figures = business.year(year);
             boolean estimate = year >= current;
             BigDecimal worth = estimate ? price : closes.getOrDefault(year, earlier(price, index, current - year));
-            rows.year(year + (estimate ? "e" : ""), estimate ? FundamentalFigure.Kind.ESTIMATE : FundamentalFigure.Kind.HISTORICAL);
-            rows.millions("Umsatz", figures.revenue());
-            rows.millions("Jahresüberschuss", figures.net());
-            rows.perShare("Ergebnis je Aktie", figures.earnings());
-            rows.perShare("Dividende je Aktie", figures.dividend());
+            rows.period(year + (estimate ? "e" : ""), estimate ? FundamentalFigure.Kind.ESTIMATE : FundamentalFigure.Kind.HISTORICAL);
+            rows.result(figures);
             if (worth != null && figures.earnings() > 0) rows.number("KGV", worth.doubleValue() / figures.earnings(), 1, "");
             Double yield = worth == null || figures.dividend() <= 0 ? null : figures.dividend() * 100 / worth.doubleValue();
             if (yield != null) rows.number("Dividendenrendite", yield, 2, "%");
@@ -101,26 +102,16 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
                 rows.number("KUV", worth.doubleValue() * figures.shares() / figures.revenue(), 2, "");
                 rows.number("KBV", worth.doubleValue() * figures.shares() / figures.equity(), 2, "");
             }
-            rows.millions("Bruttogewinn", figures.gross());
-            if (!business.money()) {
-                rows.millions("Operatives Ergebnis", figures.operating());
-                rows.number("Operative Marge", figures.operating() * 100 / figures.revenue(), 1, "%");
-            }
+            rows.margins(figures, business.money());
             rows.number("Eigenkapitalrendite", figures.net() * 100 / figures.equity(), 1, "%");
-            rows.number("Eigenkapitalquote", figures.equity() * 100 / figures.assets(), 1, "%");
-            rows.millions("Eigenkapital", figures.equity());
-            rows.millions("Bilanzsumme", figures.assets());
-            rows.millions("Finanzschulden", figures.debt());
-            rows.millions("Liquide Mittel", figures.cash());
-            rows.millions("Operativer Cashflow", figures.cashFlow());
-            rows.millions("Investitionen", figures.investments());
-            rows.millions("Freier Cashflow", figures.cashFlow() - figures.investments());
-            rows.number("Aktien im Umlauf", figures.shares(), 0, "Mio.");
+            rows.balance(figures);
+            rows.cash(figures);
             if (figures.dividend() > 0) {
                 dividends.add(new DividendRecord(String.valueOf(year), LocalDate.of(year + 1, 5, 10 + index), money(figures.dividend()), currency,
                         yield == null ? null : BigDecimal.valueOf(yield).setScale(2, RoundingMode.HALF_EVEN), ""));
             }
         }
+        if (!reports.isEmpty()) quarters(rows, reports, business);
         List<FundamentalFigure> figures = rows.figures();
         List<InfoSection> sections = new ArrayList<>(people.sections(business.year(current), price.doubleValue()));
         sections.add(new InfoSection("Hinweis", List.of("Angabe", "Wert"),
@@ -128,6 +119,33 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
         return new SecurityFundamentals(company.isin(), company.instrument().wkn(), company.instrument().name(), clock.instant(), SOURCE,
                 "demo://unternehmen/" + company.instrument().id(), DataAvailability.AVAILABLE, true, profile, figures, dividends,
                 DataAvailability.AVAILABLE, sections, null);
+    }
+
+    /** The quarter of the calendar a reported one ended in, counted as {@link FundamentalHistory#order} does. */
+    private static int quarter(DemoReports.Report report) {
+        return 4 * report.periodEnd().getYear() + (report.periodEnd().getMonthValue() + 2) / 3;
+    }
+
+    /** What a company reported every three months, the newest first, and the last four quarters together. */
+    private static void quarters(Rows rows, List<DemoReports.Report> reports, DemoFigures business) {
+        List<DemoFigures.Year> told = new ArrayList<>();
+        // Counted back from the newest: a report moved by a holiday must not leave a gap or name a quarter twice.
+        int order = quarter(reports.getFirst());
+        for (DemoReports.Report report : reports) {
+            DemoFigures.Year quarter = business.quarter(order, report.figures().revenueActual().movePointLeft(6).doubleValue(), report.figures().epsActual().doubleValue());
+            rows.period(FundamentalHistory.quarter(order--), FundamentalFigure.Kind.HISTORICAL);
+            rows.result(quarter);
+            rows.margins(quarter, business.money());
+            rows.balance(quarter);
+            rows.cash(quarter);
+            told.add(quarter);
+        }
+        if (told.size() < 4) return;
+        DemoFigures.Year year = DemoFigures.together(told.subList(0, 4));
+        rows.period("letzte 12 Monate", FundamentalFigure.Kind.CURRENT);
+        rows.result(year);
+        rows.margins(year, business.money());
+        rows.cash(year);
     }
 
     @Override public AnalystOpinions collectAnalysts(String isin) {
@@ -170,9 +188,39 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             this.currency = currency;
         }
 
-        private void year(String next, FundamentalFigure.Kind of) {
+        private void period(String next, FundamentalFigure.Kind of) {
             period = next;
             kind = of;
+        }
+
+        private void result(DemoFigures.Year figures) {
+            millions("Umsatz", figures.revenue());
+            millions("Jahresüberschuss", figures.net());
+            perShare("Ergebnis je Aktie", figures.earnings());
+            perShare("Dividende je Aktie", figures.dividend());
+        }
+
+        /** @param bank for whom an operating profit says nothing */
+        private void margins(DemoFigures.Year figures, boolean bank) {
+            millions("Bruttogewinn", figures.gross());
+            if (bank) return;
+            millions("Operatives Ergebnis", figures.operating());
+            number("Operative Marge", figures.operating() * 100 / figures.revenue(), 1, "%");
+        }
+
+        private void balance(DemoFigures.Year figures) {
+            number("Eigenkapitalquote", figures.equity() * 100 / figures.assets(), 1, "%");
+            millions("Eigenkapital", figures.equity());
+            millions("Bilanzsumme", figures.assets());
+            millions("Finanzschulden", figures.debt());
+            millions("Liquide Mittel", figures.cash());
+            number("Aktien im Umlauf", figures.shares(), 0, "Mio.");
+        }
+
+        private void cash(DemoFigures.Year figures) {
+            millions("Operativer Cashflow", figures.cashFlow());
+            millions("Investitionen", figures.investments());
+            millions("Freier Cashflow", figures.cashFlow() - figures.investments());
         }
 
         private void millions(String label, double value) {

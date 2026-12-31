@@ -14,7 +14,6 @@ import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
-import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -88,7 +87,6 @@ final class SignalShares extends VBox {
     private final Executor worker;
     private final Reader reader;
     private final Acts acts;
-    private final Label title = new Label();
     private final Label note = new Label();
     private final TableView<Line> table = new TableView<>();
     private final CellTip tips = new CellTip();
@@ -111,11 +109,6 @@ final class SignalShares extends VBox {
         this.worker = worker;
         this.reader = reader;
         this.acts = acts;
-        getStyleClass().add("signal-shares");
-        title.getStyleClass().add("heading");
-        title.setId("signal-shares-title");
-        // In line with the title of the record beside it.
-        title.setMinHeight(Ui.CONTROL_HEIGHT);
         note.getStyleClass().add("muted");
         note.setId("signal-shares-note");
         note.setWrapText(true);
@@ -140,7 +133,7 @@ final class SignalShares extends VBox {
         table.setRowFactory(view -> new Row());
         ListPick.in(table, workspace, Line::share).by(line -> line.signal().isin()).does((line, chart) -> acts.pick(line.signal().isin(), line.share(), chart));
         InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(Line::share));
-        getChildren().addAll(title, note, table);
+        getChildren().addAll(note, table);
     }
 
     /** Told when the user wants the present state of the market instead of the chosen one. */
@@ -148,12 +141,9 @@ final class SignalShares extends VBox {
         onPhase = listener;
     }
 
-    /** @param recent how many trading days back a signal still counts as shown now */
-    void show(String signal, Situation situation, int recent) {
-        List<SignalDay> now = evidence.showing(signal, situation, recent);
+    /** @param now the shares that show the signal at the moment; with none of them the ones that gave it last are listed */
+    void show(String signal, Situation situation, List<SignalDay> now) {
         List<SignalDay> last = now.isEmpty() ? evidence.showing(signal, situation, LONGEST) : List.of();
-        title.setText(now.isEmpty() ? "Gerade bei keiner Aktie" : now.size() == 1 ? "Gerade bei einer Aktie" : "Gerade bei " + EvidenceText.number(now.size()) + " Aktien");
-        title.setTooltip(MeasureState.tip("Gezeigt " + within(recent) + ", " + situation.text() + "."));
         note.setText(last.isEmpty() ? "" : "In den letzten " + LONGEST + " Handelstagen " + (last.size() == 1 ? "bei einer:" : "bei " + EvidenceText.number(last.size()) + ":"));
         note.setVisible(!last.isEmpty());
         note.setManaged(!last.isEmpty());

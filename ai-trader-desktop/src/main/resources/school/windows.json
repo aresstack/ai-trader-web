@@ -121,7 +121,7 @@
   {
     "window": "company",
     "purpose": "Was die Firma tut, was sie verdient und welche Dividende sie zahlt.",
-    "howto": ["was-verdient-die-firma", "kgv-finden", "dividende-finden", "analysten-meinung", "firmen-vergleichen", "kennzahlen-neu-laden"],
+    "howto": ["was-verdient-die-firma", "letztes-quartal", "kgv-finden", "dividende-finden", "analysten-meinung", "firmen-vergleichen", "kennzahlen-neu-laden"],
     "lesson": "unternehmen/umsatz-gewinn-marge",
     "terms": ["Umsatz", "Gewinn", "KGV", "Bilanz", "Dividende"]
   },
