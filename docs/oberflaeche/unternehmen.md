@@ -6,7 +6,7 @@ Einträge im Menü gibt es weiter. Sie öffnen dasselbe Fenster gleich im passen
 | Reiter | Was darin steht | Eintrag im Menü |
 | --- | --- | --- |
 | Profil | was die Firma macht, wie groß sie ist, wem sie gehört, wer sie führt, woran sie beteiligt ist | Unternehmen |
-| Bilanz | gemeldete Zahlen der letzten Jahre, das neueste zuerst | |
+| Bilanz | gemeldete Zahlen der letzten Jahre, das neueste zuerst; davor die letzten 12 Monate, sobald seit dem letzten Jahr ein Quartal gemeldet ist; auf Wunsch die letzten acht Quartale | |
 | Prognose | erwartete Zahlen neben dem letzten gemeldeten Jahr, darunter die Schätzungen heute, vor 1 und 3 Monaten und vor 1 Jahr | |
 | Dividende | Beträge, Rendite und Tage der letzten Jahre | |
 | Analysten | Kaufen, Halten, Verkaufen, darunter jede Bewertung mit Begründung | Analysten |
@@ -18,6 +18,11 @@ Einträge im Menü gibt es weiter. Sie öffnen dasselbe Fenster gleich im passen
 - Ein Klick auf eine Zeile klappt sie auf. Es ist immer nur eine offen. ↑ und ↓ wählen, Enter oder Leertaste klappt um,
   → auf, ← und Esc zu. Die offene Zeile bleibt im sichtbaren Bereich.
 - Hinter einer Zahl der Bilanz stehen ihre Erklärung in einfachen Worten und die Jahre als Säulen.
+- Unter der Überschrift der Bilanz steht, wie das letzte Quartal gegenüber demselben im Vorjahr war. Daneben wählt man
+  „Jahre“ oder „Quartale“, das Fenster merkt es sich. Die Wahl gibt es nur, wenn die Quelle Quartale kennt, also bei
+  US-Firmen. Im schmalen Fenster bleiben das letzte Quartal und dasselbe im Vorjahr am längsten stehen.
+- In der Spalte „12 Monate“ stehen KGV, KUV, KBV, KCV, Dividendenrendite und Börsenwert zum Kurs von heute. Vermögen und
+  Schulden sind dort der Stand am Ende des letzten Quartals.
 - Eine Firma, die neu an der Börse ist und noch kein ganzes Jahr berichtet hat, zeigt ihre Quartale: das letzte neben
   demselben im Jahr davor.
 - Kennt die Quelle die Dividende je Aktie nicht, nennt der Reiter „Dividende“, was alle Aktien zusammen bekommen haben. Dass
@@ -53,11 +58,14 @@ getrennt und hinter dem Info-Symbol zu lesen.
 
 ## Code
 
-- Reiter und Fenster: `CompanyTab`, `PanelSettings.CompanySettings`, `WorkspaceCommand.ConfigureCompany` im Kern.
+- Reiter und Fenster: `CompanyTab`, `PanelSettings.CompanySettings`, `WorkspaceCommand.ConfigureCompany` und
+  `ShowQuarters` im Kern.
   `PanelKind.window()` sagt, welches Fenster ein Eintrag öffnet, `PanelState.entry()` umgekehrt, welcher Eintrag zum
   Reiter vorn gehört. `FormerLayouts` übernimmt gespeicherte Arbeitsbereiche mit den alten Fenstern.
 - Was die Reiter sagen, berechnet `application.briefing` ohne Oberfläche: `CompanyFacts`, `CompanyPortrait`,
-  `FigureTable`, `Expectations`, `DividendYears`, `PriceSpans`. Reihenfolge und Grenzen der Bewertungen stehen in
+  `FigureTable` (`reported` für die Jahre, `quarters` für die Quartale), `Expectations`, `DividendYears`, `PriceSpans`.
+  Was die Aktie heute kostet, legt `FigureTable.today` mit `StockBriefing.ratios()` darüber, denn das ändert sich mit
+  jedem Kurs und die Tabelle selbst nur mit neuen Zahlen. Reihenfolge und Grenzen der Bewertungen stehen in
   `application.analysts`: `RatingRow`, `RatingColumn`, `RatingWeight`; die Reihenfolge ist ein `application.list.ListOrder`.
 - Die Oberfläche liegt in `demo.ui.fx.research.company`. `CompanyWindow` hält die Reiter, `CompanyWork` rechnet im
   Hintergrund, jeder Reiter ist ein `TabContent`. Eine aufklappbare Liste ist ein `FoldList` aus `Line`s, ihre Köpfe zum
@@ -76,6 +84,6 @@ getrennt und hinter dem Info-Symbol zu lesen.
 
 ## Was gespeichert wird
 
-Der Reiter steht im Arbeitsbereich. Reihenfolge und Grenzen der Bewertungen stehen in
+Der Reiter und die Wahl zwischen Jahren und Quartalen stehen im Arbeitsbereich. Reihenfolge und Grenzen der Bewertungen stehen in
 `~/.aitrader/research/briefing/ratings.json`. Geschäftszahlen, Bewertungen und Berichte liegen, wo
 `SecurityInformation` sie ablegt.

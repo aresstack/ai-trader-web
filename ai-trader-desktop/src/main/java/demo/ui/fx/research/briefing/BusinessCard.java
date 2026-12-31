@@ -2,6 +2,7 @@ package demo.ui.fx.research.briefing;
 
 import com.aresstack.aitrader.application.briefing.BriefingCard;
 import com.aresstack.aitrader.application.briefing.BriefingFacts;
+import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.BusinessTrend;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -47,7 +48,7 @@ final class BusinessCard extends Card {
             grid.getChildren().clear();
             int line = 0;
             for (BusinessTrend.Row row : trend.rows()) add(row, line++);
-            lately.setText(trend.lately().text());
+            lately.setText(BriefingText.unbroken(trend.lately().text()));
             lately.setTooltip(trend.lately().isEmpty() ? null : Bits.tooltip(trend.lately().numbers()));
             Bits.show(lately, !trend.lately().isEmpty());
         }

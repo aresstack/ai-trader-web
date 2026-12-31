@@ -3,6 +3,7 @@ package demo.ui.fx.workspace;
 import com.aresstack.aitrader.application.news.story.StoryFilter;
 import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.timesales.TradeFilter;
+import com.aresstack.aitrader.application.workspace.CompanyTab;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
@@ -109,6 +110,18 @@ class JsonWorkspaceStoreTest {
         // A file from before there was a choice of large ones.
         Files.writeString(file, Files.readString(file).replaceAll("\\s*,\\s*\"largeOnly\"\\s*:\\s*(true|false)", ""));
         assertEquals(settings, store.load().perspectives().get(0).panels().get(0).settings());
+    }
+
+    @Test void restoresTheTabAndTheSpanOfTheCompanyWindow(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        PanelSettings.CompanySettings quarters = new PanelSettings.CompanySettings(CompanyTab.BALANCE, true), years = new PanelSettings.CompanySettings(CompanyTab.ANALYSTS);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(new PanelConfiguration(PanelKind.COMPANY, null, quarters, 0, 0), new PanelConfiguration(PanelKind.COMPANY, null, years, 1, 0)), Map.of())), "p1"));
+        assertEquals(List.of(quarters, years), store.load().perspectives().get(0).panels().stream().map(PanelConfiguration::settings).toList());
+        // A file from before there were quarters.
+        Files.writeString(file, Files.readString(file).replaceAll("\\s*,\\s*\"quarters\"\\s*:\\s*(true|false)", ""));
+        assertEquals(List.of(quarters.withQuarters(false), years), store.load().perspectives().get(0).panels().stream().map(PanelConfiguration::settings).toList());
     }
 
     @Test void roundTripsWatchlistLayout(@TempDir Path directory) {

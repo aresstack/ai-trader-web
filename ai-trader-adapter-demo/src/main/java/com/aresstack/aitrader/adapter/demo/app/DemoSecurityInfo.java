@@ -107,7 +107,8 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
                         yield == null ? null : BigDecimal.valueOf(yield).setScale(2, RoundingMode.HALF_EVEN), ""));
             }
         }
-        if (american) quarters(rows, company, business);
+        // The one at home at Demo Xetra that reports in dollars does it like the others over there.
+        if (currency.equals("USD")) quarters(rows, company, business);
         List<FundamentalFigure> figures = rows.figures();
         List<InfoSection> sections = new ArrayList<>(people.sections(business.year(current), price.doubleValue()));
         sections.add(new InfoSection("Hinweis", List.of("Angabe", "Wert"),

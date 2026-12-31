@@ -178,7 +178,7 @@ final class FigureList {
         for (int i : order) {
             FigureTable.Year year = table.years().get(i);
             // Seen from the last report, the years further away leave first, and the last report before the next year.
-            int away = both ? (year.expected() ? nearest - 1 - i : nearest + i) : i;
+            int away = both ? (year.expected() ? nearest - 1 - i : nearest + i) : table.quarters() ? quarterRank(i) : i;
             columns.add(ColumnPlan.Column.numbers(away, 48, 118));
             Label name = Bits.tip(Bits.whole(year.label(), "column-name", "year"), year.explanation());
             if (!both) {
@@ -191,6 +191,11 @@ final class FigureList {
         }
         plan.columns(columns);
         head.cells(names);
+    }
+
+    /** The same quarter a year before is what the newest one is read against, so it stays when the ones between them leave. */
+    private static int quarterRank(int column) {
+        return column == 4 ? 1 : column > 0 && column < 4 ? column + 1 : column;
     }
 
     private static List<YearColumns.Value> history(FigureTable.Row row, FigureTable own, FigureTable reported, FigureTable expected) {
@@ -219,8 +224,8 @@ final class FigureList {
         YearBars bars = new YearBars();
         List<YearColumns.Value> past = row.history().stream().filter(value -> !value.expected()).toList();
         List<YearColumns.Value> drawn = past.size() > 1 ? past : row.history();
-        // One value alone is no course of time.
-        if (drawn.size() > 1) bars.show(drawn.stream().map(YearColumns.Value::value).toList(), drawn.stream().map(value -> value.year() + ": " + value.text()).toList());
+        // One value alone is no course of time, and neither is a dividend that never was.
+        if (drawn.size() > 1 && drawn.stream().anyMatch(value -> value.value() != 0)) bars.show(drawn.stream().map(YearColumns.Value::value).toList(), drawn.stream().map(value -> value.year() + ": " + value.text()).toList());
         cells.add(bars);
         for (int i = 0; i < row.cells().size(); i++) {
             FigureTable.Cell cell = row.cells().get(i);

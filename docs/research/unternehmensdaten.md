@@ -72,6 +72,11 @@ Wer neu an der Börse ist, hat noch keinen Jahresbericht. So lange zählen seine
 Fenster und Berater vergleichen das letzte mit demselben Quartal des Jahres davor. Unternehmen aus dem Ausland berichten
 meist nur einmal im Jahr (20-F, 40-F). Reicht eines seine Quartalszahlen als Mitteilung ein (6-K), wie Arm, zählen auch die.
 
+Bei allen anderen stehen die Quartale neben den Jahren. `CompanyFigures.everyQuarter()` nennt alle, `lately()` das letzte
+neben demselben im Vorjahr und `running(Zeile)` die letzten zwölf Monate einer Zeile, bei Vermögen und Schulden den Stand
+am Ende des letzten Quartals. `running(Zeile)` ist leer, solange das letzte Quartal noch zum letzten ganzen Jahr gehört:
+Dann wäre beides dasselbe.
+
 ## Was die Berater fragen können
 
 | Werkzeug | Liefert |

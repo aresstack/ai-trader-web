@@ -1,6 +1,7 @@
 package demo.ui.fx.research.company;
 
 import com.aresstack.aitrader.application.briefing.BriefingFacts;
+import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.BusinessTrend;
 import com.aresstack.aitrader.application.briefing.FigureTable;
 import com.aresstack.aitrader.application.workspace.CompanyTab;
@@ -49,7 +50,7 @@ final class BalanceTab extends TabContent {
         BusinessTrend business = answers.business();
         answer.setText(business.finding());
         Bits.show(answer, !business.finding().isEmpty());
-        lately.setText(business.lately().text());
+        lately.setText(BriefingText.unbroken(business.lately().text()));
         lately.setTooltip(business.lately().isEmpty() ? null : Bits.tooltip(business.lately().numbers()));
         Bits.show(lately, !business.lately().isEmpty());
         span.setWanted(page.quarters());
