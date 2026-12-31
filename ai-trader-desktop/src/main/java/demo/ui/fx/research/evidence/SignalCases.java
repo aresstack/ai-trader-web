@@ -210,7 +210,7 @@ final class SignalCases extends VBox {
             int listed = cases.newest().size();
             // How many there are in all stands in the record, which leaves out those nothing can be compared with. A second number beside it would only confuse.
             say((cases.finished() > listed ? "Die neuesten " + EvidenceText.number(listed) + " Fälle" : "Alle Fälle") + ", " + days + (days == 1 ? " Tag" : " Tage") + " gehalten",
-                    "Nur Fälle, deren Haltedauer vorbei ist. Ein paar davon zählt die Trefferquote nicht mit, weil es am selben Tag keine vergleichbare Aktie gab.");
+                    "Nur Fälle, deren Haltedauer vorbei ist. Ein paar davon zählt die Trefferquote nicht mit, weil es am selben Tag zu wenige vergleichbare Aktien gab.");
         }
     }
 

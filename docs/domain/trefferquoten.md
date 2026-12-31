@@ -131,7 +131,8 @@ und wie ging es früher weiter?
   „Frühere Fälle bei …“ mit der Aktie im Blick. Jede Zeile (`SignalCases`) ist ein Fall: Aktie, Tag des Signals, der kleine
   Kursverlauf davor und danach, was ein Kauf bis zum Ende der Haltedauer gebracht hätte, und dasselbe mit einem
   Optionsschein. Von allen Aktien zusammen sind es die neuesten 300 der Lage, deren Zahlen die Karte zeigt, und nur solche,
-  deren Haltedauer vorbei ist. Von einer einzelnen Aktie ist es jeder Fall, auch der noch läuft („bisher +2,1 %“). Weil es bei
+  deren Haltedauer vorbei ist. Wie viele es insgesamt sind, steht nur in der Karte: Sie lässt die weg, für die es am selben Tag
+  zu wenige vergleichbare Aktien gab. Von einer einzelnen Aktie ist es jeder Fall, auch der noch läuft („bisher +2,1 %“). Weil es bei
   ihr wenige sind, wird gezählt statt eine Quote genannt: „Nach 10 Tagen stand der Kurs in 9 von 14 Fällen höher, üblich
   wären 7.“ Die erste Frage nach allen Aktien dauert bei 700 Aktien und zehn Jahren etwa drei Sekunden, jede weitere
   höchstens zwei Zehntel; bis dahin steht dort „Die Fälle werden gesucht“.
