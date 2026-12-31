@@ -214,7 +214,7 @@
     "term": "Position",
     "also": ["Bestand", "Positionen", "Frei"],
     "short": "Was du von einem Wert gerade besitzt. Frei ist davon nur, was nicht schon in einer wartenden Verkaufsorder steckt.",
-    "example": "Bestand 100, frei 40: Für 60 Stück gibt es schon einen Auftrag zum Verkaufen.",
+    "example": "Bestand 100, frei 40: Für 60 Stück gibt es schon eine Order zum Verkaufen.",
     "watch": "Mehrere Scheine auf dieselbe Aktie sind im Grunde eine einzige Position. Zähl sie zusammen.",
     "show": {"window": "portfolio", "target": "Menge"},
     "related": ["Positionsgröße", "Positionswert", "Klumpenrisiko"],

@@ -21,6 +21,8 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.event.EventTarget;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
@@ -63,6 +65,9 @@ final class IdeaList extends ListView<BoardLine> {
 
         /** What the user calls an idea source. */
         String source(String id);
+
+        /** Opens the menu of what can be done with the security of a line, at this place of the screen. */
+        void menu(BoardLine line, double x, double y);
     }
 
     private final Courses courses;
@@ -86,6 +91,20 @@ final class IdeaList extends ListView<BoardLine> {
         getSelectionModel().selectedIndexProperty().addListener((observable, before, after) -> {
             if (!filling) chosen(before.intValue(), after.intValue());
         });
+        // The key for menus is about the line that is marked, the mouse about the one below it.
+        setOnContextMenuRequested(event -> (event.isKeyboardTrigger() ? Optional.ofNullable(chosen.get()) : under(event.getTarget()))
+                .filter(line -> line.security() != null).ifPresent(line -> {
+                    actions.menu(line, event.getScreenX(), event.getScreenY());
+                    event.consume();
+                }));
+    }
+
+    /** The line a node of the list belongs to, e.g. the one the mouse is on. */
+    Optional<BoardLine> under(EventTarget part) {
+        for (Node node = part instanceof Node hit ? hit : null; node != null && node != this; node = node.getParent()) {
+            if (node instanceof Cell cell) return Optional.ofNullable(cell.getItem());
+        }
+        return Optional.empty();
     }
 
     /** What the user looks at; it stays when only figures change. */
@@ -210,6 +229,49 @@ final class IdeaList extends ListView<BoardLine> {
         }
     }
 
+    /** The course of the share with words beside it, or the words alone where they would become a column of syllables. */
+    private static final class Pictured extends Region {
+        private static final double WIDTH = 116, HEIGHT = 38, GAP = 8, WORDS = 150;
+        private final IdeaChart chart;
+        private final Region words;
+
+        Pictured(IdeaChart chart, Region words) {
+            this.chart = chart;
+            this.words = words;
+            getChildren().addAll(chart, words);
+            setMinWidth(0);
+        }
+
+        /** What the chart takes of a width. */
+        private static double taken(double width) {
+            return width - WIDTH - GAP < WORDS ? 0 : WIDTH + GAP;
+        }
+
+        @Override public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override protected double computePrefWidth(double height) {
+            return WIDTH + GAP + words.prefWidth(-1);
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            double all = width < 0 ? getWidth() : width, taken = taken(all);
+            return Math.max(taken > 0 ? HEIGHT : 0, words.prefHeight(Math.max(1, all - taken)));
+        }
+
+        @Override protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override protected void layoutChildren() {
+            double taken = taken(getWidth()), height = words.prefHeight(Math.max(1, getWidth() - taken));
+            chart.setVisible(taken > 0);
+            if (taken > 0) chart.resizeRelocate(0, snapPositionY((getHeight() - HEIGHT) / 2), WIDTH, HEIGHT);
+            words.resizeRelocate(taken, snapPositionY(Math.max(0, (getHeight() - height) / 2)), getWidth() - taken, height);
+        }
+    }
+
     /** Keeps a unit with its number and a month with its day, so that no line ends between them. */
     static String glue(String text) {
         return text == null ? "" : UNIT.matcher(text).replaceAll("\u00a0");
@@ -291,12 +353,8 @@ final class IdeaList extends ListView<BoardLine> {
                 figure("Chance " + IdeaText.share(idea.levels().chancePercent()), "idea-strong"), figure(idea.horizon().label(), "muted"));
         Label record = sentence(IdeaText.brief(idea.record()), "muted");
         record.setTooltip(tip(IdeaText.sentence(idea.record())));
-        VBox figures = new VBox(1, odds, record);
-        HBox.setHgrow(figures, Priority.ALWAYS);
-        HBox picture = new HBox(8, chart, figures);
-        picture.setAlignment(Pos.CENTER_LEFT);
 
-        card.getChildren().addAll(head, sentence(idea.summary()), picture);
+        card.getChildren().addAll(head, sentence(idea.summary()), new Pictured(chart, new VBox(1, odds, record)));
         TraderProfile.Product preferred = profile.get().preferred();
         idea.product(preferred).ifPresent(product -> card.getChildren().add(product(product)));
         return card;
@@ -304,8 +362,6 @@ final class IdeaList extends ListView<BoardLine> {
 
     private IdeaChart chart(IdeaSecurity security, IdeaChart.Marks marks) {
         IdeaChart chart = new IdeaChart(true);
-        chart.setPrefSize(116, 38);
-        chart.setMinSize(116, 38);
         courses.ask(security, series -> {
             if (series != null) chart.show(series.bars(), marks);
         });
@@ -356,10 +412,7 @@ final class IdeaList extends ListView<BoardLine> {
         TraderProfile.Product preferred = profile.get().preferred();
         idea.product(preferred).ifPresent(product -> outcome.product(preferred).ifPresent(brought ->
                 words.getChildren().add(sentence(IdeaText.shortly(product) + ": " + IdeaText.whole(brought.percent())))));
-        HBox.setHgrow(words, Priority.ALWAYS);
-        HBox picture = new HBox(8, chart(idea.security(), IdeaChart.Marks.of(entry)), words);
-        picture.setAlignment(Pos.CENTER_LEFT);
-        return new VBox(3, head, picture);
+        return new VBox(3, head, new Pictured(chart(idea.security(), IdeaChart.Marks.of(entry)), words));
     }
 
     // ---- the advisors' play money

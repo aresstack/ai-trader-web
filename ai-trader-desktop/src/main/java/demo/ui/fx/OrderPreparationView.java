@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.OrderSubmission;
 import com.aresstack.aitrader.application.trading.cost.CheaperOrder;
+import com.aresstack.aitrader.application.trading.cost.OrderOutlook;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -32,6 +33,8 @@ import demo.ui.fx.practice.ShareOffer;
 import demo.ui.fx.practice.TicketPractice;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.product.UnderlyingPrices;
+import demo.ui.fx.trading.BankOutlook;
+import demo.ui.fx.trading.OutlookText;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
@@ -178,6 +181,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private Consumer<OrderSubmission> onSent = result -> { };
     private final Label tradingNote = new Label();
     private final HBox tradingMode = new HBox();
+    /** What comes of an order of the bank in the end; the practice account says it itself. */
+    private final Label outlook = new Label();
     /** To the fees of the bank, where the program does not know what this order costs. */
     private final javafx.scene.control.Hyperlink feesLink = new javafx.scene.control.Hyperlink("Gebühren deiner Bank");
     private Consumer<Runnable> feesPage;
@@ -290,7 +295,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         accountRow.setVisible(false);
         accountRow.managedProperty().bind(accountRow.visibleProperty());
         quantityRow.setAlignment(Pos.CENTER_LEFT);
-        for (Label label : new Label[] {capabilityNote, estimate, available, quote}) {
+        for (Label label : new Label[] {capabilityNote, estimate, available, quote, outlook}) {
             label.managedProperty().bind(label.visibleProperty().and(label.textProperty().isNotEmpty()));
         }
         tradingNote.setId("order-trading-note");
@@ -303,6 +308,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         tradingMode.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         tradingMode.setVisible(false);
         feesLink.setId("order-fees-open");
+        // It begins where the lines above it do.
+        feesLink.setPadding(Insets.EMPTY);
         feesLink.setVisible(false);
         feesLink.managedProperty().bind(feesLink.visibleProperty());
         feesLink.setOnAction(event -> feesPage.accept(this::updateEstimate));
@@ -311,7 +318,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         unfinished.setVisible(false);
         unfinished.managedProperty().bind(unfinished.visibleProperty());
         unfinished.setOnAction(event -> lastBegun().ifPresent(order -> onReturn.accept(order.instrument(), order.listing())));
-        form.getChildren().addAll(new HBox(0, buy, sell), fields(), capabilityNote, estimate, available, tradingNote, feesLink,
+        form.getChildren().addAll(new HBox(0, buy, sell), fields(), capabilityNote, estimate, available, tradingNote, outlook, feesLink,
                 actions, review, costPreview);
         form.managedProperty().bind(form.visibleProperty());
         getChildren().addAll(tradingMode, accountRow, picker, unfinished, quoteRow, form, status);
@@ -439,6 +446,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         costButton.setVisible(!practising);
         estimate.setVisible(!practising);
         available.setVisible(!practising);
+        outlook.setVisible(!practising);
         showCapabilities();
         tradingMode.setVisible(trading != null && !practising);
         if (sendBar != null) sendBar.place();
@@ -477,6 +485,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             @Override public Optional<OrderDraft> draft() { return OrderPreparationView.this.draft(false); }
             @Override public OrderDraft piece() { return OrderPreparationView.this.piece(); }
             @Override public PracticeExit exit() { return OrderPreparationView.this.exit(); }
+            @Override public PracticeExit wished() { return OrderPreparationView.this.wished(); }
             @Override public void enterQuantity(BigDecimal pieces) { quantity.setText(plain(pieces)); }
             @Override public void report(String text) { remark(text); }
         }, new PracticeDialogs(desk, accounts, this::window));
@@ -536,8 +545,10 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     /** Where the purchase is to be sold again, as far as it is entered. */
     private PracticeExit wished() {
         boolean entered = followUp.isSelected() && side() == OrderDraft.Side.BUY;
+        // The limit behind a stop is no target.
+        boolean target = entered && followUpLimit.isVisible() && followUpType.getValue() != OrderDraft.Type.STOP_LIMIT;
         return new PracticeExit(entered && followUpStop.isVisible() ? Numbers.positive(followUpStop.getText()).orElse(null) : null,
-                entered && followUpLimit.isVisible() ? Numbers.positive(followUpLimit.getText()).orElse(null) : null);
+                target ? Numbers.positive(followUpLimit.getText()).orElse(null) : null);
     }
 
     private void showForm() {
@@ -701,6 +712,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         estimate.setId("order-estimate");
         estimate.setWrapText(true);
         available.setWrapText(true);
+        outlook.setId("order-outlook");
+        outlook.setWrapText(true);
+        outlook.setTooltip(new Tooltip());
         bid.setId("order-bid");
         ask.setId("order-ask");
         buy.setId("order-buy");
@@ -1270,12 +1284,28 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         Optional<OrderDraft> draft = draft(false);
         if (draft.isEmpty()) {
             estimate.setText("");
+            outlook.setText("");
             updateTradingNote(draft, Optional.empty(), Optional.empty());
             return;
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
         updateTradingNote(draft, charged(result), result.accountValue());
         estimate.setText(OrderReviewText.value(result).map(value -> "Kurswert ca. " + value + " (ohne Kosten und Steuern)").orElse(""));
+        OrderOutlook comes = outlook(draft.get());
+        outlook.setText(OutlookText.of(comes, draft.get().listing().currency()));
+        outlook.getTooltip().setText(side() == OrderDraft.Side.BUY ? OutlookText.meaning(comes)
+                : OutlookText.meaning(comes, "Erlös nach der Verkaufsgebühr, minus Einstand laut Depot, vor Steuern."));
+    }
+
+    private OrderOutlook outlook(OrderDraft order) {
+        PracticeExit ends = wished();
+        try {
+            return BankOutlook.of(trading, rates, accounts == null ? null : accounts.portfolioProperty().get(), picker.instrument(), order,
+                    ends.target(), ends.stop(), market(order.side()));
+        } catch (RuntimeException ignored) {
+            // The line is an addition; the ticket works without it.
+            return OrderOutlook.UNKNOWN;
+        }
     }
 
     /** The value the fee is charged for: less than the limit says when the order is executed at once and below it. */

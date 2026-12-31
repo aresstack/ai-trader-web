@@ -85,6 +85,7 @@ final class DividendTab extends TabContent {
         payments.setFocusTraversable(false);
         top.getStyleClass().add("tab-top");
         chart.getStyleClass().add("tab-chart");
+        columns.setAccessibleText("Dividenden der letzten Jahre");
         head.getStyleClass().add("list-head");
     }
 

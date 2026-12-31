@@ -34,6 +34,22 @@ public record OrderConditions(OrderDraft.Side side, OrderDraft.Type type, BigDec
     }
 
     /**
+     * What the pieces of a purchase will probably cost: a limit above the present price is not used up, a stop below it goes
+     * off at once.
+     *
+     * @param market the present price; {@code null} when none is known
+     * @return {@code null} while no price can be told
+     */
+    public BigDecimal entry(BigDecimal market) {
+        return switch (type) {
+            case LIMIT, OCO -> market == null ? limit : limit.min(market);
+            case STOP -> market == null ? stop : stop.max(market);
+            case STOP_LIMIT -> limit;
+            case MARKET, TRAILING_STOP -> market;
+        };
+    }
+
+    /**
      * The highest price an open purchase has to reckon with, so its money can be set aside.
      *
      * @param market the present price; {@code null} when none is known

@@ -52,19 +52,9 @@ public record PracticeExit(BigDecimal stop, BigDecimal target) {
      * @param market the present price; {@code null} when none is known
      */
     void around(PracticeOrder.Terms purchase, BigDecimal market) {
-        BigDecimal entry = entry(purchase, market);
+        BigDecimal entry = purchase.conditions().entry(market);
         if (stop != null && entry != null && stop.compareTo(entry) >= 0) throw new OrderRejectedException("Der Stopp muss unter dem Einstieg liegen.");
         if (target != null && entry != null && target.compareTo(entry) <= 0) throw new OrderRejectedException("Das Ziel muss über dem Einstieg liegen.");
         if (stop != null && target != null && stop.compareTo(target) >= 0) throw new OrderRejectedException("Der Stopp muss unter dem Ziel liegen.");
-    }
-
-    /** What the pieces will probably cost: a limit above the present price is not used up, a stop below it goes off at once. */
-    private static BigDecimal entry(PracticeOrder.Terms purchase, BigDecimal market) {
-        return switch (purchase.type()) {
-            case LIMIT, OCO -> market == null ? purchase.limit() : purchase.limit().min(market);
-            case STOP -> market == null ? purchase.stop() : purchase.stop().max(market);
-            case STOP_LIMIT -> purchase.limit();
-            case MARKET, TRAILING_STOP -> market;
-        };
     }
 }
