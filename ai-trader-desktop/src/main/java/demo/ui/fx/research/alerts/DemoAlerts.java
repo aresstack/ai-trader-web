@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.analysis.alerts.AverageCondition;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertView;
+import com.aresstack.aitrader.application.alerts.sources.OwnLists;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.Alert;
@@ -13,6 +14,8 @@ import com.aresstack.aitrader.domain.alerts.AlertHit;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.Happening;
+import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.ListCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import demo.ui.fx.connection.ConnectionController;
@@ -77,6 +80,15 @@ final class DemoAlerts {
         kind("Demo Handel AG", "date", Map.of("days", "1"), "", true);
         proposed("Demo Versicherung AG", "0.955", "Darunter bricht die Unterstützung der letzten Wochen");
         done("Demo Energie AG", "0.99");
+        list();
+    }
+
+    /** One for all the shares behind the products in the depot; so much none of them falls on an ordinary day. */
+    private void list() {
+        Instant now = clock.instant();
+        AlertCondition fall = new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.DOWN, BigDecimal.valueOf(8));
+        desk.restore(new Alert("demo-list", null, null, new ListCondition(OwnLists.UNDERLYINGS, "Meine Basiswerte", fall), "", "", "", true, null, true, false,
+                now.minus(4, ChronoUnit.DAYS), null, AlertMemory.EMPTY, now, null));
     }
 
     private static Optional<Instrument> named(String name) {
@@ -139,6 +151,8 @@ final class DemoAlerts {
     Optional<Runnable> trigger(AlertView view) {
         Alert alert = view.alert();
         if (!alert.on() || alert.proposed()) return Optional.empty();
+        // Of a whole list the one that is nearest.
+        if (!view.parts().isEmpty()) return view.parts().stream().map(this::trigger).flatMap(Optional::stream).findFirst();
         if (alert.condition() instanceof NewsCondition news && alert.instrument() != null) {
             return Optional.of(() -> desk.happened(List.of(new Happening(Happening.NEWS, "demo:" + System.nanoTime(), clock.instant(),
                     "Simulierte Meldung: " + alert.name() + (news.words().isEmpty() ? " legt Zahlen vor" : ", " + news.words().getFirst()), "",
@@ -156,7 +170,8 @@ final class DemoAlerts {
         // An average goes along with the price for a part of the way, so the price has to go further.
         double far = view.alert().condition() instanceof AverageCondition ? 0.012 : 0.002;
         boolean back = view.beyond(), up = back ? now.compareTo(mark) >= 0 : mark.compareTo(now) > 0;
-        if (back) quote(view.follows(), beyond(mark, !up, far));
+        // A change that has been told counts again once a quarter of it is made up for.
+        if (back) quote(view.follows(), beyond(mark, !up, view.alert().condition() instanceof ChangeCondition ? 0.03 : far));
         after(back ? TURN : Duration.millis(1), () -> quote(view.follows(), beyond(mark, up, far)));
         after(STAY, () -> market.release(view.follows()));
     }

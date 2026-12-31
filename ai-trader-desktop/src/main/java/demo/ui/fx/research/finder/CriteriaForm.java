@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * away until {@link #moreButton} is pressed, which says what is set there.
  */
 final class CriteriaForm extends VBox {
-    private static final String FURTHER = "Mehr Kriterien";
+    private static final String FURTHER = "Mehr Kriterien", ASIDE = "aside";
     /** What is written where the entry "Eigener Zeitraum" is chosen; the date stands in the line below. */
     private static final String OWN_DATE = "Datum";
 
@@ -52,7 +52,7 @@ final class CriteriaForm extends VBox {
     private Consumer<Boolean> unfolded = open -> { };
     private FinderForm form;
     private List<FormLine> lines = List.of();
-    private boolean filling, open;
+    private boolean filling, open, aside;
 
     CriteriaForm(Supplier<LocalDate> today) {
         this.today = today;
@@ -118,6 +118,16 @@ final class CriteriaForm extends VBox {
             if (field != null) (line.more() ? further : first).add(unit.isEmpty() ? line.name() : line.name() + " in " + unit, line.name(), field);
         }
         unfold(open);
+        aside(aside);
+    }
+
+    /** Shows the provider's criteria as not counting for the moment; whoever changes one makes them count again. */
+    void aside(boolean wanted) {
+        aside = wanted;
+        for (var fields : List.of(choices.values(), entries.values(), flags.values())) for (Region field : fields) {
+            field.getStyleClass().remove(ASIDE);
+            if (aside) field.getStyleClass().add(ASIDE);
+        }
     }
 
     /** Shows and hides the criteria the provider keeps aside; it stands wherever the window has room for it. */
@@ -317,6 +327,11 @@ final class CriteriaForm extends VBox {
     /** What is set, e.g. "Basispreis 200–250 · 3 Monate bis 1 Jahr"; empty for the untouched form. */
     String says() {
         return says(lines);
+    }
+
+    /** The same without what only holds for the share of the window. */
+    String saysForEveryShare() {
+        return says(lines.stream().filter(line -> !line.isLevel()).toList());
     }
 
     private String says(List<FormLine> some) {

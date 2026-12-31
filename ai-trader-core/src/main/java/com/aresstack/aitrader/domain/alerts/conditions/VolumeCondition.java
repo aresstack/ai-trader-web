@@ -85,6 +85,13 @@ public record VolumeCondition(BigDecimal times) implements AlertCondition {
         return Optional.of(new Distance(left, "heute " + AlertText.number(BigDecimal.valueOf(Math.round(share.getAsDouble() * 10) / 10d)) + "-mal"));
     }
 
+    /** Also once it has been told today. */
+    @Override public String already(Situation now) {
+        OptionalDouble share = share(now);
+        boolean told = now.memory().get("done").filter(now.day().toString()::equals).isPresent();
+        return !told && (share.isEmpty() || share.getAsDouble() < times.doubleValue()) ? "" : "Heute wird schon so viel gehandelt. Es zählt ab dem nächsten Handelstag.";
+    }
+
     @Override public Finding check(Situation now) {
         AlertMemory memory = now.memory();
         OptionalDouble share = share(now);

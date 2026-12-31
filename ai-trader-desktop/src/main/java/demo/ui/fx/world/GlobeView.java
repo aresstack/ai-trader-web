@@ -97,6 +97,14 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private static final double AROUND_SPOT = 13;
     /** So many degrees around a country somebody shows, enough to see where in the world it lies. */
     private static final double AROUND_COUNTRY = 26;
+    /** So far from the equator several countries are looked at from. */
+    private static final double FARTHEST_NORTH = 40, FARTHEST_SOUTH = 25;
+    /** What is farther than this from the middle of the view stands so near the rim that nobody finds it there. */
+    private static final double IN_SIGHT = 76;
+    /** A globe with a smaller radius on the screen has no room for the names of the trading places beside those of a share's countries. */
+    private static final double CROWDED = 120;
+    /** What is nearer to the camera than this is not drawn: an arc that rises beside it would cross the whole view. */
+    private static final double NEAREST_DRAWN = 15;
     private static final int SURFACE_WIDTH = 4096;
     private static final int GLOW_WIDTH = 2048;
     /** Labels are placed in this order while they fit; open places always come first. */
@@ -177,6 +185,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private Set<String> marked = Set.of();
     /** Straits and other spots that are no country. */
     private final GlobePins pins = new GlobePins(labelLayer);
+    /** Where the company the window is about sells and buys. */
+    private final GlobeArcs arcs;
     /** The trading places that trade at the moment shown, and the order their names are placed in; kept by refresh(). */
     private final Set<String> open = new HashSet<>();
     private final Map<String, MarketCentre.Phase> phases = new HashMap<>();
@@ -227,6 +237,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         this.centres = List.copyOf(centres);
         this.clock = clock;
         this.worker = worker;
+        arcs = new GlobeArcs(labelLayer, shapes);
         signs = new GlobeSigns(labelLayer, shapes);
         getStyleClass().add("globe-view");
         getStylesheets().add(GlobeView.class.getResource("/demo/ui/fx/world.css").toExternalForm());
@@ -558,11 +569,13 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     /** Turn the globe to a country, at the zoom of the user; the euro area is seen from its middle. An unknown code changes nothing. */
     void flyToCountry(String code) {
-        if (HeadlinePlaces.EURO_AREA.equals(code)) {
-            flyTo(48, 9);
-            return;
-        }
-        shapes.byKey(code).ifPresent(country -> flyTo(country.anchor()[0], country.anchor()[1]));
+        double[] middle = middle(shapes, code);
+        if (middle != null) flyTo(middle[0], middle[1]);
+    }
+
+    /** Where a country is on the globe, as latitude and longitude; null for an unknown code. */
+    static double[] middle(WorldShapes shapes, String code) {
+        return HeadlinePlaces.EURO_AREA.equals(code) ? new double[] {48, 9} : shapes.byKey(code).map(WorldShapes.Country::anchor).orElse(null);
     }
 
     void flyToRegion(MarketRegion region) {
@@ -666,6 +679,24 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         fly(at[0], at[1], GlobeGeometry.distanceFor(Math.max(NEAREST, farthest), RADIUS, FIELD_OF_VIEW, 0.8));
     }
 
+    /**
+     * Turns so that these countries are in sight together, and never so far to the north or south that the map looks
+     * strange: from America to China the shortest way leads past the pole, but nobody knows the world from up there.
+     *
+     * @param codes the most important ones first: nobody sees the whole globe at once, so the last ones stay behind it
+     */
+    void survey(Collection<String> codes) {
+        List<double[]> places = codes.stream().map(code -> middle(shapes, code)).filter(Objects::nonNull)
+                .map(place -> GlobeGeometry.direction(place[0], place[1])).toList();
+        if (places.isEmpty()) return;
+        double[] from = GlobeGeometry.overlook(places, -FARTHEST_SOUTH, FARTHEST_NORTH);
+        for (int seen = places.size() - 1; from[2] > IN_SIGHT && seen > 0; seen--) {
+            from = GlobeGeometry.overlook(places.subList(0, seen), -FARTHEST_SOUTH, FARTHEST_NORTH);
+        }
+        // The arcs rise above the globe and need some room at its rim.
+        fly(from[0], from[1], GlobeGeometry.distanceFor(Math.max(AROUND_COUNTRY, from[2] + 6), RADIUS, FIELD_OF_VIEW, 0.78));
+    }
+
     /** Turns to a spot that is no country, near enough to see it. */
     void approach(GeoPoint spot) {
         fly(spot.latitude(), spot.longitude(), GlobeGeometry.distanceFor(AROUND_SPOT, RADIUS, FIELD_OF_VIEW, 0.8));
@@ -765,6 +796,17 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         if (!threeD || !pins.show(spots)) return;
         overlayRestyled = true;
         placeOverlay();
+    }
+
+    /** Draws where a company sells and buys; {@link GlobeArcs.Company#NONE} takes it away. */
+    void connect(GlobeArcs.Company company) {
+        if (!arcs.show(company) || !threeD) return;
+        overlayRestyled = true;
+        placeOverlay();
+    }
+
+    GlobeArcs arcs() {
+        return arcs;
     }
 
     /** The moment the stage shows, written at the bottom left of the globe; empty while it shows now. */
@@ -1109,8 +1151,16 @@ public final class GlobeView extends StackPane implements AutoCloseable {
                     height / 2 + point.getY() / (point.getZ() + distance) * scale} : null;
         };
         pins.place(screen, width, height, taken);
+        arcs.place(point -> {
+            Point3D at = globe.localToScene(point[0] * RADIUS, point[1] * RADIUS, point[2] * RADIUS);
+            double depth = at.getZ() + distance;
+            if (depth < NEAREST_DRAWN || GlobeGeometry.hidden(new double[] {at.getX(), at.getY(), at.getZ()}, RADIUS, distance)) return null;
+            return new double[] {width / 2 + at.getX() / depth * scale, height / 2 + at.getY() / depth * scale};
+        }, width, height, taken);
         // They are what the globe is looked at for, so they are placed first and the names of cities around them.
         signs.place(1 / GlobeGeometry.degreesPerPixel(scale, RADIUS, distance), restyled, screen, taken);
+        // On a small globe the countries of a share need the room.
+        boolean crowded = !arcs.shown().ways().isEmpty() && halo.getRadius() < CROWDED;
         for (MarketCentre centre : labelOrder) {
             Label label = labels.get(centre.id());
             Circle ring = rings.get(centre.id());
@@ -1135,7 +1185,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             if (restyled) label.applyCss();
             double labelWidth = label.prefWidth(-1);
             double labelHeight = label.prefHeight(-1);
-            double[] place = GlobeGeometry.labelPlace(x, y, labelWidth, labelHeight, width, height, taken);
+            double[] place = crowded ? null : GlobeGeometry.labelPlace(x, y, labelWidth, labelHeight, width, height, taken);
             label.setVisible(place != null);
             if (place == null) continue;
             taken.add(place);

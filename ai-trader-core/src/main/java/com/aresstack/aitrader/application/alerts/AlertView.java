@@ -35,9 +35,9 @@ public record AlertView(Alert alert, State state, String waiting, Spot spot, Big
         this(alert, state, waiting, spot, mark, distance, beyond, follows, List.of());
     }
 
-    /** Its first look has yet to come: neither the price nor the candles have. */
+    /** Its first look has yet to come: neither the price nor the candles have. For a whole list as long as that goes for one of them. */
     public boolean beginning() {
-        return alert.on() && !alert.proposed() && (follows != null && spot == null || waiting.equals(LOADING));
+        return alert.on() && !alert.proposed() && (follows != null && spot == null || waiting.equals(LOADING) || parts.stream().anyMatch(AlertView::beginning));
     }
 
     public enum State {

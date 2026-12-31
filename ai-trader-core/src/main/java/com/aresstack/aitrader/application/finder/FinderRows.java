@@ -53,9 +53,10 @@ final class FinderRows {
 
     /**
      * @param more     whether there are further products beyond the ones read
+     * @param unpriced products of the list nobody can buy and sell now, because one of the two prices is missing
      * @param currency the currency most rows write their levels in; empty when they name none
      */
-    record Fetched(List<Row> rows, boolean more, String currency, Instant at) {
+    record Fetched(List<Row> rows, boolean more, int unpriced, String currency, Instant at) {
     }
 
     /** The provider did not answer; the message is one for the user. */
@@ -179,14 +180,17 @@ final class FinderRows {
         Instant now = clock.instant();
         List<Row> rows = new ArrayList<>();
         Map<String, Integer> written = new LinkedHashMap<>();
+        int unpriced = 0;
         for (DerivativeHit hit : page.hits()) {
             Optional<DerivativeTerms> terms = derivatives.terms(query.kind(), hit, searched).filter(read -> read.type() == searched);
             if (terms.isEmpty()) continue;
             if (!terms.get().underlyingCurrency().isBlank()) written.merge(terms.get().underlyingCurrency(), 1, Integer::sum);
-            row(hit, terms.get(), underlying, price, currency, now).ifPresent(rows::add);
+            Optional<Row> row = row(hit, terms.get(), underlying, price, currency, now);
+            row.ifPresent(rows::add);
+            if (row.isEmpty()) unpriced++;
         }
         String levels = written.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("");
-        Fetched result = new Fetched(List.copyOf(rows), page.hasNext(), levels, now);
+        Fetched result = new Fetched(List.copyOf(rows), page.hasNext(), unpriced, levels, now);
         synchronized (fetched) {
             fetched.put(query, result);
         }
@@ -230,6 +234,13 @@ final class FinderRows {
             }
         }
         return List.copyOf(rows.values());
+    }
+
+    /** How many products of a kind stand in the provider's lists without a price, at least. */
+    int unpriced(FinderOption underlying, ProductType type, String issuer) {
+        synchronized (fetched) {
+            return shelves.getOrDefault(new Shelf(underlying.value(), type, issuer), List.of()).stream().filter(part -> age(part).compareTo(CURRENT) <= 0).mapToInt(Fetched::unpriced).max().orElse(0);
+        }
     }
 
     /** Rows whose levels turned out to be in another currency than assumed are read again. */

@@ -3,6 +3,7 @@ package demo.ui.fx;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.workspace.ColourGroup;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.InstrumentCode;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderChange;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -24,6 +26,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
@@ -151,8 +154,7 @@ class OrderTicketFocusTest {
         await("back at the chart", () -> CHEMISTRY.equals(security()) && "7".equals(entered("order-quantity")));
         Listing other = desk.context().overview().listings(bank).getFirst();
         assertNotEquals(other.id(), venue.id());
-        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, bank, other));
-        desk.run(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, null, new BigDecimal("21.00"), null, null));
+        desk.run(WorkspaceCommand.PrepareOrder.of(bank, other).with(OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, null, new BigDecimal("21.00")));
         await("the price somebody clicked", () -> BANK.equals(security()) && "21,00".equals(entered("order-limit")));
         assertEquals(other.id(), venue().id(), "the price is of this venue");
         assertTrue(onFx(() -> control("order-sell", ToggleButton.class).orElseThrow().isSelected()));
@@ -177,6 +179,59 @@ class OrderTicketFocusTest {
         assertThrows(IllegalArgumentException.class, () -> advisor.call(Map.of("instrument", INDUSTRY, "rises_to", higher, "limit", price)));
         String passed = assertThrows(IllegalArgumentException.class, () -> advisor.call(Map.of("instrument", INDUSTRY, "pieces", 1, "rises_to", part(price, "0.5")))).getMessage();
         assertTrue(passed.startsWith("Der Stopp muss über dem Kurs von ") && passed.endsWith(" liegen, sonst wird sofort gekauft."), passed);
+    }
+
+    /** Whatever the chain says, the title, the form and the way back are about one and the same security. */
+    @Test void aTicketWithAnotherChainShowsWhatItsOrderIsFor() throws Exception {
+        desk = DemoDesk.open(home);
+        practise();
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, named(CHEMISTRY), null));
+        String ticket = desk.workspace().state().panelOfKind(PanelKind.ORDER).orElseThrow().panelId();
+        await("linked like any other window", () -> isFor(ticket, CHEMISTRY) && venue() != null && chain(ticket).startsWith("Verknüpft"));
+        desk.run(new WorkspaceCommand.LinkPanel(ticket, null));
+        await("crossed out", () -> chain(ticket).startsWith("Unverknüpft"));
+        enter("order-quantity", "7");
+
+        String chart = Stagehand.get().open("chart", BANK);
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, named(INDUSTRY), null));
+        Thread.sleep(500);
+        assertTrue(isFor(ticket, CHEMISTRY), "neither a chart nor a list turns it");
+        assertEquals("7", entered("order-quantity"));
+        desk.shot("order-unlinked.png");
+
+        Instrument bank = named(BANK);
+        onFx(() -> {
+            desk.services().find(PracticeDesk.class).orElseThrow().prepare(new PracticeTicket(bank, null, OrderDraft.Side.BUY,
+                    new BigDecimal("30"), new BigDecimal("19.00"), null, null, "Test"));
+            return null;
+        });
+        await("an order prepared for another security does", () -> isFor(ticket, BANK) && "30".equals(entered("order-quantity")));
+        assertTrue(chain(ticket).startsWith("Unverknüpft"));
+        press("order-unfinished");
+        await("the way back", () -> isFor(ticket, CHEMISTRY) && "7".equals(entered("order-quantity")));
+
+        desk.run(WorkspaceCommand.PrepareOrder.of(named(INDUSTRY), null).with(OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, null, new BigDecimal("21.00")));
+        await("a price clicked in another window", () -> isFor(ticket, INDUSTRY) && "21,00".equals(entered("order-limit")));
+        assertEquals("", entered("order-quantity"), "the pieces are those of the other order");
+
+        for (String window : List.of(chart, ticket)) desk.run(new WorkspaceCommand.LinkPanel(window, ColourGroup.YELLOW.id()));
+        await("in a colour it shows what the colour shows", () -> isFor(ticket, BANK) && "30".equals(entered("order-quantity")));
+        desk.run(WorkspaceCommand.AssignInstrument.of(chart, named(CHEMISTRY), null));
+        await("and goes along with it", () -> isFor(ticket, CHEMISTRY) && "7".equals(entered("order-quantity")));
+        desk.run(WorkspaceCommand.PrepareOrder.of(bank, null));
+        await("the colour goes along with an order as well", () -> isFor(ticket, BANK)
+                && BANK.equals(desk.workspace().state().selectionOf(chart).orElseThrow().instrument().name()));
+    }
+
+    /** The code in the title and the security in the form are the same. */
+    private boolean isFor(String ticket, String name) throws Exception {
+        String code = InstrumentCode.of(named(name));
+        return name.equals(security()) && onFx(() -> control("instrument-code-" + ticket, Labeled.class).filter(label -> code.equals(label.getText())).isPresent());
+    }
+
+    private static String chain(String panelId) throws Exception {
+        return onFx(() -> control("window-link-" + panelId, ButtonBase.class).map(Node::getAccessibleHelp).orElse(""));
     }
 
     private static BigDecimal part(BigDecimal price, String factor) {

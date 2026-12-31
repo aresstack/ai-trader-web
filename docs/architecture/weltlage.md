@@ -198,6 +198,30 @@ Branche"): Ein Land, eine Region oder eine Branche gilt für alle Listen mit der
 - **Die Liste der betroffenen Werte** verhält sich wie jede Liste (`ListPick`): Ein Klick zeigt rechts die Begründung,
   ein Doppelklick gibt den Wert an die verknüpften Fenster.
 
+## Von einer Aktie aus (2026-12-30)
+
+Der Weg zurück: Welche Weltlage betrifft diesen Wert? Drei Stellen führen dorthin, alle zeigen dasselbe.
+
+- **Aktienüberblick:** Die Karte „Weltlage“ sagt fett, wohin die laufenden Vorgänge die Firma ziehen („Eher Gegenwind: 2 von 4
+  Vorgängen schaden ihr“), nennt bis zu vier davon und darunter, wo die Firma verkauft und einkauft. Ein Klick auf einen
+  Vorgang schlägt ihn hier auf.
+- **Rechtsklick auf einen Wert** in jedem Fenster: „Weltlage zur Aktie“ (`WorldOfShare`). Bei einem Schein gilt die Aktie dahinter.
+- **Filter „Betrifft“** in der Weltlage: ein einzelner Wert oder „Wert im Fokus“.
+
+Geht es um eine Aktie, zieht die Kugel Bögen von ihrem Sitz in die Länder ihres Geschäfts (`GlobeArcs`): durchgezogen, wohin
+sie verkauft, gestrichelt, woher sie einkauft, je breiter, desto größer der Anteil. Am Ende steht Land und Anteil. Ohne eine
+gewählte Aktie erscheint kein Bogen.
+
+- **Verkauf und Einkauf im selben Land** liegen nicht aufeinander: Der eine Bogen weicht nach Norden aus, der andere nach Süden.
+- **Der Blick** richtet sich so ein, dass möglichst alle Länder der Firma zugleich zu sehen sind (`GlobeGeometry.overlook`). Liegen
+  zwei zu weit auseinander, fällt das kleinste weg, nicht der Sitz. Gedreht wird nur, wenn eine andere Aktie gefragt ist.
+- **Auf einer kleinen Kugel** gehen die Namen der Firma und ihrer Länder vor, die Handelsplätze stehen dann ohne Namen.
+- **Aufbau:** `WorldAround` (Kern, `application.briefing`) ist, was der Aktienüberblick über die Welt weiß; `AroundCompany`
+  (`application.impact`) füllt es aus derselben Kette, die das Fenster zeigt. `WorldDesk.Question` trägt Firma und Vorgang zum
+  Fenster, auch wenn es erst aufgeht.
+
+Woher die Anteile kommen, steht in [Wirkungskette](wirkungskette.md#umsatz-und-einkauf-nach-land).
+
 ## Ruhe beim Bedienen
 
 Die Steuerung geht vor. Was die Kugel dafür einhält:
@@ -302,6 +326,7 @@ ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst
 | `map` | Vorgänge, Kurse, Termine, Branchen |
 | `industry` | färbt, wo eine Branche zu Hause ist; `alle` nimmt die Auswahl zurück |
 | `event` | wählt einen laufenden Vorgang, nach Kennung oder in Worten |
+| `share` | zieht die Bögen einer Aktie und stellt die Vorgänge daneben, die sie treffen; `alle` nimmt das zurück |
 
 - **Hervorheben ist kein Klick.** Ein Land bekommt seine Karte, mehrere Länder bekommen einen hellen Rand, und die
   übrige Welt tritt zurück; ein Seeweg bekommt Ring und Namen (`GlobePins`). Die Vorgänge bleiben, wie der Nutzer sie
@@ -325,11 +350,11 @@ ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst
 - Ohne Leitindex beim Broker und damit ungefärbt: unter anderem Schweden, Dänemark, Singapur,
   Südafrika, Mexiko, Taiwan.
 - Bestehende Profile bekommen die Perspektive nicht von selbst; sie wird über das Plus angelegt.
-- Lieferketten und Umsatz nach Regionen gibt es frei nur lückenhaft (Geschäftsberichte, SEC).
+- Umsatz und Einkauf nach Ländern gibt es frei nur lückenhaft; hinterlegt ist, was in einem Bericht nachzulesen war.
 
 ## Nächste Schritte
 
-1. Auch Nachrichten, Screener und Ereigniskalender folgen dem Land (`PanelKind.narrowedBy()`).
+1. Auch der Screener folgt dem Land (`PanelKind.narrowedBy()`), so wie Nachrichten und Ereigniskalender.
 2. Fokus des Landes an die Meldungen weitergeben (Klick auf die Zahl öffnet die Meldungen des Landes).
 3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.

@@ -74,6 +74,20 @@ class RecentlyViewedTest {
         assertEquals(2, told.get(), "nobody is told any more");
     }
 
+    @Test void aListOpenedWhileItWasEmptyKeepsItsOrderAsWell() {
+        RecentList list = new RecentList(viewed);
+        var window = list.follow(() -> { });
+        assertEquals(List.of(), names(list));
+        view("A");
+        assertEquals(List.of("Demo A"), names(list));
+        view("B");
+        assertEquals(List.of("Demo B", "Demo A"), names(list));
+        view("A");
+        assertEquals(List.of("Demo B", "Demo A"), names(list));
+        window.close();
+        assertEquals(List.of("Demo A", "Demo B"), names(list));
+    }
+
     @Test void aBrokenFileIsNoReasonToFail() {
         RecentlyViewed.Store broken = new RecentlyViewed.Store() {
             @Override public List<WatchlistEntry> load() {

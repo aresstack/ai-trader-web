@@ -1,12 +1,13 @@
 package demo.ui.fx.research.alerts;
 
 import com.aresstack.aitrader.application.MarketOverview;
-import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorTelling;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.AlertLists;
 import com.aresstack.aitrader.application.alerts.AlertPreview;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.alerts.AlertView;
+import com.aresstack.aitrader.application.alerts.sources.OwnLists;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
@@ -24,6 +25,8 @@ import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.Distance;
 import com.aresstack.aitrader.domain.alerts.Spot;
+import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.ListCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 
 import java.math.BigDecimal;
@@ -47,6 +50,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -108,8 +112,8 @@ final class AlertTools {
     }
 
     void register(DeskToolbox toolbox) {
-        toolbox.topic(ToolTopic.of("alarm", "alarms and reminders: tell the user when a price, an indicator, a pattern, a piece of news, a date or a time is reached; "
-                        + "list, set, change and delete them",
+        toolbox.topic(ToolTopic.of("alarm", "alarms and reminders: tell the user when a price, an indicator, a pattern, a piece of news, a date or a time is reached, for one "
+                        + "security or for each on a list such as the depot; list, set, change and delete them",
                 "Will der Nutzer Bescheid bekommen („Sag Bescheid, wenn SAP unter 200 fällt“, „Erinner mich um halb vier“), setzt du den Alarm gleich mit "
                         + "alarm_create und asked=true. Frag nicht nach, was sich annehmen lässt; sag ihm danach in einem Satz, worauf der Alarm wartet und wie "
                         + "weit es bis dahin ist. Hältst du selbst einen Alarm für sinnvoll, etwa am Stopp oder vor Quartalszahlen, lass asked weg: Er bekommt "
@@ -129,7 +133,9 @@ final class AlertTools {
                 "Set an alarm or a reminder. With asked it counts at once; without, the user gets it as your proposal and decides. Kinds: " + kindsInShort()
                         + ". The answer says what it waits for and how far that is.",
                 List.of(text("instrument", "Name, WKN or ISIN of the security; the one the user has in front when left out. Not needed for a reminder or for news about anything.", false),
-                        text("waits_for", "The kind, see above; price when left out.", false),
+                        text("list", "Instead of instrument, for 'when one of my shares falls by 5 %': one alarm for each security on a list, also those that join it later. "
+                                + "Mein Depot, Meine Basiswerte (what moves the products held) or the name of a watchlist; alarm_kinds names them all.", false),
+                        text("waits_for", "The kind, see above; when left out price, and for a list change.", false),
                         number("price", "For price: the price it has to reach, in the currency of the venue."),
                         text("side", "For price: below, above or reached; when left out, what follows from the price now.", false),
                         text("settings", "The other settings as name=value; name=value, numbers with a decimal point. price: when=close counts only the closing price. "
@@ -180,8 +186,9 @@ final class AlertTools {
     private String list(ToolArguments arguments) {
         Instrument about = arguments.has("instrument") ? known(arguments.text("instrument")) : null;
         String subject = about == null ? null : world.subject(about).id();
-        List<AlertView> views = desk.views().stream().filter(view -> subject == null
-                || view.alert().instrument() != null && world.subject(view.alert().instrument()).id().equals(subject)).toList();
+        // One for a whole list is one on each of its securities as well.
+        List<AlertView> views = desk.views().stream().filter(view -> subject == null || about(view.alert(), subject)
+                || view.parts().stream().anyMatch(part -> about(part.alert(), subject))).toList();
         if (views.isEmpty()) return about == null ? "Es ist kein Alarm gesetzt." : "Zu " + about.name() + " ist kein Alarm gesetzt.";
         Map<String, Long> count = views.stream().collect(Collectors.groupingBy(view -> switch (view.state()) {
             case FRESH -> "ausgelöst und noch nicht gesehen";
@@ -195,6 +202,10 @@ final class AlertTools {
         views.stream().limit(LISTED).forEach(view -> text.append("\n[").append(view.alert().id()).append("] ").append(AlertWords.told(view, clock.instant(), clock.getZone())));
         if (views.size() > LISTED) text.append("\nund ").append(views.size() - LISTED).append(" weitere. Nenn einen Wert, um seine zu sehen.");
         return text.toString();
+    }
+
+    private boolean about(Alert alert, String subject) {
+        return alert.instrument() != null && world.subject(alert.instrument()).id().equals(subject);
     }
 
     /** "price (Kurs), change (Veränderung), …", for the description of the tool that sets one. */
@@ -218,7 +229,16 @@ final class AlertTools {
         }
         if (!not.isEmpty()) lines.add("Für " + about.instrument().name() + " geht gerade nicht: " + String.join(", ", not) + ".");
         lines.add("Alle Möglichkeiten einer langen Liste nennt alarm_kinds mit waits_for.");
+        lines.add("Für jeden Wert einer Liste (list) geht alles außer "
+                + desk.kinds().all().stream().filter(kind -> !kind.takesList()).map(AlertKind::id).collect(Collectors.joining(", ")) + ". Listen: " + lists() + ".");
         return String.join("\n", lines);
+    }
+
+    /** "Mein Depot (7 Werte), Meine Basiswerte (3 Werte), Meine Werte (Liste ist leer)". */
+    private String lists() {
+        String all = desk.lists().all().stream().map(list -> list.name() + " (" + (list.size() == 0 ? list.nothing() : list.size() == 1 ? "1 Wert" : list.size() + " Werte") + ")")
+                .collect(Collectors.joining(", "));
+        return all.isEmpty() ? "noch keine" : all;
     }
 
     /** "change: Veränderung. percent (%, Vorgabe 5); direction = down (im Minus), …". */
@@ -239,13 +259,50 @@ final class AlertTools {
     // ── Setting one ────────────────────────────────────────────
 
     private String create(ToolArguments arguments) {
+        if (arguments.has("list")) return create(list(arguments.text("list")), arguments);
         AlertKind kind = kind(arguments.text("waits_for"));
         About about = !kind.takesInstrument() ? About.NOTHING : about(arguments, kind.needsInstrument());
         String reason = reason(kind, about);
         if (!reason.isEmpty()) throw new IllegalArgumentException("„" + kind.label() + "“ geht für " + about.instrument().name() + " nicht: " + reason + ".");
         Look now = look(about.listing(), spot -> request(kind, about, arguments, spot));
+        return create(now, arguments.flag("asked"));
+    }
+
+    /** The same for each security on a list. */
+    private String create(AlertLists.Listed list, ToolArguments arguments) {
+        // No price fits several securities; how much one falls does.
+        AlertKind kind = kind(arguments.has("waits_for") ? arguments.text("waits_for") : ChangeCondition.KIND);
+        if (arguments.has("instrument")) throw new IllegalArgumentException("Entweder instrument oder list, beides zugleich geht nicht.");
+        if (!kind.takesList()) throw new IllegalArgumentException("„" + kind.label() + "“ geht nur für ein einzelnes Wertpapier, nicht für jeden Wert einer Liste.");
+        if (list.size() == 0) throw new IllegalArgumentException("Für „" + list.name() + "“ geht das gerade nicht: " + list.nothing() + ".");
+        if (list.size() > AlertLists.MOST) {
+            throw new IllegalArgumentException("Auf „" + list.name() + "“ stehen " + list.size() + " Werte, ein Alarm beobachtet höchstens " + AlertLists.MOST + ".");
+        }
+        AlertRequest each = request(kind, About.NOTHING, arguments, null);
+        AlertRequest whole = AlertRequest.of(null, null, new ListCondition(list.id(), list.name(), each.condition())).note(each.note())
+                .repeating(!arguments.has("every_time") || each.everyTime()).until(each.until());
+        return create(new Look(whole, null, AlertPreview.of(whole, null, clock.instant())), arguments.flag("asked"));
+    }
+
+    /** By its name, or by enough of it to know which one is meant. */
+    private AlertLists.Listed list(String given) {
+        List<AlertLists.Listed> all = desk.lists().all();
+        String wanted = given.replaceAll("[„“”\"]", "").strip().toLowerCase(Locale.GERMAN);
+        List<Predicate<AlertLists.Listed>> ways = List.of(list -> named(list).equals(wanted), list -> named(list).contains(wanted), list -> wanted.contains(named(list)),
+                list -> wanted.contains("watchlist") && !list.id().equals(OwnLists.DEPOT) && !list.id().equals(OwnLists.UNDERLYINGS));
+        for (Predicate<AlertLists.Listed> way : ways) {
+            List<AlertLists.Listed> meant = all.stream().filter(way).toList();
+            if (meant.size() == 1) return meant.getFirst();
+        }
+        throw new IllegalArgumentException("Welche Liste ist mit „" + given + "“ gemeint? Es gibt: " + lists() + ".");
+    }
+
+    private static String named(AlertLists.Listed list) {
+        return list.name().toLowerCase(Locale.GERMAN);
+    }
+
+    private String create(Look now, boolean asked) {
         AlertRequest request = now.request();
-        boolean asked = arguments.flag("asked");
         Alert same = twin(request, now.preview()).orElse(null);
         if (same != null && !(asked && same.proposed())) {
             return (same.proposed() ? "Das ist schon vorgeschlagen, der Nutzer hat noch nicht entschieden: " : "Diesen Alarm gibt es schon: ") + told(settled(same.id()).orElseThrow()) + ".";
@@ -255,7 +312,7 @@ final class AlertTools {
             return set(same.id(), now);
         }
         if (asked) return set(desk.add(request).id(), now);
-        return proposed(desk.propose(request.by(who())), now);
+        return proposed(desk.propose(request.by(AdvisorTelling.speaker())), now);
     }
 
     private AlertRequest request(AlertKind kind, About about, ToolArguments arguments, Spot spot) {
@@ -293,7 +350,7 @@ final class AlertTools {
         Instant now = clock.instant();
         return desk.all().stream().filter(alert -> alert.on() && !alert.expired(now) && alert.condition().kind().equals(request.condition().kind())
                 && Objects.equals(id(alert.instrument()), id(request.instrument())) && Objects.equals(alert.listing(), request.listing())
-                && alert.text().equals(preview.text())).findFirst();
+                && alert.condition().about().equals(request.condition().about()) && alert.text().equals(preview.text())).findFirst();
     }
 
     private static String id(Instrument instrument) {
@@ -364,10 +421,13 @@ final class AlertTools {
     // ── Changing and deleting ──────────────────────────────────
 
     private String change(ToolArguments arguments) {
-        Alert alert = alarm(arguments.text("id"));
+        Alert named = alarm(arguments.text("id"));
+        boolean condition = List.of("price", "side", "settings").stream().anyMatch(arguments::has);
+        boolean only = !condition && List.of("note", "every_time", "until", "on").stream().noneMatch(arguments::has);
+        // What one security of a list has reported can only be seen; everything else is done with the alarm for the list.
+        Alert alert = only ? named : whole(named);
         boolean asked = arguments.flag("asked");
         if (!asked) mine(alert, "geändert");
-        boolean condition = List.of("price", "side", "settings").stream().anyMatch(arguments::has);
         if (condition || List.of("note", "every_time", "until").stream().anyMatch(arguments::has)) {
             if (arguments.has("on") && !arguments.flag("on")) throw new IllegalArgumentException("Entweder ausschalten oder ändern, beides zugleich geht nicht.");
             return edit(alert, arguments, asked);
@@ -388,7 +448,7 @@ final class AlertTools {
     }
 
     private String edit(Alert alert, ToolArguments arguments, boolean asked) {
-        AlertKind kind = desk.kinds().find(alert.condition().kind())
+        AlertKind kind = desk.kinds().find(each(alert).kind())
                 .orElseThrow(() -> new IllegalArgumentException("Diese Alarmart kennt das Programm nicht mehr. Lösch den Alarm und setz einen neuen."));
         About about = new About(alert.instrument(), alert.listing());
         Look now = look(alert.listing(), spot -> changed(alert, kind, about, arguments, spot));
@@ -409,7 +469,7 @@ final class AlertTools {
         Map<String, String> other = reader.read(arguments.text("settings"));
         if (arguments.has("side")) other.put("side", reader.value("side", arguments.text("side")));
         if (arguments.has("price")) other.put("price", reader.value("price", number(arguments)));
-        AlertCondition condition = alert.condition();
+        AlertCondition condition = each(alert);
         if (!other.isEmpty()) {
             Map<String, String> settings = new LinkedHashMap<>(condition.settings());
             settings.putAll(other);
@@ -419,13 +479,24 @@ final class AlertTools {
                 condition = price.moved(price.price(), spot == null ? null : spot.price()).orElse(price);
             }
         }
+        if (alert.condition() instanceof ListCondition list) condition = new ListCondition(list.list(), list.name(), condition);
         String note = !arguments.has("note") ? alert.note() : arguments.text("note").equals("-") ? "" : arguments.text("note");
         return AlertRequest.of(alert.instrument(), alert.listing(), condition).note(note).by(alert.by()).key(alert.key())
                 .repeating(arguments.has("every_time") ? arguments.flag("every_time") : alert.repeating()).until(until(arguments, alert.until(), alert.instrument()));
     }
 
+    /** What an alarm for a whole list waits for with each security; of any other one its condition. */
+    private static AlertCondition each(Alert alert) {
+        return alert.condition() instanceof ListCondition list ? list.each() : alert.condition();
+    }
+
+    /** The alarm for the list a security has reported for; any other one itself. */
+    private Alert whole(Alert alert) {
+        return alert.partOf().isEmpty() ? alert : desk.find(alert.partOf()).orElse(alert);
+    }
+
     private String delete(ToolArguments arguments) {
-        List<Alert> meant = arguments.several("id").stream().map(this::alarm).distinct().toList();
+        List<Alert> meant = arguments.several("id").stream().map(this::alarm).map(this::whole).distinct().toList();
         if (!arguments.flag("asked")) meant.forEach(alert -> mine(alert, "gelöscht"));
         // A proposal that is withdrawn leaves with its card; there is nothing to take back.
         List<Alert> set = meant.stream().filter(alert -> !alert.proposed()).toList();
@@ -437,7 +508,7 @@ final class AlertTools {
 
     /** An advisor by itself touches only what it has proposed and nobody has agreed to. */
     private void mine(Alert alert, String done) {
-        if (alert.proposed() && alert.by().equals(who())) return;
+        if (alert.proposed() && alert.by().equals(AdvisorTelling.speaker())) return;
         throw new IllegalArgumentException("Nicht " + done + ": „" + alert.line() + "“ ist kein Vorschlag von dir. Hat der Nutzer es verlangt, schreib asked=true dazu; "
                 + "sonst frag ihn erst.");
     }
@@ -445,7 +516,7 @@ final class AlertTools {
     /** By its id; the name of a security counts too while there is only one alarm on it. */
     private Alert alarm(String given) {
         String wanted = given.replaceAll("[\\[\\]\\s]", "").toLowerCase(Locale.ROOT);
-        Optional<Alert> exact = desk.all().stream().filter(alert -> alert.id().equalsIgnoreCase(wanted)).findFirst();
+        Optional<Alert> exact = desk.find(wanted).filter(alert -> alert.id().equals(wanted));
         if (exact.isPresent()) return exact.get();
         String words = given.strip().toLowerCase(Locale.GERMAN);
         List<Alert> named = words.length() < 3 ? List.of() : desk.all().stream().filter(alert -> alert.name().toLowerCase(Locale.GERMAN).contains(words)).toList();
@@ -524,12 +595,6 @@ final class AlertTools {
         };
         if (last.isBefore(today)) throw new IllegalArgumentException("Der " + DAY.format(last) + " ist schon vorbei.");
         return last.plusDays(1).atStartOfDay(clock.getZone()).toInstant();
-    }
-
-    /** Who is speaking: one of the staff, or an assistant outside the program. */
-    private static String who() {
-        String id = AdvisorTelling.running().map(AdvisorTelling::advisorId).orElse("");
-        return Advisor.staff().stream().filter(advisor -> advisor.id().equals(id)).map(Advisor::title).findFirst().orElse("Berater");
     }
 
     // ── How it stands right now ────────────────────────────────

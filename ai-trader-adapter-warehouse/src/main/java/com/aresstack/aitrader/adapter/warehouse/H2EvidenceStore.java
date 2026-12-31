@@ -170,10 +170,10 @@ public final class H2EvidenceStore implements EvidenceStore {
 
     @Override public void read(String rules, Consumer<ShareSignals> reader) {
         // One share at a time: all of them together would be a heavy load to hold.
-        for (String key : stamps(rules).keySet()) share(key, rules).ifPresent(reader);
+        for (String key : stamps(rules).keySet()) share(rules, key).ifPresent(reader);
     }
 
-    private Optional<ShareSignals> share(String key, String rules) {
+    @Override public Optional<ShareSignals> share(String rules, String key) {
         String isin, name, market;
         long stamp;
         byte[] content;

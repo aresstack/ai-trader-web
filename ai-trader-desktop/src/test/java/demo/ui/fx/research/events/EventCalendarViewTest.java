@@ -226,7 +226,7 @@ class EventCalendarViewTest {
             assertTrue(onFx(() -> view.lookup("#events-today").isDisabled()), "this is the running week already");
             press(view, "#events-forward");
             assertEquals("25. – 29. Januar", onFx(view::periodText));
-            assertTrue(text(view, ".empty-state").contains("In dieser Woche ist dafür nichts bekannt."), text(view, ".empty-state"));
+            assertTrue(text(view, ".empty-state").contains("In dieser Woche ist kein wichtiger Termin bekannt."), text(view, ".empty-state"));
             press(view, "#events-today");
             assertEquals("18. – 22. Januar", onFx(view::periodText));
 

@@ -23,7 +23,7 @@ public final class TypicalCosts {
     public static final Money ASSUMED = Money.eur("10");
     /** Half the usual gap between the two sides of a share's price, in percent. */
     public static final double HALF_SPREAD = 0.05;
-    public static final String SHARE = "SHARE";
+    public static final String SHARE = "SHARE", WARRANT = "WARRANT";
 
     /** @param assumed whether the tariff had no answer and {@link #ASSUMED} stands in */
     public record Fee(Money amount, boolean assumed) {
@@ -62,10 +62,25 @@ public final class TypicalCosts {
         Fee buy = fee(costs, venue, "", SHARE, OrderDraft.Side.BUY, pieces, stake, at);
         Fee sell = fee(costs, venue, "", SHARE, OrderDraft.Side.SELL, pieces, stake, at);
         boolean assumed = buy.assumed() || sell.assumed();
-        String basis = "Bei " + euro(stake) + " Einsatz " + euro(buy.amount()) + " für den Kauf und " + euro(sell.amount())
+        return new ReviewCosts(percent(buy.amount(), stake) + HALF_SPREAD, percent(sell.amount(), stake) + HALF_SPREAD, assumed, fees(stake, buy, sell, assumed));
+    }
+
+    /**
+     * Costs of buying and selling warrants again and again with the same stake, without the gap between their two prices:
+     * that belongs to the warrant. The fee is the one of an issuer without an agreement with the bank, so it is rather
+     * too high than too low.
+     */
+    public static ReviewCosts warrant(CostPlanning costs, Money stake, Instant at) {
+        Fee buy = fee(costs, "", "", WARRANT, OrderDraft.Side.BUY, stake.amount(), stake, at);
+        Fee sell = fee(costs, "", "", WARRANT, OrderDraft.Side.SELL, stake.amount(), stake, at);
+        boolean assumed = buy.assumed() || sell.assumed();
+        return new ReviewCosts(percent(buy.amount(), stake), percent(sell.amount(), stake), assumed, fees(stake, buy, sell, assumed));
+    }
+
+    private static String fees(Money stake, Fee buy, Fee sell, boolean assumed) {
+        return "Bei " + euro(stake) + " Einsatz " + euro(buy.amount()) + " für den Kauf und " + euro(sell.amount())
                 + " für den Verkauf" + (assumed ? " (angenommen, weil die Preisliste dazu nichts sagt)" : "")
                 + ", dazu der Abstand zwischen Kauf- und Verkaufskurs.";
-        return new ReviewCosts(percent(buy.amount(), stake) + HALF_SPREAD, percent(sell.amount(), stake) + HALF_SPREAD, assumed, basis);
     }
 
     private static double percent(Money fee, Money stake) {

@@ -207,6 +207,11 @@ public final class StockMarkets {
         return links;
     }
 
+    /** A share as any market reads it, so that its days are kept only once, whoever looks at it. */
+    public HistoryGroup.Member share(String isin, String name) {
+        return member(isin, name, "");
+    }
+
     private HistoryGroup.Member member(String isin, String name, String currency) {
         return new HistoryGroup.Member(isin, name, home(isin, currency));
     }

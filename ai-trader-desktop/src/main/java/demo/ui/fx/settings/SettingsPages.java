@@ -5,10 +5,10 @@ import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.local.cost.JsonFeeTariffSource;
 import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.chart.template.ChartTemplates;
 import com.aresstack.aitrader.application.daily.DailyPreferences;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.product.ProductMemory;
-import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
@@ -43,7 +43,7 @@ public final class SettingsPages {
     private final Accesses accesses;
     private final LoginLocatorSettings locators;
     private Defaults defaults;
-    private IndicatorProfiles profiles;
+    private ChartTemplates templates;
     private Shortcuts shortcuts;
     private TraderProfiles trader;
     private JsonFeeTariffSource fees;
@@ -74,9 +74,9 @@ public final class SettingsPages {
         return this;
     }
 
-    /** The indicator profiles; without them new charts offer no profile. */
-    public SettingsPages indicatorProfiles(IndicatorProfiles value) {
-        profiles = value;
+    /** The chart templates; without them nothing says what new charts start with. */
+    public SettingsPages chartTemplates(ChartTemplates value) {
+        templates = value;
         return this;
     }
 
@@ -184,7 +184,7 @@ public final class SettingsPages {
         List<SettingsPage> pages = new ArrayList<>(List.of(
                 new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get(), setUp),
                 new AppearancePage(SnapSettings.get(), restart),
-                new ChartPage(profiles, TimeframeSettings.get()),
+                new ChartPage(templates, TimeframeSettings.get()),
                 new PatternsPage(PatternPreferences.get()),
                 new VenuePage(defaults)));
         if (trader != null) pages.add(new TraderPage(trader));

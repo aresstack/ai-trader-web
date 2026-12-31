@@ -20,8 +20,9 @@ class MarketMapTest {
     // Comdirect lists the DAX under region "Europa" and "Deutschland"; sector indexes carry no region.
     private static final MarketIndex DAX = index("DE0008469008", "DAX Performance-Index", region("eu", "Europa"), region("de", "Deutschland"));
     private static final MarketIndex STOXX = index("EU0009658145", "EURO STOXX 50", region("eu", "Europa"));
-    private static final MarketIndex CHEM_DE = index("DE0009660126", "DAXsector Chemicals", sector("chem", "Chemie"));
-    private static final MarketIndex CHEM_US = index("XC0006881087", "Dow Jones U.S. Chemicals Index", sector("chem", "Chemie"));
+    // The ISINs are none the guide to the indexes knows, so only the members tell where they are at home.
+    private static final MarketIndex CHEM_DE = index("DE000DEMOCH1", "DAXsector Chemicals", sector("chem", "Chemie"));
+    private static final MarketIndex CHEM_US = index("XC000DEMOCH2", "Dow Jones U.S. Chemicals Index", sector("chem", "Chemie"));
     private static final MarketIndex SP500 = index("US6488151084", "S&P 500", region("us", "USA"));
     private static final MarketIndex WORLD = index("GB00BJDQQQ59", "MSCI World", region("w", "Welt"));
 
@@ -57,6 +58,17 @@ class MarketMapTest {
         assertTrue(chemDe.geographyDerived());
         // 3 of 4 US members is below the 80 % share, so the US chemicals index stays without a country.
         assertEquals(List.of(), map.index(CHEM_US.isin()).orElseThrow().countries());
+    }
+
+    /** Before anybody has read its members, and whatever these say. */
+    @Test void theGuideSaysWhereAnIndexOfOneLineOfBusinessIsAtHome() {
+        MarketIndex estates = index("DE0007203812", "DAXsubsector Real Estate Performa..", sector("re", "Immobilien")), chemistry = index("XC0006881087", "Dow Jones U.S. Chemicals Index", sector("chem", "Chemie"));
+        MarketMap known = MarketMap.of(new IndexCatalog(AT, "Comdirect", "", List.of(estates, chemistry)),
+                isin -> isin.equals(chemistry.isin()) ? Optional.of(composition(chemistry, DOW, DOW, DOW, LINDE)) : Optional.empty());
+        assertEquals(List.of(estates.isin()), known.indexes(MarketMap.Filter.ALL.withCountry("Deutschland")).stream().map(entry -> entry.index().isin()).toList());
+        assertEquals(List.of("Nord- und Südamerika"), known.index(chemistry.isin()).orElseThrow().regions());
+        assertEquals(List.of("USA"), known.index(chemistry.isin()).orElseThrow().countries());
+        assertEquals(List.of(), known.unplaced(), "nothing left to read their members for");
     }
 
     @Test void searchingForACountryFindsItsIndexes() {

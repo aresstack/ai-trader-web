@@ -53,6 +53,8 @@ ISIN, Enter nimmt den ersten Treffer, und das Feld ist gleich bereit für den n�
   einer Gruppe, „Wert hinzufügen …“, geht er gleich in diese Gruppe; ihr Name steht dann vor dem Feld.
 - **Danach** ist die neue Zeile markiert und zu sehen. Steht der Wert woanders als am Ende, etwa oben bei „Heute wichtig“, sagt die
   Fußzeile, wo. War er schon da, sagt sie das und zeigt ihn. Eine Suche in der Liste, die ihn verbergen würde, endet.
+- **Schnell hintereinander:** Mehrere Werte stehen in der Reihenfolge, in der sie eingetippt wurden, auch wenn comdirect für den einen
+  länger braucht als für den anderen.
 - **Tasten:** `Einfg` öffnet die Zeile von überall in der Liste, der Pfeil nach unten von der letzten Zeile aus. `Esc` und der Pfeil
   nach oben führen zurück.
 - **Ziehen:** Was auf ihr losgelassen wird, kommt ans Ende, auch wenn das Ende der Liste gerade nicht zu sehen ist.
@@ -129,6 +131,30 @@ Runnable back = book.write(watched, note, wish, alarm); // back.run() nimmt alle
 
 `write` legt Dateien an und gehört nicht auf den Oberflächen-Thread. Gespeichert wird der Wunschkurs unter
 `watchlist/wishes.json`.
+
+## Mit einem Berater
+
+„Was ist bei meinen Werten los?“ und „Welcher davon ist günstig geworden?“ stehen als Schnellfragen im Beraterfenster, wenn die
+Watchlist vorn ist. „Leg eine Liste mit den zehn größten Chipherstellern an“, „Nimm SAP in meine Watchlist auf“ oder „Notier dir bei
+SAP, dass ich die Zahlen abwarte“ kann man einfach sagen. Dahinter stehen vier Werkzeuge des Themas `watchlist` (`WatchTools`, siehe
+[Werkzeuge des Arbeitsplatzes](../architecture/desk-tools.md)); sie gehen auch, wenn kein Watchlist-Fenster offen ist.
+
+| Werkzeug | Was es tut |
+| --- | --- |
+| `watchlist_read` | liest eine Liste, alle zusammen oder einzelne Werte: Kurs, jeder Grund zum Hinschauen, die letzten vier Wochen, Jahreshoch und Jahrestief, nächster Termin, Notiz und Wunschkurs. Mit `order=cheap` steht vorn, was gemessen an seinem üblichen Hin und Her am meisten gefallen ist |
+| `watchlist_add` | nimmt Werte nach ihrem Namen auf, auch in Gruppen. Gibt es die genannte Liste noch nicht, entsteht sie und kommt auf den Bildschirm |
+| `watchlist_remove` | nimmt Werte von einer Liste |
+| `watchlist_note` | schreibt Notiz und Wunschkurs auf, auf Wunsch mit Alarm |
+
+- **Dasselbe wie auf dem Bildschirm:** Kurse, Gründe und Termine kommen aus `WatchDesk`, wie im Fenster. Was gerade erst geladen wird,
+  darf bis zu acht Sekunden dauern; danach sagt das Werkzeug, was es weiß.
+- **Alles lässt sich zurücknehmen:** Was auf eine Liste kommt oder sie verlässt, ist ein Schritt für „Rückgängig“ und `Strg+Z`. Notiz und
+  Wunschkurs melden sich mit einer Karte, auf der „Rückgängig“ steht.
+- **Nichts wird geraten:** Passt ein Name auf mehrere Wertpapiere oder gehört eine Nummer zu einem anderen als der Name daneben, kommt der Wert
+  nicht auf die Liste. Die Antwort nennt die Kandidaten, und der Berater wählt mit der ISIN oder fragt nach.
+- **Deine Worte bleiben deine:** Eine Notiz ersetzt nie eine andere. Was du diktierst, steht als deine da, ein Gedanke des Beraters unter
+  seinem Namen und nicht in der Spalte „Notiz“.
+- Listen, die sich selbst füllen oder einem Index folgen, kann ein Berater lesen, aber wie du nicht ändern.
 
 ## Mit der Maus ordnen
 
@@ -280,6 +306,7 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `ValueText`, `ValueLine`, `ValueLookup`, `ManyValues` (Core) | einen Text lesen, den gemeinten Wert finden, die Vorschau ohne Oberfläche |
 | `WatchNotes`, `NoteSlip`, `WishBell` | Notiz und Wunschkurs: der Zettel an der Zeile, was er enthält, die Glocke |
 | `PersonalBook`, `WishPrices`, `WishPrice`, `WishWay`, `WishOffer`, `WishAlarms`, `WishHints` (Core) | was der Nutzer zu einem Wert aufgeschrieben hat, wie weit es zum Wunschkurs ist, Vorschläge, der Alarm darauf, der Hinweis in der Zeile |
+| `WatchTools`, `NamedLists`, `ReadingOrder`, `WatchReport`, `Course` (Core), `ToolWorld` | die Werkzeuge der Berater: welche Liste und welcher Wert gemeint ist, was zuerst kommt, die Sätze dazu, der Anschluss an das Programm |
 | `WatchDrop`, `WatchLanding`, `WatchMarks`, `WatchFlow` | Ziehen mit der Maus: das Ablegen, was wo geschieht (ohne Oberfläche getestet), Linie und Rahmen, die Zeilen auf dem Bildschirm |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
 | `ListChoice` | ein Eintrag der Listenauswahl |

@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.alerts.AlertField;
 import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
 import com.aresstack.aitrader.domain.alerts.AlertNeed;
+import com.aresstack.aitrader.domain.alerts.Distance;
 import com.aresstack.aitrader.domain.alerts.Finding;
 import com.aresstack.aitrader.domain.alerts.Situation;
 
@@ -55,6 +56,30 @@ public record ExtremeCondition(boolean high) implements AlertCondition {
         return Optional.ofNullable(found);
     }
 
+    private Mark.Way way() {
+        return high ? Mark.Way.UP : Mark.Way.DOWN;
+    }
+
+    /** The old extreme itself is no new one: the price has to go beyond it. */
+    private BigDecimal beyond(BigDecimal mark) {
+        return mark.add(high ? new BigDecimal("0.0001") : new BigDecimal("-0.0001"));
+    }
+
+    /** Once a day is enough: a price that goes on rising makes a new high with every trade. */
+    private static boolean told(Situation now) {
+        return now.memory().get("done").filter(now.day().toString()::equals).isPresent();
+    }
+
+    @Override public Optional<Distance> distance(Situation now) {
+        return mark(now).flatMap(mark -> now.price().flatMap(spot -> Mark.distance(spot.price(), beyond(mark), way())))
+                .map(left -> told(now) ? new Distance(left.percent(), Mark.TOLD) : left);
+    }
+
+    @Override public String already(Situation now) {
+        if (told(now)) return "Das ist heute schon gemeldet. Es zählt wieder ab dem nächsten Handelstag.";
+        return mark(now).flatMap(mark -> now.price().map(spot -> Mark.already(spot.price(), beyond(mark), way()))).orElse("");
+    }
+
     @Override public Finding check(Situation now) {
         AlertMemory memory = now.memory();
         BigDecimal mark = mark(now).orElse(null);
@@ -64,13 +89,11 @@ public record ExtremeCondition(boolean high) implements AlertCondition {
         if (!today.equals(memory.get("day").orElse(null))) {
             boolean first = memory.get("day").isEmpty();
             memory = memory.with("day", today);
-            memory = first ? Mark.forget(memory) : Mark.fresh(memory, high ? Mark.Way.UP : Mark.Way.DOWN);
-        } else if (memory.get("done").filter(today::equals).isPresent()) {
+            memory = first ? Mark.forget(memory) : Mark.fresh(memory, way());
+        } else if (told(now)) {
             return Finding.nothing(memory);
         }
-        // The old extreme itself is no new one: the price has to go beyond it.
-        BigDecimal beyond = mark.add(high ? new BigDecimal("0.0001") : new BigDecimal("-0.0001"));
-        Mark.Step step = Mark.step(memory, price, beyond, high ? Mark.Way.UP : Mark.Way.DOWN);
+        Mark.Step step = Mark.step(memory, price, beyond(mark), way());
         if (!step.crossed()) return Finding.nothing(step.memory());
         return Finding.hit(new Finding.Hit(price, text(now.alert()),
                 high ? "ist auf ein neues 52-Wochen-Hoch gestiegen" : "ist auf ein neues 52-Wochen-Tief gefallen"),

@@ -428,10 +428,10 @@ class PanelInstrumentTest {
     @Test void instrumentBoundKinds() {
         for (PanelKind kind : List.of(PanelKind.CHART, PanelKind.TIMEFRAMES, PanelKind.QUOTE, PanelKind.EXCHANGES,
                 PanelKind.DEPTH, PanelKind.TIME_AND_SALES, PanelKind.COMPANY, PanelKind.ANALYSTS, PanelKind.NEWS,
-                PanelKind.WARRANTS, PanelKind.CERTIFICATES)) {
+                PanelKind.WARRANTS, PanelKind.CERTIFICATES, PanelKind.ORDER)) {
             assertTrue(kind.instrumentBound(), kind.name());
         }
-        for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.ORDER, PanelKind.PORTFOLIO,
+        for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.PORTFOLIO,
                 PanelKind.INDICES, PanelKind.ORDERS, PanelKind.ASSISTANT)) {
             assertFalse(kind.instrumentBound(), kind.name());
         }

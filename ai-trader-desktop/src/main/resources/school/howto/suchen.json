@@ -6,7 +6,7 @@
     "window": "search",
     "answer": "Tipp oben rechts den Namen, das Kürzel, die WKN oder die ISIN ein. Enter öffnet den ersten Treffer als Chart.\nMit Strg und K springst du von überall in das Suchfeld.",
     "steps": [
-      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"search": {"instrument": "aktie"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -37,7 +37,7 @@
     "question": "Wie finde ich einen passenden Optionsschein?",
     "also": ["Call kaufen", "Put suchen", "Schein auswählen", "Derivat finden", "Hebel auf eine Aktie", "Optionsscheinfinder"],
     "window": "warrants",
-    "answer": "Öffne „Optionsscheine“. Zur Aktie, die du gerade ansiehst, stehen dort schon die Scheine, die am besten passen.\nSag oben, wohin die Aktie deiner Meinung nach geht und bis wann, oder zieh im kleinen Chart den blauen Punkt dorthin.\nJede Zeile zeigt, was herauskommt: wenn das Ziel erreicht wird, im schlechten Fall und wenn nichts passiert.",
+    "answer": "Öffne „Optionsscheine“. Dort stehen alle Scheine zu der Aktie, die du gerade ansiehst. Kennst du die WKN oder die ISIN, trag sie oben ein.\nWeißt du noch nicht, welcher es sein soll, stell rechts oben von „Ganze Liste“ auf „Vorschläge“ um. Sag dann, wohin die Aktie deiner Meinung nach geht und bis wann, oder zieh im kleinen Chart den blauen Punkt dorthin.\nJede Zeile zeigt, was herauskommt: wenn das Ziel erreicht wird, im schlechten Fall und wenn nichts passiert.",
     "steps": [
       {"say": "Hier sagst du, wohin die Aktie deiner Meinung nach geht.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Kursziel"}}]},
       {"say": "Und hier, bis wann. Die Liste rechnet sofort neu.", "do": [{"point": {"window": "warrants", "target": "Bis wann"}}]},
@@ -50,7 +50,7 @@
     "question": "Welche Laufzeit soll mein Optionsschein haben?",
     "also": ["Restlaufzeit wählen", "wie lange soll der Schein laufen", "Verfallstag", "kurze oder lange Laufzeit"],
     "window": "warrants",
-    "answer": "Als Faustregel dreimal so lang, wie du ihn halten willst. Für zwei Wochen also mindestens sechs Wochen, lieber drei Monate.\nIn den letzten vier Wochen verliert ein Schein am schnellsten an Zeitwert.\nIm Fenster „Optionsscheine“ sagst du nur, bis wann die Aktie am Ziel sein soll. Läuft ein Schein dafür zu kurz, steht ein Ausrufezeichen davor.",
+    "answer": "Als Faustregel dreimal so lang, wie du ihn halten willst. Für zwei Wochen also mindestens sechs Wochen, lieber drei Monate.\nIn den letzten vier Wochen verliert ein Schein am schnellsten an Zeitwert.\nIm Fenster „Optionsscheine“ sagst du unter „Vorschläge“ nur, bis wann die Aktie am Ziel sein soll. Läuft ein Schein dafür zu kurz, steht ein Ausrufezeichen davor.",
     "steps": [
       {"say": "Hier sagst du, bis wann die Aktie am Ziel sein soll. Danach richtet sich die Laufzeit.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Bis wann"}}]}
     ],
@@ -72,7 +72,7 @@
     "question": "Woran erkenne ich einen schlechten Optionsschein?",
     "also": ["Schein zu teuer", "große Spanne", "hohe Volatilität", "Finger weg vom Schein", "guter Optionsschein"],
     "window": "warrants",
-    "answer": "Drei Warnzeichen: Die Spanne ist größer als bei ähnlichen Scheinen, die erwartete Schwankung ist deutlich höher als bei den Nachbarn, oder er läuft keine vier Wochen mehr.\nEin Preis von wenigen Cent ist kein Schnäppchen, sondern eine Wette.\nIm Fenster „Optionsscheine“ steht vor einem solchen Schein ein Ausrufezeichen. Klick ihn an, dann steht unten, was nicht stimmt.",
+    "answer": "Drei Warnzeichen: Die Spanne ist größer als bei ähnlichen Scheinen, die erwartete Schwankung ist deutlich höher als bei den Nachbarn, oder er läuft keine vier Wochen mehr.\nEin Preis von wenigen Cent ist kein Schnäppchen, sondern eine Wette.\nIm Fenster „Optionsscheine“ steht unter „Vorschläge“ vor einem solchen Schein ein Ausrufezeichen. Klick ihn an, dann steht unten, was nicht stimmt.",
     "steps": [
       {"say": "Ein Haken vor dem Schein heißt: Alle Faustregeln sind eingehalten. Bei einem Ausrufezeichen steht unten, welche nicht.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Zeile 1"}}]}
     ],
@@ -81,20 +81,32 @@
   {
     "id": "selbst-filtern",
     "question": "Wie filtere ich Scheine nach eigenen Kriterien?",
-    "also": ["Filter für Optionsscheine", "Basispreis von bis", "Omega einstellen", "nach Emittent filtern", "Suche wie bei der Bank", "Kriterien speichern", "Suchmaske"],
+    "also": ["Filter für Optionsscheine", "Basispreis von bis", "Omega einstellen", "nach Emittent filtern", "Suche wie bei der Bank", "Kriterien speichern", "Suchmaske", "Schein nach WKN suchen", "alle Scheine einer Aktie"],
     "window": "warrants",
-    "answer": "Klick oben auf den Trichter „Alle Kriterien“. Dann stehen alle Felder da, nach denen auch die Bank sucht, und die Liste lädt nach jeder Änderung von selbst neu.\nFür den Anfang genügen drei: Restlaufzeit mindestens dreimal so lang, wie du halten willst, Basispreis nah am Kurs und eine kleine Spanne.\nSuchst du immer gleich, nimm unter den drei Punkten „Kriterien als Standard merken“. Zurück zur Suche nach deiner Erwartung kommst du mit demselben Trichter.",
+    "answer": "Damit beginnt das Fenster: Rechts oben steht „Ganze Liste“, darunter alle Felder, nach denen auch die Bank sucht. Die Liste lädt nach jeder Änderung von selbst neu.\nFür den Anfang genügen drei: Restlaufzeit mindestens dreimal so lang, wie du halten willst, Basispreis nah am Kurs und eine kleine Spanne.\nSuchst du immer gleich, nimm unter den drei Punkten „Kriterien als Standard merken“. Zu Scheinen, die zu deiner Erwartung passen, kommst du rechts oben mit „Vorschläge“.",
     "steps": [
-      {"say": "Hinter diesem Trichter stehen alle Kriterien der Bank.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Alle Kriterien"}}]}
+      {"say": "Hier wählst du „Ganze Liste“, dann stehen alle Kriterien der Bank da.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Ansicht"}}]}
     ],
     "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "id": "suche-behalten",
+    "question": "Wie behalte ich eine Suche, während ich mir andere Aktien ansehe?",
+    "also": ["Reiter festhalten", "Tab anpinnen", "Basiswert festhalten", "mehrere Suchen gleichzeitig", "Optionsscheine wechseln mit der Watchlist", "Kette vor dem Reiter"],
+    "window": "warrants",
+    "answer": "Vor dem Namen jedes Reiters steht eine Kette. Klick darauf, dann ist sie durchgestrichen, und der Reiter behält seine Aktie und alles, was du eingestellt hast. Noch ein Klick, und er geht wieder mit.\nMit dem Plus daneben öffnest du die nächste Suche. Die zeigt wieder die Aktie, die du gerade ansiehst.",
+    "steps": [
+      {"say": "Diese Kette gehört zum Reiter, der vorn ist. Ein Klick hält ihn bei seiner Aktie fest.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Verknüpfung"}}]},
+      {"say": "Und das Plus öffnet daneben die nächste Suche.", "do": [{"point": {"window": "warrants", "target": "Neuer Reiter"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
   },
   {
     "id": "schein-rechnen",
     "question": "Was ist mein Optionsschein wert, wenn die Aktie steigt?",
     "also": ["Schein durchrechnen", "Optionsscheinrechner", "Gewinn ausrechnen", "was passiert bei plus zehn Prozent", "Szenario"],
     "window": "warrants",
-    "answer": "Trag im Fenster „Optionsscheine“ dein Kursziel ein, dann steht hinter jedem Schein, was herauskommt. Für jeden anderen Kurs hilft das Auszahlungsbild: Zieh den Kurs dahin, wo du die Aktie siehst, und darunter den Tag.\nHast du den Schein schon, zeigt dir ein Rechtsklick und „Lage des Scheins …“ dasselbe für fünf und zehn Prozent, nach oben und nach unten.",
+    "answer": "Stell im Fenster „Optionsscheine“ rechts oben auf „Vorschläge“ um und trag dein Kursziel ein, dann steht hinter jedem Schein, was herauskommt. Für jeden anderen Kurs hilft das Auszahlungsbild: Zieh den Kurs dahin, wo du die Aktie siehst, und darunter den Tag.\nHast du den Schein schon, zeigt dir ein Rechtsklick und „Lage des Scheins …“ dasselbe für fünf und zehn Prozent, nach oben und nach unten.",
     "steps": [
       {"say": "Hier trägst du den Kurs ein, den die Aktie erreichen soll.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Kursziel"}}]},
       {"say": "Und hier liest du, was dann übrig bleibt, Gebühren schon abgezogen.", "do": [{"point": {"window": "warrants", "target": "Ziel erreicht"}}]},
@@ -108,7 +120,7 @@
     "question": "Wie finde ich ein passendes Zertifikat?",
     "also": ["Zertifikatefinder", "Zertifikat suchen", "Discount-Zertifikat finden", "Bonus-Zertifikat suchen", "Express suchen"],
     "window": "certificates",
-    "answer": "Öffne „Zertifikate“. Zur Aktie, die du gerade ansiehst, steht dort von jeder Art das Beste untereinander, vom Turbo bis zum Kapitalschutz.\nSag oben, was du erwartest. Steigt es etwas oder geht es seitwärts, passt oft ein Discount. Glaubst du nur, dass es nicht stark fällt, passt ein Bonus.\nMit dem Dreieck vor einer Zeile siehst du die übrigen dieser Art.",
+    "answer": "Öffne „Zertifikate“ und stell rechts oben auf „Vorschläge“ um. Zur Aktie, die du gerade ansiehst, steht dort von jeder Art das Beste untereinander, vom Turbo bis zum Kapitalschutz.\nSag oben, was du erwartest. Steigt es etwas oder geht es seitwärts, passt oft ein Discount. Glaubst du nur, dass es nicht stark fällt, passt ein Bonus.\nMit dem Dreieck vor einer Zeile siehst du die übrigen dieser Art.",
     "steps": [
       {"say": "Sag zuerst, was du erwartest: steigt, fällt oder bleibt gleich.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Ich erwarte"}}]},
       {"say": "Hier wählst du die Art. Zu jeder steht dabei, wofür sie gut ist.", "do": [{"point": {"window": "certificates", "target": "Produktart"}}]}
@@ -131,7 +143,7 @@
     "question": "Wie finde ich einen Knock-out?",
     "also": ["Turbo suchen", "Hebelzertifikat", "Mini Future", "Barriere wählen", "Knock-out auswählen"],
     "window": "certificates",
-    "answer": "Wähl im Fenster „Zertifikate“ oben bei der Produktart die Knock-outs und nimm eine Schwelle, die weit genug weg liegt.\nFaustregel: weiter, als sich die Aktie bis zu deinem Tag sonst bewegt, mindestens aber fünf Prozent, und am besten hinter dem letzten Tief. Berührt der Kurs die Schwelle, ist fast alles weg.",
+    "answer": "Stell im Fenster „Zertifikate“ rechts oben auf „Vorschläge“ um, wähl bei der Produktart die Knock-outs und nimm eine Schwelle, die weit genug weg liegt.\nFaustregel: weiter, als sich die Aktie bis zu deinem Tag sonst bewegt, mindestens aber fünf Prozent, und am besten hinter dem letzten Tief. Berührt der Kurs die Schwelle, ist fast alles weg.",
     "steps": [
       {"say": "Hier wählst du die Knock-outs aus.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Produktart"}}]},
       {"say": "Achte zuerst auf den Abstand zur Schwelle und erst danach auf den Gewinn.", "do": [{"point": {"window": "certificates", "target": "Schwelle"}}]}
@@ -428,6 +440,17 @@
     "answer": "Wähl im Fenster „Trefferquoten“ oben links die Aktie, die du gerade ansiehst. Dann stehen dort nur noch die Signale, die sie in den letzten Handelstagen gezeigt hat.\nGezählt wird an Aktien, denen es ähnlich geht, zum Beispiel nur an solchen im Abwärtstrend.",
     "steps": [
       {"say": "Hier wählst du deine Aktie. Hinter dem Namen steht, wie viele Signale sie gerade zeigt.", "do": [{"open": {"window": "hit_rates", "instrument": "aktie"}}, {"point": {"window": "hit_rates", "target": "Markt"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "fruehere-faelle",
+    "question": "Wann kam ein Signal früher, und was wurde danach?",
+    "also": ["Beispiele für ein Muster", "frühere Fälle eines Signals", "wann hatte meine Aktie dieses Signal", "was passierte nach dem Muster"],
+    "window": "hit_rates",
+    "answer": "Klick im Fenster „Trefferquoten“ auf ein Signal und stell die Liste daneben auf „Frühere Fälle“. Jede Zeile zeigt, bei welcher Aktie es wann kam, wie der Kurs danach lief und was ein Kauf gebracht hätte.\nFür die Aktie, die du gerade ansiehst, gibt es dort einen eigenen Eintrag. Bei ihr sind es meist nur wenige Fälle. Das sind Beispiele und kein Beweis.",
+    "steps": [
+      {"say": "Hier stellst du die Liste um: gerade, früher, oder früher nur bei deiner Aktie.", "do": [{"open": {"window": "hit_rates", "instrument": "aktie"}}, {"point": {"window": "hit_rates", "target": "Welche Fälle"}}]}
     ],
     "lesson": "pruefen/fallzahl-und-zufall"
   },

@@ -50,12 +50,14 @@ dort der Handel stattfindet.
 
 Ein Platz, der nicht antwortet, hält die Antwort höchstens sechs Sekunden auf.
 
-## Termine: `calendar_events(from, to, show, security)`
+## Termine: `calendar_events(from, to, show, security, place, industry)`
 
 Was der [Ereigniskalender](../trading-system/packages/s8-ereigniskalender.md) weiß, in deutscher Zeit: Quartalszahlen,
 Notenbanken, Konjunktur, Dividenden, Hauptversammlungen, Splits, Börsengänge, Verfall und geschlossene Börsen. `show` wählt
 wie die Auswahl im Fenster (Wichtiges, Meine Werte, Weitere Firmentermine, Alles und so weiter), Vorgabe ist Wichtiges der nächsten Woche. Bis vier Termine kommen mit Zahlen und dem, was sie bedeuten. Mit
 `security` steht dort, was dem Wert bevorsteht, bei einem Schein auch sein letzter Tag und die Zahlen der Firma dahinter.
+`place` und `industry` grenzen auf ein Land, eine Region oder eine Branche ein („Welche Halbleiterfirmen berichten im Januar?“); ohne
+`show` sind es mit einer Branche alle Quartalszahlen daraus. Am Fenster ändert das nichts.
 Weiß der Kalender nichts, sagt die Antwort, dass das keine Entwarnung ist.
 
 ## Frühere Quartalszahlen: `earnings_history(security)`

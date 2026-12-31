@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.evidence;
 
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 
@@ -22,6 +23,15 @@ public record ShareReading(String isin, String name, Situation situation, LocalD
          * @throws IllegalArgumentException with a message for the reader when there is no such security or no prices of it
          */
         ShareReading read(String security, int tradingDays) throws Exception;
+
+        /**
+         * What became of a signal of this share, as {@link Evidence#past} tells it of the measured ones.
+         *
+         * @throws IllegalArgumentException as {@link #read} does
+         */
+        default PastCases past(String security, String subjectId, Situation situation, int days) throws Exception {
+            return PastCases.none(days);
+        }
     }
 
     public ShareReading {

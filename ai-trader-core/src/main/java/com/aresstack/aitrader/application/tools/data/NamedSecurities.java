@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.tools.data;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.company.SecurityLookup;
+import com.aresstack.aitrader.application.search.KnownInstrument;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Isin;
 
@@ -58,8 +59,10 @@ public final class NamedSecurities {
         if (known.found()) {
             // The broker's search was in doubt, so what else it found belongs in the answer.
             if (others.isEmpty()) others = hits.stream().filter(hit -> !isin(hit).equalsIgnoreCase(known.security().isin())).limit(OTHERS / 2).map(this::title).toList();
-            return found(known.security(), others, failure);
+            return found(known.security(), "", others, failure);
         }
+        KnownInstrument noShare = known.noShare();
+        if (noShare != null) return found(new SecurityLookup.Security(noShare.isin(), noShare.wkn(), "", noShare.name()), noShare.kind(), others, failure);
         if (!failure.isEmpty() && others.isEmpty()) return none("Die Suche geht gerade nicht: " + failure);
         if (hits.size() == 1) return new Found(hits.get(0), List.of(), "");
         if (others.isEmpty()) others = hits.stream().limit(OTHERS).map(this::title).toList();
@@ -67,8 +70,12 @@ public final class NamedSecurities {
                 : new Found(null, others, "Das können mehrere sein: " + String.join("; ", others) + ". Nenn die WKN oder ISIN.");
     }
 
-    /** The broker's instrument of a security known by other means; without the broker what is known of it. */
-    private Found found(SecurityLookup.Security security, List<String> others, String failure) {
+    /**
+     * The broker's instrument of a security known by other means; without the broker what is known of it.
+     *
+     * @param type what it is, e.g. "Index"; empty for a share
+     */
+    private Found found(SecurityLookup.Security security, String type, List<String> others, String failure) {
         if (failure.isEmpty()) {
             try {
                 Optional<Instrument> instrument = instrument(security.isin().isEmpty() ? security.name() : security.isin());
@@ -79,7 +86,7 @@ public final class NamedSecurities {
         }
         if (failure.isEmpty()) return new Found(null, others, security.described() + " ist beim Broker nicht zu finden.");
         if (security.isin().isEmpty()) return new Found(null, others, "Die Suche geht gerade nicht: " + failure);
-        return new Found(new Instrument(security.isin(), security.name(), "", "", security.isin(), security.wkn(), null, List.of()), others, "");
+        return new Found(new Instrument(security.isin(), security.name(), "", "", security.isin(), security.wkn(), null, List.of(), "", type), others, "");
     }
 
     private Optional<Instrument> instrument(String key) {

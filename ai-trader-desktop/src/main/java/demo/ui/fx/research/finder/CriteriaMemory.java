@@ -28,14 +28,33 @@ final class CriteriaMemory {
         choices.put(name + "type", type);
     }
 
-    /** What was set, by the provider's names; empty when nothing ever was. */
-    Optional<Map<String, String>> values(String type) {
-        String kept = choices.get(name + "values." + type, null);
-        return Optional.ofNullable(kept).map(CriteriaMemory::read);
+    /**
+     * What was set, by the provider's names; empty when nothing ever was.
+     *
+     * @param share what the search is about; a strike set for one share says nothing about the next
+     */
+    Optional<Map<String, String>> values(String type, String share) {
+        String kept = choices.get(name + "values." + type, null), levels = kept(type, share);
+        if (kept == null && levels.isEmpty()) return Optional.empty();
+        Map<String, String> values = FormLine.withoutLevels(read(kept == null ? "" : kept));
+        values.putAll(read(levels));
+        return Optional.of(values);
     }
 
-    void values(String type, Map<String, String> values) {
-        choices.put(name + "values." + type, write(values));
+    void values(String type, String share, Map<String, String> values) {
+        Map<String, String> others = FormLine.withoutLevels(values), levels = new LinkedHashMap<>(values);
+        levels.keySet().removeAll(others.keySet());
+        choices.put(name + "values." + type, write(others));
+        if (!write(levels).equals(kept(type, share))) choices.put(name + "levels." + type + "." + share, write(levels));
+    }
+
+    /** The strikes and barriers that were set for this share. */
+    Map<String, String> levels(String type, String share) {
+        return read(kept(type, share));
+    }
+
+    private String kept(String type, String share) {
+        return choices.get(name + "levels." + type + "." + share, "");
     }
 
     /** As the provider takes it, e.g. "ASK:ASCENDING"; empty for his own order. */

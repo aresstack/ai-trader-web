@@ -6,7 +6,7 @@
     "window": "chart",
     "answer": "Tipp den Namen, die WKN oder die ISIN oben in das Suchfeld und drück Enter.\nAus der Watchlist geht es mit einem Doppelklick auf den Wert.",
     "steps": [
-      {"say": "Hier oben tippst du den Namen ein und drückst Enter.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]},
+      {"say": "Hier oben tippst du den Namen ein und drückst Enter.", "do": [{"search": {"instrument": "aktie"}}]},
       {"say": "Und so sieht das Ergebnis aus: der Verlauf des Kurses, Kerze für Kerze.", "do": [{"open": {"window": "chart"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
@@ -48,11 +48,12 @@
   {
     "id": "indikatoren-speichern",
     "question": "Wie speichere ich meine Indikatoren für den nächsten Chart?",
-    "also": ["Indikatorprofil", "Indikatoren merken", "gleiche Indikatoren in jedem Chart", "Standard für neue Charts"],
+    "also": ["Vorlage für den Chart", "Aussehen des Charts speichern", "Chart immer gleich einstellen", "Indikatorprofil", "Indikatoren merken", "gleiche Indikatoren in jedem Chart", "Standard für neue Charts"],
     "window": "chart",
-    "answer": "Öffne im Chart das Symbol „Indikatoren“. Ganz oben speicherst du die Auswahl als Profil unter einem eigenen Namen.\nMit „Standard für neue Charts“ startet jeder neue Chart gleich damit.",
+    "answer": "Speichere das Aussehen des Charts als Vorlage: In den „Chart-Einstellungen“ unter „Vorlage“ steht dafür „Als Vorlage speichern“. Sie merkt sich die Indikatoren, die Darstellung und den Zeitraum, und du kannst abwählen, was nicht dazugehören soll.\nIn jedem anderen Chart reicht dort ein Klick auf ihren Namen. Mit „Vorgabe für Aktien“ beginnt jeder neue Chart einer Aktie gleich so, und für Indizes und Scheine geht das genauso.",
     "steps": [
-      {"say": "Oben in dieser Liste stehen die Profile.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Indikatoren"}}]}
+      {"say": "Hier stehen deine Vorlagen, und hier speicherst du neue.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"point": {"window": "chart", "target": "Chart-Einstellungen > Vorlage"}}]},
+      {"say": "Beim Auswählen der Indikatoren findest du sie noch einmal, ganz unten in der Liste.", "do": [{"point": {"window": "chart", "target": "Indikatoren"}}]}
     ],
     "lesson": "chart/indikatoren"
   },
@@ -444,9 +445,9 @@
   {
     "id": "watchlist-anlegen",
     "question": "Wie lege ich eine zweite Watchlist an?",
-    "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen"],
+    "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen", "Watchlist vom Berater anlegen lassen"],
     "window": "watchlist",
-    "answer": "Klick in der Watchlist auf die drei Punkte und dann auf „Neue Watchlist …“. Umbenennen und Löschen stehen im selben Menü.\nZwischen den Listen wechselst du oben mit der Auswahl.",
+    "answer": "Klick in der Watchlist auf die drei Punkte und dann auf „Neue Watchlist …“. Umbenennen und Löschen stehen im selben Menü.\nZwischen den Listen wechselst du oben mit der Auswahl.\nEin Berater legt dir auch eine fertige Liste an, etwa auf die Bitte „Leg eine Liste mit den zehn größten Chipherstellern an“.",
     "steps": [
       {"say": "Das Menü mit den drei Punkten legt Listen an und räumt sie auf.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
     ],
@@ -501,10 +502,10 @@
     "question": "Wie bekomme ich alle Aktien eines Index in eine Watchlist?",
     "also": ["DAX-Werte als Liste", "Index-Watchlist", "Mitglieder eines Index", "alle 40 Aktien aus dem DAX"],
     "window": "indices",
-    "answer": "Öffne die Marktübersicht und klick den Index an. Der Knopf „Mitglieder als Index-Watchlist anlegen“ macht daraus eine Liste, die sich später abgleichen lässt.",
+    "answer": "Klick den Index in der Marktübersicht an. Der Stern neben seinem Namen macht aus allen Aktien darin eine Watchlist, die sich später abgleichen lässt.",
     "steps": [
-      {"say": "Klick zuerst den Index an.", "do": [{"open": {"window": "indices"}}, {"select": {"window": "indices", "row": "1", "table": "index-catalog"}}]},
-      {"say": "Und dann diesen Knopf. Alle Aktien des Index stehen danach in einer eigenen Liste.", "do": [{"point": {"window": "indices", "target": "Mitglieder als Index-Watchlist anlegen"}}]}
+      {"say": "Klick zuerst den Index an.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Region"}}, {"select": {"window": "indices", "row": "2", "table": "index-catalog"}}]},
+      {"say": "Und dann diesen Stern. Alle Aktien des Index stehen danach in einer eigenen Liste.", "do": [{"point": {"window": "indices", "target": "Mitglieder als Index-Watchlist anlegen"}}]}
     ],
     "lesson": "programm/watchlist"
   },

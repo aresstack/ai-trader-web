@@ -16,6 +16,7 @@ import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -43,6 +44,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -59,7 +61,7 @@ import java.util.function.Consumer;
 public final class FinderDesk {
     /** What the windows show of all this, by its name there; it comes back with {@link #rehearse} and need not be set again. */
     public static final Set<String> SETTINGS = Set.of("Ich erwarte: Die Aktie", "Kursziel", "Bis wann", "Stopp", "Produktart", "Emittent");
-    private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", CRITERIA = "criteria.";
+    private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", LIST = "list.";
     /** Answers that are there at once when the user comes back to a share. */
     private static final int REMEMBERED = 60;
     /** The kinds that are suggested beside each other: ways as different as possible to put money on the same expectation, the easiest to grasp first. */
@@ -74,6 +76,12 @@ public final class FinderDesk {
     /** Currency of the levels somebody else has said for a share, until the search has turned them into its own. */
     private final Map<String, String> currencies = new HashMap<>();
     private final Map<String, Errand> errands = new HashMap<>();
+    /** What was opened from elsewhere, until the tab for it is there. */
+    private final Map<FinderKind, Search> arriving = new EnumMap<>(FinderKind.class);
+    /** The last tab each kind of window got for such a search. */
+    private final Map<FinderKind, Place> places = new EnumMap<>(FinderKind.class);
+    /** The search windows by their id: told when a search was opened for the tab they show already. */
+    private final Map<String, Runnable> windows = new HashMap<>();
     private final Map<String, List<Held>> held = new HashMap<>();
     private final Map<String, Map<FinderKind, Held>> looked = new HashMap<>();
     private final Map<String, FinderOption> names = new HashMap<>();
@@ -100,6 +108,24 @@ public final class FinderDesk {
             if (limits.highestLeverage() != null) parts.add("Hebel bis " + AlertText.number(BigDecimal.valueOf(limits.highestLeverage())));
             if (limits.barrierDistance() != null) parts.add("Schwelle ab " + AlertText.percent(limits.barrierDistance() * 100) + " weg");
             return String.join(", ", parts);
+        }
+    }
+
+    /**
+     * What is looked for in one tab.
+     *
+     * @param share null for a tab that has none
+     * @param kinds what the user chose there last, by its id; what the search was opened for stands in the errand
+     */
+    record Search(Instrument share, Opinion opinion, String currency, Errand errand, String kinds) {
+    }
+
+    /** A tab that was opened for a search. */
+    private record Place(String panelId, String tab, Search search) {
+        /** Whether this is the same question again and the tab still about its share. */
+        boolean fits(Search next, FxWorkspace workspace) {
+            return next.share().sameAs(search.share()) && Objects.equals(next.errand().replaced(), search.errand().replaced())
+                    && workspace.state().panel(panelId).flatMap(window -> window.tab(tab)).isPresent() && workspace.instrumentOf(panelId, tab).filter(next.share()::sameAs).isPresent();
         }
     }
 
@@ -205,16 +231,80 @@ public final class FinderDesk {
 
     /** The same for somebody who holds a product and looks for another one instead, e.g. with a later end. */
     public void open(Request request, InstrumentRef replaced) {
-        Instrument share = request.underlying();
         FinderKind window = window(request.families());
-        said.put(key(share), request.opinion());
-        currencies.put(key(share), request.currency());
-        errands.put(key(share), new Errand(window, replaced, request.limits(), Kinds.covering(request.families()).orElse(null)));
         if (request.issuer() != null) products().chooseIssuer(request.issuer());
-        criteria(window, false);
+        Errand errand = new Errand(window, replaced, request.limits(), Kinds.covering(request.families()).orElse(null));
+        Search search = new Search(request.underlying(), request.opinion(), request.currency(), errand, choices.get(KINDS + window.name(), ""));
+        context.research().find(ActiveDesk.class).ifPresent(front -> bring(front.get(), window, search));
+    }
+
+    /** What the user looks at stays as it is: a window that is open gets one more tab. Whoever asks the same again finds himself in that tab. */
+    private void bring(FxWorkspace workspace, FinderKind window, Search search) {
+        PanelKind kind = window == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES;
+        Place last = places.get(window);
+        arriving.put(window, search);
+        if (last != null && last.fits(search, workspace)) {
+            boolean shown = last.tab().equals(workspace.state().panel(last.panelId()).orElseThrow().tab());
+            if (shown) Optional.ofNullable(windows.get(last.panelId())).ifPresent(Runnable::run);
+            else workspace.execute(new WorkspaceCommand.ShowTab(last.panelId(), last.tab()));
+            forward(workspace, last.panelId());
+            return;
+        }
+        PanelState open = workspace.state().fromBackToFront().stream().filter(panel -> panel.kind() == kind).reduce((back, front) -> front).orElse(null);
+        WorkspaceCommand command = open == null ? WorkspaceCommand.OpenInstrumentPanel.of(kind, search.share(), null) : new WorkspaceCommand.OpenTab(open.panelId(), search.share(), null);
+        workspace.execute(command).thenAccept(result -> later(() -> {
+            if (!result.ok()) {
+                arriving.remove(window, search);
+                return;
+            }
+            String panelId = open == null ? result.reference() : open.panelId();
+            workspace.state().panel(panelId).ifPresent(panel -> places.put(window, new Place(panelId, open == null ? panel.tab() : result.reference(), search)));
+        }));
+        if (open != null) forward(workspace, open.panelId());
+    }
+
+    private static void forward(FxWorkspace workspace, String panelId) {
+        workspace.execute(workspace.state().inCenter(panelId) ? new WorkspaceCommand.FocusPanel(panelId) : new WorkspaceCommand.ShowTool(panelId, true));
+    }
+
+    /** A window of the search is there. @param listener called on the FX thread when a search was opened for the tab that is in front */
+    public Subscription window(String panelId, Runnable listener) {
+        windows.put(panelId, listener);
+        return () -> windows.remove(panelId);
+    }
+
+    /** What a tab that has just come to the front was opened for, if it was opened for a search on this share; it is told once. */
+    Optional<Search> arrived(FinderKind window, Instrument underlying) {
+        Search search = arriving.get(window);
+        if (search == null || !search.share().sameAs(underlying)) return Optional.empty();
+        arriving.remove(window);
+        return Optional.of(search);
+    }
+
+    // ── Tabs ────────────────────────────────────────────────────
+
+    /** What the window looks for on this share now, for a tab that goes behind another one. */
+    Search search(FinderKind window, Instrument underlying) {
+        String kinds = choices.get(KINDS + window.name(), "");
+        return underlying == null ? new Search(null, null, "", null, kinds)
+                : new Search(underlying, opinion(underlying), currencies.getOrDefault(key(underlying), ""), errand(underlying), kinds);
+    }
+
+    /** A tab is in front again and goes on with its search; about another share only what kinds it looks for. */
+    void resume(FinderKind window, Search search, Instrument underlying) {
+        choices.put(KINDS + window.name(), search.kinds());
+        if (search.share() != null && search.share().sameAs(underlying)) {
+            String share = key(underlying);
+            if (!search.opinion().equals(opinion(underlying))) said.put(share, search.opinion());
+            put(currencies, share, search.currency().isEmpty() ? null : search.currency());
+            put(errands, share, search.errand());
+        }
         tell();
-        context.research().find(ActiveDesk.class).ifPresent(front -> front.get().execute(
-                WorkspaceCommand.OpenInstrumentPanel.of(window == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES, share, null)));
+    }
+
+    private static <T> void put(Map<String, T> values, String share, T value) {
+        if (value == null) values.remove(share);
+        else values.put(share, value);
     }
 
     /** Where these kinds are at home; for several of both or none what the user trades decides. */
@@ -260,13 +350,21 @@ public final class FinderDesk {
         tell();
     }
 
-    /** Whether the window shows every criterion of the provider's finder instead of the search by expectation. */
+    /**
+     * Whether the window begins with all products and the provider's filters instead of the suggestions. It does until the
+     * user turns to the suggestions; whoever shows the search begins with them.
+     */
     public boolean criteria(FinderKind window) {
-        return Boolean.parseBoolean(choices.get(CRITERIA + window.name(), "false"));
+        return Boolean.parseBoolean(choices.get(LIST + window.name(), String.valueOf(!rehearsed())));
     }
 
     public void criteria(FinderKind window, boolean shown) {
-        choices.put(CRITERIA + window.name(), String.valueOf(shown));
+        choices.put(LIST + window.name(), String.valueOf(shown));
+    }
+
+    /** Whether somebody shows the search at the moment, see {@link #rehearse}. */
+    public boolean rehearsed() {
+        return choices.isShown();
     }
 
     /** What was set last among all criteria of the provider. */
@@ -417,9 +515,12 @@ public final class FinderDesk {
 
     // ── Side by side in a table ─────────────────────────────────
 
-    /** Opens the window that shows the products of the picture beside each other with all their figures. */
+    /** The window that shows the products of the picture beside each other with all their figures. One that is about the share comes to the front. */
     void compare(FxWorkspace workspace, Instrument underlying) {
-        if (underlying != null) workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.PRODUCT_COMPARISON, underlying, null));
+        if (underlying == null) return;
+        workspace.state().fromBackToFront().stream().filter(panel -> panel.kind() == PanelKind.PRODUCT_COMPARISON)
+                .filter(panel -> workspace.selection(panel.selectionGroup()).filter(shown -> underlying(shown.instrument()).sameAs(underlying)).isPresent()).reduce((back, front) -> front)
+                .ifPresentOrElse(panel -> forward(workspace, panel.panelId()), () -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.PRODUCT_COMPARISON, underlying, null)));
     }
 
     /**
@@ -485,12 +586,21 @@ public final class FinderDesk {
      * @param afresh whether it begins as on the first day; otherwise with what the user has said
      */
     public Runnable rehearse(boolean afresh) {
-        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(choices.all()))};
+        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(withoutViews(choices.all())))};
         return () -> other[0] = turnTo(other[0]);
     }
 
+    /** What is shown of the search are the suggestions, whichever view the user has chosen. */
+    private static Map<String, String> withoutViews(Map<String, String> chosen) {
+        Map<String, String> others = new HashMap<>(chosen);
+        others.keySet().removeIf(key -> key.startsWith(LIST));
+        return others;
+    }
+
     private Talk talk(Map<String, String> chosen) {
-        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), Map.copyOf(held), Map.copyOf(looked), habit, chosen);
+        Map<String, Map<FinderKind, Held>> seen = new HashMap<>();
+        looked.forEach((share, windows) -> seen.put(share, new EnumMap<>(windows)));
+        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), Map.copyOf(held), seen, habit, chosen);
     }
 
     /** @return what applied until now */
@@ -506,6 +616,7 @@ public final class FinderDesk {
         held.putAll(next.held());
         looked.clear();
         looked.putAll(next.looked());
+        arriving.clear();
         habit = next.habit();
         tell();
         return before;
@@ -514,7 +625,7 @@ public final class FinderDesk {
     // ── Telling the windows ─────────────────────────────────────
 
     /** Called on the FX thread whenever something a request consists of has changed. */
-    Subscription onChange(Runnable listener) {
+    public Subscription onChange(Runnable listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
     }

@@ -98,6 +98,8 @@ hands.window("news");                                      // die Id, solange da
   ist das Hauptfenster.
 - Was öffnet, stellt oder zeigt, wartet, bis es zu sehen ist, und gehört deshalb auf einen eigenen Thread, nie auf den
   JavaFX-Thread. Nachsehen (`value`, `selected`, `missing`, `window`) geht von überall.
+- Im Hauptfenster tippt `set` in die Suche oben Buchstabe für Buchstabe und wartet, bis die Treffer erscheinen:
+  `hands.set("programm", "Name, Symbol, ISIN oder WKN", "Siem")`. So sieht der Nutzer zu, statt vor einem fertigen Ergebnis zu stehen.
 - Zurückstellen geht ohne Warten: `putBack(fenster, einstellung, wert)`. Was das Fenster daraus lädt, will dann niemand sehen.
 - Was nicht geht, sagt eine `IllegalArgumentException` in Worten für den Nutzer. `missing`, `missingSetting` und
   `missingButton` prüfen dasselbe vorher, ohne etwas zu rahmen oder zu ändern. So findet ein Test, dass ein Fenster
@@ -136,9 +138,10 @@ player.start();                                                                 
 - **Was es nicht gibt**: Ein Handgriff ohne Ziel wird ausgelassen und steht mit Grund in `problems()`; mit
   `stopAtProblem(true)` endet der Ablauf dort, bevor der Satz gesagt ist. `Walkthrough.problems()` prüft einen Ablauf vorher,
   ohne etwas zu sagen oder zu rahmen, etwa in einem Test.
-- **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs und das Beraterfenster. Ist das
-  Fenster kaum breiter als sie, etwa eine Liste in der Seitenspalte, steht sie daneben und nicht darauf. Lassen die Einstellungen
-  auf einem kleinen Bildschirm nur einen Streifen des Programms frei, wird sie so schmal wie der Streifen. Der Nutzer
+- **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs, die Treffer der Suche, die
+  Hinweiskarten und das Beraterfenster. Ist das Fenster kaum breiter als sie, etwa eine Liste in der Seitenspalte, steht sie
+  daneben und nicht darauf. Lassen die Einstellungen auf einem kleinen Bildschirm nur einen Streifen des Programms frei, wird
+  sie so schmal wie der Streifen. Der Nutzer
   kann sie wegschieben, Esc beendet. Wer den Ablauf spielt, kann je Schritt etwas Eigenes daraufstellen, etwa ein Bild oder
   eine Frage: `StepCard.show(player, now -> knoten)`. Geht der Rahmen, bleibt sie, wo sie steht. Ist gar kein Fenster offen, kann
   sie mit dem Bild dessen, der spricht, zur Tafel in der Mitte werden: `StepCard.showBeside(player, knoten, now -> sprecher)`.

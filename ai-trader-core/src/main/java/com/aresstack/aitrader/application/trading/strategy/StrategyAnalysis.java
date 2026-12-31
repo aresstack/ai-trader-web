@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyEvaluation;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import com.aresstack.aitrader.domain.trading.strategy.TryOut;
 
 import java.time.Instant;
 import java.util.List;
@@ -72,6 +73,16 @@ public interface StrategyAnalysis {
      */
     default StrategyReview review(ReviewRequest request) {
         return StrategyReview.none(List.of(), Finding.blocking(Finding.Codes.NOT_AVAILABLE, "Die Strategien lassen sich hier nicht prüfen."));
+    }
+
+    /**
+     * One buying strategy closely: the way of the money day by day and what other stops, targets and holding times would
+     * have brought. The same calculation as {@link #review}; call it on a worker as well.
+     *
+     * @param strategyId a buying strategy of the catalogue
+     */
+    default TryOut tryOut(ReviewRequest request, String strategyId) {
+        return TryOut.none(review(request), request.rules());
     }
 
     static StrategyAnalysis unavailable(String reason) {

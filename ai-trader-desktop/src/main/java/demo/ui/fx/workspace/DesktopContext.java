@@ -7,9 +7,9 @@ import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.chart.template.ChartTemplates;
 import com.aresstack.aitrader.application.livetrading.LiveTrading;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
-import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
@@ -27,7 +27,7 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                              Executor worker, IndexDirectory indices, OrderCapabilitiesPort orderCapabilities,
                              LiveTrading liveTrading, OwnOrdersController orders,
                              TradeActivityController trades,
-                             IndicatorProfiles indicatorProfiles,
+                             ChartTemplates chartTemplates,
                              TimeAndSales timeAndSales,
                              SecurityInformation securityInfo,
                              DerivativeFinder derivatives,
@@ -47,10 +47,10 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker, IndexDirectory indices,
                           OrderCapabilitiesPort orderCapabilities, LiveTrading liveTrading, OwnOrdersController orders,
-                          TradeActivityController trades, IndicatorProfiles indicatorProfiles, TimeAndSales timeAndSales,
+                          TradeActivityController trades, ChartTemplates chartTemplates, TimeAndSales timeAndSales,
                           SecurityInformation securityInfo, DerivativeFinder derivatives, TradingDesk trading) {
         this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices,
-                orderCapabilities, liveTrading, orders, trades, indicatorProfiles, timeAndSales, securityInfo, derivatives,
+                orderCapabilities, liveTrading, orders, trades, chartTemplates, timeAndSales, securityInfo, derivatives,
                 trading, null);
     }
 
@@ -59,10 +59,10 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker, IndexDirectory indices,
                           OrderCapabilitiesPort orderCapabilities, LiveTrading liveTrading, OwnOrdersController orders,
-                          TradeActivityController trades, IndicatorProfiles indicatorProfiles, TimeAndSales timeAndSales,
+                          TradeActivityController trades, ChartTemplates chartTemplates, TimeAndSales timeAndSales,
                           SecurityInformation securityInfo, DerivativeFinder derivatives) {
         this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices,
-                orderCapabilities, liveTrading, orders, trades, indicatorProfiles, timeAndSales, securityInfo, derivatives, (TradingDesk) null);
+                orderCapabilities, liveTrading, orders, trades, chartTemplates, timeAndSales, securityInfo, derivatives, (TradingDesk) null);
     }
 
     /** Without the security information and the derivative finders; the Informer panels then show a hint. */
@@ -70,9 +70,9 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker, IndexDirectory indices,
                           OrderCapabilitiesPort orderCapabilities, LiveTrading liveTrading, OwnOrdersController orders,
-                          TradeActivityController trades, IndicatorProfiles indicatorProfiles, TimeAndSales timeAndSales) {
+                          TradeActivityController trades, ChartTemplates chartTemplates, TimeAndSales timeAndSales) {
         this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices,
-                orderCapabilities, liveTrading, orders, trades, indicatorProfiles, timeAndSales, null, null, (TradingDesk) null);
+                orderCapabilities, liveTrading, orders, trades, chartTemplates, timeAndSales, null, null, (TradingDesk) null);
     }
 
     /**

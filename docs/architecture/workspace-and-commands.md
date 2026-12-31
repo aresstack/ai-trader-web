@@ -179,7 +179,7 @@ im Titel eine Kette. Sie sagt, wohin der Wert geht:
 
 | Kette der Liste | Wer den Wert zeigt | Gemerkt unter |
 |---|---|---|
-| ohne Farbe | alle Fenster mit Kette ohne Farbe, bis der Nutzer sich einem führenden Fenster zuwendet, und die Ordermaske | `A` (`DEFAULT_GROUP`) |
+| ohne Farbe | alle Fenster mit Kette ohne Farbe, bis der Nutzer sich einem führenden Fenster zuwendet | `A` (`DEFAULT_GROUP`) |
 | farbig | nur die Fenster dieser Farbe | der Farbe |
 | durchgestrichen | kein anderes Fenster; es öffnet sich ein eigener Chart | `"@" + panelId` |
 
@@ -189,10 +189,13 @@ Was ein Fenster in sich selbst zeigt, etwa Einzelheiten neben der Liste, geht we
 Auch die Firmennamen in den Nachrichten sind so eine Liste. Ein durchgestrichenes Nachrichtenfenster behält dabei seinen eigenen Wert,
 nur ein Chart öffnet sich.
 
-**Die Ordermaske** (`OrderPanel`) folgt wie ein Fenster mit Kette ohne Farbe, damit niemand einen Chart ansieht und ein anderes
-Papier kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der Nutzer ihn dort selbst gewählt hat; sonst gilt der
-übliche. Eingaben gehören zu ihrem Papier: Ein anderes beginnt leer, und eine angefangene Order steht wieder da, sobald ihr
-Papier zurück ist, eine halbe Stunde lang auch über den Link „Angefangene Order“. Ein `PrepareOrder` gilt der letzten Wahl in A.
+**Die Ordermaske** (`OrderPanel`) hat Kette, Kürzel und Suche wie jedes Fenster mit Instrument. Was im Titel steht, ist immer das
+Papier der Order, damit niemand einen Chart ansieht und ein anderes kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der
+Nutzer ihn dort selbst gewählt hat; sonst gilt der übliche. Eingaben gehören zu ihrem Papier: Ein anderes beginnt leer, und eine
+angefangene Order steht wieder da, sobald ihr Papier zurück ist, eine halbe Stunde lang auch über den Link „Angefangene Order“.
+Bereitet ein anderes Fenster eine Order vor, nennt `PrepareOrder` das Papier gleich mit. Die Maske geht dorthin, egal welche Kette sie
+hat, behält ihre Kette und nimmt die mit ihr verknüpften Fenster mit. Erst dann bekommt sie Stückzahl und Preis
+(`OrderDraftPrepared`), so stehen diese nie neben einem anderen Papier.
 
 **Zweite Stufe: Ort und Branche.** Fenster mit Listen teilen auch, worauf sie eingegrenzt sind: auf ein Land, eine Region oder einen
 Index, und auf eine Branche (`MarketScope`). Wählt der Nutzer in einem Fenster „Japan“, zeigen alle Fenster mit derselben Kette nur noch
@@ -303,7 +306,7 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `SaveWorkspace` | `workspaceId`, `name` | |
 | `AddToWatchlist` / `RemoveFromWatchlist` | `watchlistId`, `listingId`, beim Hinzufügen auch `place` | nutzt bestehende `WatchlistStore`; ohne `watchlistId` gilt die Liste, von der die Sterne sprechen |
 | `MoveWatchlistEntries` | `fromId`, `toId`, `listingIds`, `place` | verschiebt Werte in eine andere Liste oder an eine andere Stelle derselben; rückgängig mit `Strg+Z` |
-| `PrepareOrder` | `group`, `side`, `type`, `quantity`, `limit`, `stop`, `validUntil` | füllt das Orderticket **unverbindlich**; keine Übermittlung |
+| `PrepareOrder` | `instrument` oder `instrumentId`, `listing`, `side`, `type`, `quantity`, `limit`, `stop`, `validUntil` | öffnet das Orderticket mit diesem Instrument und füllt es **unverbindlich** aus; keine Übermittlung |
 | `OpenNewsArticle` | `articleId` | zeigt Artikel im News-Panel |
 | `Connect` / `Disconnect` | – | Brokersitzung; `Connect` erfordert weiterhin photoTAN durch den Nutzer |
 
@@ -834,20 +837,15 @@ Weiterleitung auf dieselbe Seite mit `CIF_Check=true` ist kein Fehler. Eine miss
 oder deutlich kürzere Lesung verdeckt keine bessere frühere (`IndexDirectory.composition`; die
 letzte Antwort steht in `lastReading`).
 
-Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, früher „Indizes“).
-Bedienkonzept (2026-12-19 überarbeitet): Öffnen genügt. Ansichten Indizes, Branchen, Regionen
-und Unternehmen über eine gemeinsame Filterzeile (Freitext, Region, Land, Branche),
-kombinierbar (`MarketMap.Filter`). Doppelklick auf eine Branche, eine Region oder ein Land zeigt
-deren Unternehmen, auf einen Index dessen Mitglieder; Index und Unternehmen gehen dabei wie aus
-jeder Liste an die verknüpften Fenster. Was gewählt ist, gilt auch für die anderen Listen
-([Verknüpfung der Fenster](#verknüpfung-der-fenster)). Der Stern legt die Index-Watchlist an.
+Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, früher „Indizes“), am
+2026-12-30 neu gebaut. Bedienung und Aufbau: [Marktübersicht](../oberflaeche/marktuebersicht.md).
 
 - Datenbeschaffung unsichtbar: `IndexAutoUpdate` (Core) lädt die Indexliste, wenn keine da ist,
   aktualisiert sie im Hintergrund, wenn sie älter als 7 Tage ist, und holt Mitglieder, sobald
   ein Index gewählt wird, die Unternehmensansicht sie braucht oder eine Regions-/Landwahl
-  Branchenindizes verorten muss (fehlend oder älter als 7 Tage; Fehler frühestens nach 15 min
-  erneut). Eine Warteschlange, sichtbarer Index zuerst. Das Aktualisieren-Symbol erzwingt nur
-  Liste und gewählten Index sofort.
+  Branchenindizes verorten muss, die `IndexGuide` nicht kennt (fehlend oder älter als 7 Tage;
+  Fehler frühestens nach 15 min erneut). Eine Warteschlange, sichtbarer Index zuerst. „Listen
+  der Werte jetzt erneuern“ unter ⋯ erzwingt nur Liste und gewählten Index sofort.
 - Listen, die niemand ansieht, braucht das Programm trotzdem (Screener, Branchen, Marktkarte,
   Index-Watchlists). `MarketDataUpdates.keepCurrent` erneuert sie deshalb seit dem 2026-12-30
   selbst (`IndexAutoUpdate.renewOne`): höchstens eine je Minute, zuerst die der angebotenen
@@ -855,17 +853,17 @@ jeder Liste an die verknüpften Fenster. Was gewählt ist, gilt auch für die an
   Tag, ohne Mitgliederliste nach 30 Tagen, und wenn Comdirect nicht antwortet, mit wachsenden
   Pausen bis vier Stunden.
 - Fortschritt und Fehler im Klartext: erster Start mit Fortschrittsbalken („Schritt 14 von
-  30 · Automobile · 59 Indizes“), sonst ein Band über der Liste; technische Meldungen werden
-  übersetzt (`IndexAutoUpdate.describe`), gespeicherte Daten bleiben sichtbar.
+  30 · Automobile · 59 Indizes“), sonst eine dünne Linie über der Liste; technische Meldungen
+  werden übersetzt (`IndexAutoUpdate.describe`), gespeicherte Daten bleiben sichtbar.
 - Grundbestand: `IndexSeed` legt bei leerem Datenverzeichnis die mitgelieferte echte Erhebung
   ab (Katalog 2026-12-19 über 30 Filter, 128 Mitglieder-Snapshots mit Originalzeitpunkten, aus
   dem Stock-Repo per `tools/index-seed/build_index_seed.py`). Vorhandene Daten werden nie
   überschrieben; veraltete Teile ersetzt die automatische Aktualisierung.
 - Herkunft der Zuordnungen (`MarketMap`): Regionen/Branchen sind die Comdirect-Filter, unter
   denen ein Index erschien; Ländernamen darunter (Deutschland, USA …) werden als Land in ihrer
-  Region geführt (`MarketGeography`). Branchenindizes haben bei Comdirect keine Region; teilen
-  mindestens 80 % der Mitglieder ein Land (sonst eine Region), wird es ergänzt und mit „≈“
-  markiert. Unternehmen: Land = ISIN-Sitzland, Branche = Branchenindizes, in denen das
+  Region geführt (`MarketGeography`). Branchenindizes haben bei Comdirect keine Region; wo sie
+  zu Hause sind, sagt `IndexGuide`. Kennt er einen nicht, zählt das Land (sonst die Region), das
+  mindestens 80 % der Mitglieder teilen. Unternehmen: Land = ISIN-Sitzland, Branche = Branchenindizes, in denen das
   Unternehmen Mitglied ist; ohne solche Mitgliedschaft keine Branche (nicht geraten).
 
 Nachweise: `GraalPyCompatibilityTest` führt 35 Originaltests der Collector-Skripte in GraalPy
@@ -876,9 +874,9 @@ Seiten und den Vergleich durch die Python-Pipeline mit gescripteten DOM-Antworte
 `AITRADER_LIVE_INFORMER_CATALOG=1`) hat am 2026-12-19 die 40 DAX-Mitglieder in 15,5 s und
 den Katalog mit 128 Indizes über 30 Filter in 205 s live erfasst. Marktübersicht:
 `MarketMapTest`, `IndexAutoUpdateTest` (Core), `MarketMapRealDataTest` (echte Erhebung aus dem
-Grundbestand), `MarketOverviewFirstRunTest` (FX, leere Installation: Laden ohne Klick,
-Suche „DAX“/„Deutschland“, Mitglieder bei Auswahl, Europa + Chemie, Unternehmen, nicht
-erreichbares Comdirect; Bildschirmfotos `market-*.png` in beiden Themes).
+Grundbestand), `IndexesFirstRunTest` (FX, leere Installation: Laden ohne Klick, nicht
+erreichbares Comdirect), `IndexesViewTest` (FX, Demo-Märkte: Kurse, Gewinner und Verlierer,
+Weitergabe, Filter aus anderen Fenstern, schmal und breit).
 
 ### Wertpapierinformationen und Derivate-Finder (Comdirect Informer, Stand 2026-12-19)
 
@@ -936,8 +934,8 @@ Dividende · Analysten · Kennzahlen, siehe [Unternehmen](../oberflaeche/unterne
 rechts unten jeder Vorlage, folgt dem Fenster mit dem Fokus. `PanelKind.ANALYSTS` und
 `PanelKind.FUNDAMENTAL_CHART` sind nur noch Einträge im Menü, die dieses Fenster im passenden
 Reiter öffnen (`PanelKind.window()`); `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
-mehrfach): Suche nach der eigenen Erwartung und, hinter dem Trichter „Alle Kriterien“, das Formular der Bank mit ihrer
-Trefferliste, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
+mehrfach): das Formular der Bank mit ihrer Trefferliste und, über „Vorschläge“ rechts neben den Reitern, die
+Suche nach der eigenen Erwartung, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
 Standardkriterien je Finder und Zertifikatetyp: `FinderDefaults`, `finder-defaults.json`. Vorlage „Derivate“ (Chart, beide
 Finder, Unternehmen offen). Einstellungen → Firmen und Derivate: automatische Aktualisierung ab n Tagen (0 = manuell).
 

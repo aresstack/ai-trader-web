@@ -384,7 +384,6 @@ public final class EventCalendar {
         return (query.subjects() == null ? known() : known(query.subjects().stream().map(this::asked).toList()))
                 .filter(entry -> query.kinds().contains(entry.kind()))
                 .filter(entry -> entry.timing().dated() && !entry.timing().date().isBefore(query.from()) && !entry.timing().date().isAfter(query.to()))
-                .filter(entry -> query.industry().isEmpty() || query.industry().equalsIgnoreCase(entry.subject().industry()))
                 .sorted(ORDER).toList();
     }
 
@@ -455,29 +454,6 @@ public final class EventCalendar {
     private Stream<Tracked> same(EventSubject subject) {
         return keys(subject).stream().flatMap(key -> bySubject.getOrDefault(key, List.of()).stream()).distinct()
                 .filter(item -> item.subject.sameAs(subject)).sorted(Comparator.comparingInt(item -> item.number));
-    }
-
-    /**
-     * Report dates of other companies in the same industry, largest first within a day; the subject's
-     * own dates are not included. Empty when the subject's industry is not known.
-     */
-    public synchronized List<CalendarEntry> peerEarnings(EventSubject subject, LocalDate from, LocalDate to) {
-        String industry = industryOf(subject);
-        if (industry.isEmpty()) return List.of();
-        return entries(EventQuery.between(from, to).ofKinds(Set.of(EventKind.EARNINGS_RELEASE)).inIndustry(industry)).stream()
-                .filter(entry -> !entry.subject().sameAs(subject)).toList();
-    }
-
-    /** The industry the calendar knows for a subject from any of its events; empty when unknown. */
-    public synchronized String industryOf(EventSubject subject) {
-        if (subject == null) return "";
-        if (!subject.industry().isEmpty()) return subject.industry();
-        return same(subject).map(item -> item.subject.industry()).filter(text -> !text.isEmpty()).findFirst().orElse("");
-    }
-
-    /** Industries of all companies with events, sorted. */
-    public synchronized List<String> industries() {
-        return tracked.stream().map(item -> item.subject.industry()).filter(text -> !text.isEmpty()).distinct().sorted().toList();
     }
 
     /**

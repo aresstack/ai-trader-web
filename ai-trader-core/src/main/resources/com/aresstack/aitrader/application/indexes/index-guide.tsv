@@ -1,0 +1,141 @@
+# How the index list of the market overview names and orders the indexes of comdirect, written by hand (2026-12-30).
+# ISIN <tab> heading <tab> 1 at once, 2 only on request <tab> line of business <tab> name <tab> what it is, in one or two sentences
+# The order here is the order in the window. An index that is missing here is placed by its region and called what comdirect calls it.
+
+DE0008469008	DE	1		DAX	Die 40 größten deutschen Unternehmen. Dividenden zählen mit.
+DE0008467416	DE	1		MDAX	Die 50 nächstgrößeren deutschen Unternehmen hinter dem DAX.
+DE0009653386	DE	1		SDAX	70 kleinere deutsche Unternehmen hinter dem MDAX.
+DE0007203275	DE	1		TecDAX	30 deutsche Technologieunternehmen, große und kleine.
+DE000A0DMX99	DE	1		VDAX-New	So stark wird der DAX nach Meinung der Anleger in den nächsten 30 Tagen schwanken. Er steigt, wenn sie nervös werden.
+DE0008469016	DE	2		HDAX	Die Unternehmen aus DAX, MDAX und TecDAX zusammen.
+DE0008469602	DE	2		CDAX	Nahezu alle deutschen Unternehmen an der Frankfurter Börse.
+DE000A0C33D1	DE	2		DivDAX	Die 15 Unternehmen aus dem DAX mit der höchsten Dividendenrendite.
+DE0007203325	DE	2		Prime All Share	Alle Unternehmen im Prime Standard, dem strengsten Bereich der Frankfurter Börse.
+DE0007203341	DE	2		Classic All Share	Deutsche Unternehmen aus klassischen Branchen, die kleiner sind als die im DAX.
+DE0008468943	DE	2		Tech All Share	Deutsche Technologieunternehmen, die kleiner sind als die im DAX.
+DE000A0AER09	DE	2		GEX	Deutsche Unternehmen, die noch von ihren Eigentümern geführt werden.
+DE0008467440	DE	2		DAX Kursindex	Wie der DAX, nur ohne die Dividenden.
+DE0008467531	DE	2		MDAX Kursindex	Wie der MDAX, nur ohne die Dividenden.
+
+US6488151084	US	1		S&P 500	500 große US-Unternehmen, das wichtigste Maß für die US-Börsen.
+US6311011026	US	1		Nasdaq 100	Die 100 größten Unternehmen der Börse Nasdaq ohne Banken, vor allem Technologie.
+US2605661048	US	1		Dow Jones	30 bekannte US-Unternehmen. Aktien mit hohem Kurs zählen am meisten.
+XC0009694271	US	1		Nasdaq Composite	Alle Aktien der Börse Nasdaq.
+US12497K1007	US	1		VIX	So stark wird der S&P 500 nach Meinung der Anleger in den nächsten 30 Tagen schwanken. Er steigt, wenn sie nervös werden.
+US78380F1021	US	2		S&P 100	100 der größten Unternehmen aus dem S&P 500.
+XC0009694214	US	2		Dow Transport	20 US-Unternehmen, die Waren und Menschen befördern. Er gilt als früher Hinweis auf die Konjunktur.
+XC0009694222	US	2		Dow Versorger	15 US-Versorger für Strom, Gas und Wasser.
+XC0009694198	US	2		Dow Composite	Die 65 Unternehmen aus Dow Jones, Dow Transport und Dow Versorger zusammen.
+
+DE000GVEDAX4	EARLY	1		DAX-Indikation	Wo der DAX außerhalb der Börsenzeiten stünde, geschätzt von der Société Générale.
+DE000GVEDJI6	EARLY	1		Dow-Indikation	Wo der Dow Jones außerhalb der Börsenzeiten stünde, geschätzt von der Société Générale.
+DE000GVENDX7	EARLY	1		Nasdaq-Indikation	Wo der Nasdaq 100 außerhalb der Börsenzeiten stünde, geschätzt von der Société Générale.
+DE000GVESPX0	EARLY	1		S&P-Indikation	Wo der S&P 500 außerhalb der Börsenzeiten stünde, geschätzt von der Société Générale.
+DE0001717049	EARLY	2		DAX früh und spät	Der DAX vor und nach dem Xetra-Handel, aus den Kursen der Börse Frankfurt berechnet.
+DE0001717056	EARLY	2		MDAX früh und spät	Der MDAX vor und nach dem Xetra-Handel, aus den Kursen der Börse Frankfurt berechnet.
+DE0001717064	EARLY	2		SDAX früh und spät	Der SDAX vor und nach dem Xetra-Handel, aus den Kursen der Börse Frankfurt berechnet.
+DE0001717072	EARLY	2		TecDAX früh und spät	Der TecDAX vor und nach dem Xetra-Handel, aus den Kursen der Börse Frankfurt berechnet.
+
+EU0009658145	EU	1		Euro Stoxx 50	50 große Unternehmen aus dem Euroraum.
+EU0009658202	EU	1		Stoxx Europe 600	600 Unternehmen aus ganz Europa, große und kleine.
+CH0009980894	EU	1		SMI	Die 20 größten Schweizer Unternehmen.
+AT0000999982	EU	1		ATX	Die 20 größten Unternehmen der Wiener Börse.
+FR0003500008	EU	1		CAC 40	40 große französische Unternehmen.
+DE000SLA1748	EU	1		Cboe UK 100	Die 100 größten britischen Unternehmen, fast wie der FTSE 100, den comdirect nicht führt.
+EU0009658160	EU	2		Stoxx Europe 50	50 große Unternehmen aus ganz Europa, auch aus Großbritannien und der Schweiz.
+EU0009658186	EU	2		Euro Stoxx	Große und kleine Unternehmen aus dem Euroraum.
+DE000SLA2QL2	EU	2		Cboe Italy 40	40 große italienische Unternehmen, fast wie der FTSE MIB, den comdirect nicht führt.
+ES0SI0000005	EU	2		IBEX 35	Die 35 meistgehandelten spanischen Aktien.
+NL0000000107	EU	2		AEX	Die größten Unternehmen der Börse Amsterdam.
+BE0389555039	EU	2		BEL 20	20 große belgische Unternehmen.
+NO0000000021	EU	2		OBX Oslo	Die 25 meistgehandelten norwegischen Aktien.
+FI0008900212	EU	2		OMX Helsinki 25	Die 25 meistgehandelten finnischen Aktien.
+PTING0200002	EU	2		PSI 20	Die wichtigsten portugiesischen Aktien.
+XC0006887621	EU	2		Dow Jones Irland	Irische Unternehmen.
+IS0000004463	EU	2		OMX Island	Alle Aktien der isländischen Börse.
+GRI99119A000	EU	2		Athex Composite	Griechische Unternehmen.
+PL9999999995	EU	2		WIG Warschau	Nahezu alle Aktien der Warschauer Börse.
+CH0009987501	EU	2		SPI	Nahezu alle Schweizer Aktien.
+AT0000999925	EU	2		ATX Prime	Die Aktien im strengsten Bereich der Wiener Börse.
+AT0000999990	EU	2		WBI Wien	Alle österreichischen Aktien an der Wiener Börse.
+AT0000803226	EU	2		IATX	Österreichische Immobilienunternehmen.
+QS0010989109	EU	2		CAC Next 20	Die 20 nächstgrößeren französischen Unternehmen hinter dem CAC 40.
+QS0011213657	EU	2		CAC Large 60	Die Unternehmen aus CAC 40 und CAC Next 20 zusammen.
+QS0010989117	EU	2		CAC Mid 60	60 mittelgroße französische Unternehmen.
+QS0010989125	EU	2		CAC Small	Kleinere französische Unternehmen.
+QS0010989133	EU	2		CAC Mid & Small	Mittelgroße und kleinere französische Unternehmen.
+FR0003999499	EU	2		CAC All-Tradable	Nahezu alle französischen Aktien, die regelmäßig gehandelt werden.
+DE000SLA1755	EU	2		Cboe UK 250	Die 250 nächstgrößeren britischen Unternehmen hinter den ersten 100.
+DE000SLA1763	EU	2		Cboe UK 350	Die 350 größten britischen Unternehmen.
+AT0000726476	EU	2		CECE Osteuropa	Große Unternehmen aus Polen, Tschechien und Ungarn, in Euro berechnet.
+AT0000726450	EU	2		PTX Polen	Große polnische Unternehmen, in Euro berechnet.
+AT0000726443	EU	2		CTX Tschechien	Große tschechische Unternehmen, in Euro berechnet.
+AT0000726435	EU	2		HTX Ungarn	Große ungarische Unternehmen, in Euro berechnet.
+AT0000999628	EU	2		HTX in Forint	Große ungarische Unternehmen, in der Landeswährung Forint berechnet.
+AT0000600473	EU	2		ROTX Rumänien	Große rumänische Unternehmen, in Euro berechnet.
+XC0009698330	EU	2		SAX Bratislava	Slowakische Unternehmen.
+AT0000999602	EU	2		RTX Russland	Große russische Unternehmen, in US-Dollar berechnet.
+
+JP9010C00002	ASIA	1		Nikkei 225	225 große japanische Unternehmen.
+HK0000004322	ASIA	1		Hang Seng	Große Unternehmen an der Börse Hongkong.
+HK0000004330	ASIA	1		Hang Seng China	50 große Unternehmen vom chinesischen Festland, gehandelt in Hongkong.
+KRD020020008	ASIA	1		KOSPI	Die Unternehmen am Hauptmarkt der südkoreanischen Börse.
+XC0009698199	ASIA	1		Sensex	30 große indische Unternehmen.
+XC0009693018	ASIA	2		All Ordinaries	Die 500 größten australischen Unternehmen.
+XC0009655199	ASIA	2		SET Bangkok	Thailändische Unternehmen.
+XC0006974320	ASIA	2		Dow Jones Indonesien	Indonesische Unternehmen.
+XC0006606625	ASIA	2		Dow Jones Asien	Große Unternehmen aus Asien und dem Pazifikraum.
+IL00BIDX1378	ASIA	2		TA-100 Tel Aviv	Große israelische Unternehmen.
+
+XC0009695252	AMERICA	1		TSX Toronto	Große und mittelgroße kanadische Unternehmen.
+BRIBOVINDM18	AMERICA	1		Bovespa	Die meistgehandelten brasilianischen Aktien.
+ARMERV160025	AMERICA	1		Merval	Die meistgehandelten argentinischen Aktien.
+XC0006974932	AMERICA	2		Dow Jones Amerika	Große Unternehmen aus Nord- und Südamerika.
+
+GB00BJDQQQ59	WORLD	1		MSCI World	Große Unternehmen aus 23 Industrieländern. Gut zwei Drittel davon entfallen auf die USA.
+XC0006975012	WORLD	2		Dow Jones Global	Unternehmen aus aller Welt.
+XC0006975020	WORLD	2		Global ohne USA	Unternehmen aus aller Welt, nur ohne die USA.
+XC0006212770	WORLD	2		Edelmetalle	Unternehmen, die Gold, Silber und Platin fördern.
+
+DE0009660084	SECTOR_DE	1	Auto	Auto Deutschland	Deutsche Autohersteller und Zulieferer.
+DE0009660100	SECTOR_DE	1	Banken	Banken Deutschland	Deutsche Banken.
+DE0009660126	SECTOR_DE	1	Chemie	Chemie Deutschland	Deutsche Chemieunternehmen.
+DE0009660282	SECTOR_DE	1	Industrie	Industrie Deutschland	Deutsche Industrieunternehmen, zum Beispiel Maschinenbauer.
+DE0009660365	SECTOR_DE	1	Software	Software Deutschland	Deutsche Software- und IT-Unternehmen.
+DE0009660209	SECTOR_DE	1	Technik	Technik Deutschland	Deutsche Hersteller von Elektronik und Halbleitern.
+DE0009660324	SECTOR_DE	2	Gesundheit	Pharma Deutschland	Deutsche Hersteller von Arzneien und Medizintechnik.
+DE0007237984	SECTOR_DE	2	Gesundheit	Gesundheit Deutschland	Deutsche Klinikbetreiber, Dialyseanbieter und ihre Zulieferer.
+DE0007238008	SECTOR_DE	2	Biotech	Biotech Deutschland	Deutsche Biotechnologieunternehmen.
+DE0007238248	SECTOR_DE	2	Technik	Halbleiter Deutschland	Deutsche Halbleiterunternehmen.
+DE0007238230	SECTOR_DE	2	Technik	Elektronik Deutschland	Deutsche Hersteller elektronischer Bauteile und Geräte.
+DE0009660407	SECTOR_DE	2	Versorger und Energie	Versorger Deutschland	Deutsche Versorger für Strom, Gas und Wasser.
+DE0009660381	SECTOR_DE	2	Telekom	Telekom Deutschland	Deutsche Telekommunikationsunternehmen.
+DE0009660449	SECTOR_DE	2	Konsum	Konsum Deutschland	Deutsche Hersteller von Konsumgütern, zum Beispiel Kleidung und Kosmetik.
+DE0009660340	SECTOR_DE	2	Handel	Handel Deutschland	Deutsche Einzelhändler.
+DE0007238081	SECTOR_DE	2	Handel	Onlinehandel Deutschland	Deutsche Händler im Internet.
+DE0007203812	SECTOR_DE	2	Immobilien	Immobilien Deutschland	Deutsche Immobilienunternehmen.
+DE0007238180	SECTOR_DE	2	Software	Nur Software Deutschland	Deutsche Softwareunternehmen, ohne IT-Dienste.
+DE0007238164	SECTOR_DE	2	Software	IT-Dienste Deutschland	Deutsche IT-Dienstleister.
+
+CH0009093821	SECTOR_EU	1	Auto	Auto Europa	Europäische Autohersteller und Zulieferer.
+CH0009094316	SECTOR_EU	1	Banken	Banken Europa	Europäische Banken.
+CH0009095917	SECTOR_EU	1	Chemie	Chemie Europa	Europäische Chemieunternehmen.
+CH0009104404	SECTOR_EU	1	Gesundheit	Gesundheit Europa	Europäische Pharma- und Gesundheitsunternehmen.
+CH0009105591	SECTOR_EU	1	Technik	Technik Europa	Europäische Technologieunternehmen.
+CH0009097384	SECTOR_EU	1	Bau	Bau Europa	Europäische Bauunternehmen und Hersteller von Baustoffen.
+
+XC0006882515	SECTOR_US	1	Software	Software USA	Softwareunternehmen aus den USA.
+XC0006881079	SECTOR_US	1	Banken	Banken USA	Banken aus den USA.
+XC0006974775	SECTOR_US	1	Gesundheit	Gesundheit USA	Pharma- und Gesundheitsunternehmen aus den USA.
+XC0006974759	SECTOR_US	1	Versorger und Energie	Öl und Gas USA	Öl- und Gasunternehmen aus den USA.
+XC0006881061	SECTOR_US	1	Auto	Auto USA	Autohersteller und Zulieferer aus den USA.
+XC0006974783	SECTOR_US	1	Industrie	Industrie USA	Industrieunternehmen aus den USA.
+XC0006883091	SECTOR_US	2	Biotech	Biotech USA	Biotechnologieunternehmen aus den USA.
+XC0006881087	SECTOR_US	2	Chemie	Chemie USA	Chemieunternehmen aus den USA.
+XC0006882481	SECTOR_US	2	Handel	Handel USA	Einzelhändler aus den USA.
+XC0006882010	SECTOR_US	2	Konsum	Lebensmittel USA	Hersteller von Lebensmitteln und Getränken aus den USA.
+XC0006974809	SECTOR_US	2	Telekom	Telekom USA	Telekommunikationsunternehmen aus den USA.
+XC0006881525	SECTOR_US	2	Bau	Bau USA	Bauunternehmen und Hersteller von Baustoffen aus den USA.
+XC0006606468	SECTOR_US	2	Internet	Internet USA	Internetunternehmen aus den USA.
+XC0009654986	SECTOR_US	2	Internet	Onlinehandel USA	Unternehmen aus den USA, die über das Internet verkaufen.
+XC0006606476	SECTOR_US	2	Internet	Internetdienste USA	Unternehmen aus den USA mit Diensten für das Internet.

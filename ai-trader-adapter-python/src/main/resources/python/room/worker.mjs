@@ -28,6 +28,19 @@ function limitMemory(bytes) {
     };
 }
 
+/**
+ * The wish to end a script, for Pyodide to read. It looks many times a second and clears the wish after every look, also
+ * when there was none: one that came between looking and clearing was lost, in a tight loop every thirtieth. So only a
+ * wish that has been seen is cleared.
+ */
+export function wishes(interrupt) {
+    let seen = 0;
+    return {
+        get 0() { return seen = Atomics.load(interrupt, 0); },
+        set 0(cleared) { if (seen) Atomics.store(interrupt, 0, cleared); },
+    };
+}
+
 /** Asks the program for data and waits for the answer: one line that says how it went, then the answer. */
 function ask(name, question) {
     Atomics.store(waiting, 0, 1);
@@ -54,7 +67,7 @@ async function open(message) {
     waiting = message.waiting;
     limitMemory(message.limits.bytes);
     python = await loadPyodide({ indexURL: '/pyodide/', jsglobals: Object.create(null), stdin: () => null });
-    python.setInterruptBuffer(message.interrupt);
+    python.setInterruptBuffer(wishes(message.interrupt));
     python.registerJsModule('_room', { ask });
     await python.loadPackage(BASIS, QUIET);
     for (const name of ['desk', 'room']) {
@@ -102,7 +115,9 @@ async function perform({ id, code, settings }) {
         result = run(code, JSON.stringify(settings));
         run.destroy();
     } catch (failure) {
-        result = JSON.stringify({ end: 'error', error: String(failure), parts: [], notes: [] });
+        // The wish to end a script can reach it before its first line.
+        result = JSON.stringify(failure.type === 'KeyboardInterrupt' ? { end: 'time', parts: [], notes: [] }
+            : { end: 'error', error: String(failure), parts: [], notes: [] });
     }
     postMessage({ kind: 'done', id, result });
 }

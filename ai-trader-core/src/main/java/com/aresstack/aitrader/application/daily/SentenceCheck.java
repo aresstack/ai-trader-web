@@ -31,16 +31,14 @@ final class SentenceCheck {
     /** Words that claim a comparison with the past nobody can check against today's statements. */
     private static final Pattern CLAIM = Pattern.compile("rekord|allzeithoch|höchststand|tiefststand|jahreshoch|jahrestief|mehrjahr|historisch|\\bcrash|\\bseit jahren\\b|so (stark|schwach|hoch|tief|niedrig) wie",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern RISE = Pattern.compile("\\b(gewann(en)?|gewonnen|gewinnt|gewinnen|gewinn(e|en)?|zugelegt|zulegen|zulegte|legte(n)? (?:[^,.;]|[.,]\\d)*\\bzu|legt (?:[^,.;]|[.,]\\d)*\\bzu|legen (?:[^,.;]|[.,]\\d)*\\bzu|stieg(en)?|gestiegen|steigt|steigen|anstieg"
-            + "|plus|höher|fester|kletter(t|te|ten|n)|geklettert|aufwärts|erholt(e|en)?|sprang(en)?|gesprungen|teurer|verteuert(e|en)?|zog(en)? an|angezogen|aufgewertet|mehr)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern FALL = Pattern.compile("\\b(verlor(en)?|verliert|verlieren|verlust(e|en)?|nachgegeben|nachgeben|nachgab(en)?|gab(en)? (?:[^,.;]|[.,]\\d)*\\bnach|gibt (?:[^,.;]|[.,]\\d)*\\bnach|geben (?:[^,.;]|[.,]\\d)*\\bnach|fiel(en)?|gefallen|fällt|fallen|minus|tiefer|niedriger"
-            + "|schwächer|sank(en)?|gesunken|sinkt|sinken|rutscht(e|en)?|gerutscht|abwärts|rückgang|rückgänge|einbruch|eingebrochen|brach(en)? (?:[^,.;]|[.,]\\d)*\\bein|eingebüßt|büßte(n)? (?:[^,.;]|[.,]\\d)*\\bein|billiger|verbilligt(e|en)?|abgegeben|weniger)\\b",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern CLAUSE = Pattern.compile("[,;:–]|\\s(?:und|während|aber|doch|dagegen|jedoch|sondern|wohingegen)\\s");
     private static final Pattern DAY_WORD = Pattern.compile("\\b(heute|gestern|vorgestern|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)(?:s|abend|morgen|nachmittag|mittag|früh)?\\b|(?<![Hh]eute |[Gg]estern |[Aa]m |[Jj]eden |[Dd]iesen )\\b(morgen)\\b|^(Morgen)\\b",
-            Pattern.UNICODE_CASE);
-    private static final Pattern DAY_WORD_CAPITAL = Pattern.compile("\\b(Heute|Gestern|Vorgestern|Übermorgen|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonnabend|Sonntag)(?:s|abend|morgen|nachmittag|mittag|früh)?\\b");
+            Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern DAY_WORD_CAPITAL = Pattern.compile("\\b(Heute|Gestern|Vorgestern|Übermorgen|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonnabend|Sonntag)(?:s|abend|morgen|nachmittag|mittag|früh)?\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    /** When something was, as a statement says it. */
+    private static final Pattern WHEN = Pattern.compile("\\b(?:heute|gestern|in dieser Woche|am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag))\\b", Pattern.CASE_INSENSITIVE);
     private static final int MOST_EVIDENCE = 6;
+    /** Countries any report may name. */
+    private static final Set<String> EVERYWHERE = Set.of("US", "DE", "EU");
 
     private final List<DailyFact> facts;
     private final Collection<String> strangers;
@@ -51,7 +49,7 @@ final class SentenceCheck {
 
     /**
      * @param facts          every statement the model was given
-     * @param strangers      names of companies and indexes the program knows; one that no statement names must not turn up
+     * @param strangers      names of companies, indexes and dates the program knows; one that no statement names must not turn up
      * @param today          the day of the report
      * @param countriesNamed the countries a text names, as ISO codes
      */
@@ -69,7 +67,7 @@ final class SentenceCheck {
         this.strangers = strangers.stream().filter(name -> name != null && name.length() >= 3 && !known.contains(name.toLowerCase(Locale.GERMAN)))
                 .filter(name -> DailyNames.find(all, name) < 0).distinct().toList();
         countries.addAll(countriesNamed.apply(all));
-        countries.addAll(Set.of("US", "DE", "EU"));
+        countries.addAll(EVERYWHERE);
     }
 
     /** @param text one part as the model wrote it, statements cited as "[M1]" */
@@ -121,23 +119,41 @@ final class SentenceCheck {
         while (claim.find()) if (!all.toLowerCase(Locale.GERMAN).contains(claim.group().toLowerCase(Locale.GERMAN))) return "„" + claim.group() + "“ ist nicht belegt";
         Matcher quote = QUOTE.matcher(sentence);
         while (quote.find()) if (!squeezed(all).contains(squeezed(quote.group(1)))) return "das Zitat steht in keinem Baustein";
-        for (String country : countriesNamed.apply(sentence)) if (!countries.contains(country)) return "das Land steht in keinem Baustein";
+        if (!countries(about, cited).containsAll(countriesNamed.apply(sentence))) return "das Land steht in keinem Baustein";
         String bare = withoutNames(sentence, about);
         List<Figures.Figure> figures = Figures.of(bare);
+        List<Clause> clauses = Clause.of(bare, figures);
+        SentenceSubjects subjects = new SentenceSubjects(facts, countriesNamed, DailyText.plain(sentence), figures, clauses);
+        SentenceClaims claims = new SentenceClaims(bare, figures, clauses, subjects);
         // A figure may stand in a statement about nobody in particular, or in one about whoever the sentence names.
         List<DailyFact> open = new ArrayList<>(about);
         if (named.isEmpty() && cited.isEmpty()) facts.stream().filter(fact -> fact.subject().isEmpty()).forEach(open::add);
         for (Figures.Figure figure : figures) {
-            List<DailyFact> behind = open.stream().filter(fact -> states(fact, figure)).toList();
+            List<DailyFact> behind = open.stream().filter(fact -> states(fact, figure) && subjects.meant(fact, figure)).toList();
             if (behind.isEmpty()) {
                 boolean anywhere = facts.stream().anyMatch(fact -> states(fact, figure));
                 String shown = bare.substring(figure.begin(), Math.min(figure.end(), bare.length())).strip();
                 return anywhere ? shown + " gehört zu etwas anderem" : shown + " steht in keinem Baustein";
             }
-            String way = direction(sentence, bare, figure, behind);
-            if (!way.isEmpty()) return way;
+            String wrong = claims.wrong(figure, behind);
+            if (!wrong.isEmpty()) return wrong;
+            String day = claims.day(figure, behind);
+            // Beside a statement that says when it was, one without a day proves nothing.
+            List<DailyFact> dated = behind.stream().filter(fact -> WHEN.matcher(DailyText.plain(fact.statement())).find()).toList();
+            if (!day.isEmpty() && (dated.isEmpty() ? behind : dated).stream().noneMatch(fact -> speaksOf(fact, day))) return "„" + day + "“ passt zu keinem Baustein";
         }
-        return days(sentence, open, !figures.isEmpty());
+        String wrong = claims.wrong(open, cited);
+        return wrong.isEmpty() ? days(sentence, open, !figures.isEmpty()) : wrong;
+    }
+
+    /** The countries the statements behind a sentence may speak of: those of the parts they stand in, or all when it names no statement. */
+    private Set<String> countries(Set<DailyFact> about, Set<DailyFact> cited) {
+        if (cited.isEmpty()) return countries;
+        Set<String> allowed = new HashSet<>(EVERYWHERE);
+        for (DailyFact fact : facts) {
+            if (about.contains(fact) || cited.stream().anyMatch(each -> each.section() == fact.section())) allowed.addAll(countriesNamed.apply(DailyText.plain(fact.statement()) + " " + String.join(" ", fact.names())));
+        }
+        return allowed;
     }
 
     /** The names of the subjects are taken out first: the 500 in "S&P 500" is no figure. Their place stays, so positions hold. */
@@ -159,43 +175,6 @@ final class SentenceCheck {
         if (figure.unit() == Figures.Unit.DATE) return fact.day() != null && figure.value().intValue() == fact.day().getMonthValue() * 100 + fact.day().getDayOfMonth();
         if (figure.unit() == Figures.Unit.CLOCK) return fact.time() != null && figure.value().intValue() == fact.time().getHour() * 100 + fact.time().getMinute();
         return false;
-    }
-
-    /** Tells a rise from a fall: the words around a move have to fit its sign. */
-    private static String direction(String sentence, String bare, Figures.Figure figure, List<DailyFact> behind) {
-        if (figure.unit() != Figures.Unit.PERCENT) return "";
-        List<Double> changes = behind.stream().filter(fact -> fact.change() != null && Figures.of(DailyText.percent(fact.change())).stream().anyMatch(figure::same))
-                .map(DailyFact::change).toList();
-        if (changes.isEmpty()) return "";
-        boolean up = changes.stream().allMatch(change -> change > 0);
-        boolean down = changes.stream().allMatch(change -> change < 0);
-        if (!up && !down) return "";
-        String wrong = "die Richtung stimmt nicht";
-        if (figure.sign() != 0) return (figure.sign() > 0) == up ? "" : wrong;
-        String clause = clause(bare, figure);
-        boolean rise = RISE.matcher(clause).find();
-        boolean fall = FALL.matcher(clause).find();
-        if (!rise && !fall) {
-            rise = RISE.matcher(sentence).find();
-            fall = FALL.matcher(sentence).find();
-        }
-        return up && fall && !rise || down && rise && !fall ? wrong : "";
-    }
-
-    private static String clause(String text, Figures.Figure figure) {
-        int begin = 0;
-        int end = text.length();
-        Matcher cuts = CLAUSE.matcher(text);
-        while (cuts.find()) {
-            // The comma of a number is none of a sentence.
-            if (cuts.group().equals(",") && cuts.end() < text.length() && Character.isDigit(text.charAt(cuts.end()))) continue;
-            if (cuts.end() <= figure.begin()) begin = cuts.end();
-            else if (cuts.start() >= figure.end()) {
-                end = cuts.start();
-                break;
-            }
-        }
-        return text.substring(begin, end);
     }
 
     /** Days the sentence names have to be the days of the statements it speaks of. */
@@ -233,7 +212,7 @@ final class SentenceCheck {
             };
         }
         // A statement that names no day speaks of now.
-        return day.equals("heute") && !statement.contains("gestern") && !statement.matches("(?s).*\\bam (montag|dienstag|mittwoch|donnerstag|freitag)\\b.*");
+        return day.equals("heute") && !WHEN.matcher(statement).find();
     }
 
     private List<String> evidence(String sentence, Set<DailyFact> about, Set<DailyFact> cited) {

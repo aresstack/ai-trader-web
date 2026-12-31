@@ -113,6 +113,11 @@ public final class InstrumentDirectory {
         return entry(isin).map(Entry::instrument);
     }
 
+    /** Its place in the list, the best known first; behind all of them for what is not in it. */
+    public int place(String isin) {
+        return entry(isin).map(Entry::position).orElse(entries.size());
+    }
+
     Optional<Entry> entry(String isin) {
         return isin == null || isin.isBlank() ? Optional.empty()
                 : Optional.ofNullable(byIsin.get(isin.strip().toUpperCase(Locale.ROOT)));
@@ -128,6 +133,23 @@ public final class InstrumentDirectory {
         if (named.isEmpty()) return Optional.empty();
         KnownInstrument best = named.getFirst();
         return named.stream().skip(1).anyMatch(other -> other.rank() >= best.rank()) ? Optional.empty() : Optional.of(best);
+    }
+
+    /**
+     * The index, commodity, currency, fund or future everybody means with this name, ISIN or WKN: "DAX" is no short form of
+     * the company Daxor. Empty for a share, and when a well-known company has that very name: "Nasdaq" runs the
+     * exchange, too.
+     */
+    public Optional<KnownInstrument> noShare(String text) {
+        SearchQuery query = SearchQuery.of(text);
+        List<KnownInstrument> named = matches(query, Integer.MAX_VALUE).stream()
+                .filter(match -> match.fit().atLeast(SearchFit.Tier.NAME)).map(match -> match.entry().instrument()).toList();
+        if (named.isEmpty() || named.getFirst().isShare()) return Optional.empty();
+        // A symbol is no name: GOLD was Barrick's. And few know that a company is called Ibex, too.
+        boolean company = named.stream().filter(share -> share.isShare() && share.wellKnown())
+                .anyMatch(share -> SearchNames.of(List.of(share.name())).fit(query, false).atLeast(SearchFit.Tier.NAME));
+        return company ? Optional.empty() : Optional.of(named.getFirst())
+                .filter(best -> best.wellKnown() || query.isNumber(best.isin()) || query.isNumber(best.wkn()));
     }
 
     /**

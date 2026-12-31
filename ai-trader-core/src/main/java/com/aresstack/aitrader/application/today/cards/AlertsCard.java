@@ -55,7 +55,8 @@ public final class AlertsCard implements TodayCard {
     }
 
     private static TodayLine line(AlertView view, TodayMoment moment) {
-        Alert alert = view.alert();
+        // The time stands in front, so what it reported yesterday must not read "heute".
+        Alert alert = view.alert().later();
         String name = TodayText.name(alert.name());
         TodayLine line = TodayLine.of(alert.id(), name.isEmpty() ? TodayText.capital(alert.text()) : name).own(true).detail(detail(view, moment));
         line = switch (view.state()) {

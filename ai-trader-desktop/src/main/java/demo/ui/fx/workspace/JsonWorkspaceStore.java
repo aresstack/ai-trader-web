@@ -13,9 +13,6 @@ import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.Panel
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.TabConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
-import com.aresstack.aitrader.domain.AggregationPeriod;
-import com.aresstack.aitrader.domain.ChartRange;
-import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
@@ -210,15 +207,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         return switch (kind) {
             // An open chart keeps its own range and period, so that a small one can show the month beside a big
             // one of today; only a new chart starts with today in one-minute candles.
-            case CHART -> new PanelSettings.ChartSettings(enumValue(ChartRange.class, node.path("range").asText("")),
-                    enumValue(AggregationPeriod.class, node.path("period").asText("")),
-                    enumValue(ChartStyle.class, node.path("style").asText("")),
-                    node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), readComparisons(node.path("comparisons")),
-                    node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false),
-                    node.has("patterns") ? List.copyOf(readStrings(node.path("patterns"))) : null,
-                    node.path("patternsHidden").asBoolean(false),
-                    node.has("patternFilter") ? node.path("patternFilter").asText() : null,
-                    node.path("patternLines").asInt(0), node.path("productPrices").asBoolean(false));
+            case CHART -> ChartSettingsJson.read(node);
             case NEWS -> new PanelSettings.NewsSettings(newsScope(node), node.path("followed").asText(""), enumValue(NewsPeriod.class, node.path("period").asText("")),
                     readStrings(node.path("sources")), readStrings(node.path("themes")));
             case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
@@ -227,7 +216,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             case WATCHLIST -> readWatchlistSettings(node);
             // A window from before the tabs stands on the one its kind leads to.
             case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> node.has("tab")
-                    ? new PanelSettings.CompanySettings(enumValue(CompanyTab.class, node.path("tab").asText(""))) : PanelSettings.defaultsFor(kind);
+                    ? new PanelSettings.CompanySettings(enumValue(CompanyTab.class, node.path("tab").asText("")), node.path("quarters").asBoolean(false)) : PanelSettings.defaultsFor(kind);
             default -> PanelSettings.NoSettings.INSTANCE;
         };
     }
@@ -296,65 +285,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         }
     }
 
-    private static List<PanelSettings.OverlaySpec> readOverlays(JsonNode node) {
-        List<PanelSettings.OverlaySpec> overlays = new ArrayList<>();
-        for (JsonNode item : node) {
-            if (!item.path("type").isTextual()) continue;
-            Map<String, String> parameters = new LinkedHashMap<>();
-            item.path("parameters").fields().forEachRemaining(entry -> parameters.put(entry.getKey(), entry.getValue().asText()));
-            overlays.add(new PanelSettings.OverlaySpec(item.path("type").asText(), parameters, item.path("hidden").asBoolean(false),
-                    item.path("colour").asText(""), item.path("sound").asText("")));
-        }
-        return overlays;
-    }
-
-    private static List<PanelSettings.ComparisonSpec> readComparisons(JsonNode node) {
-        List<PanelSettings.ComparisonSpec> comparisons = new ArrayList<>();
-        for (JsonNode item : node) {
-            if (item.path("subject").asText("").isBlank()) continue;
-            comparisons.add(new PanelSettings.ComparisonSpec(item.path("subject").asText(), item.path("label").asText(""),
-                    item.path("colour").asText(""), item.path("hidden").asBoolean(false)));
-        }
-        return comparisons;
-    }
-
     private static void writeSettings(ObjectNode node, PanelSettings settings) {
         switch (settings) {
-            case PanelSettings.ChartSettings chart -> {
-                node.put("range", chart.range().name())
-                        .put("period", chart.period().name()).put("style", chart.style().name())
-                        .put("showVolume", chart.showVolume());
-                if (chart.analysis()) node.put("analysis", true);
-                if (chart.contributions()) node.put("contributions", true);
-                if (chart.productPrices()) node.put("productPrices", true);
-                if (chart.patternsHidden()) node.put("patternsHidden", true);
-                if (chart.patternFilter() != null) node.put("patternFilter", chart.patternFilter());
-                if (chart.patternLines() > 0) node.put("patternLines", chart.patternLines());
-                if (chart.patterns() != null) {
-                    ArrayNode patterns = node.putArray("patterns");
-                    chart.patterns().forEach(patterns::add);
-                }
-                if (!chart.overlays().isEmpty()) {
-                    ArrayNode indicators = node.putArray("indicators");
-                    for (PanelSettings.OverlaySpec overlay : chart.overlays()) {
-                        ObjectNode written = indicators.addObject().put("type", overlay.type());
-                        if (overlay.hidden()) written.put("hidden", true);
-                        if (!overlay.colour().isEmpty()) written.put("colour", overlay.colour());
-                        if (!overlay.sound().isEmpty()) written.put("sound", overlay.sound());
-                        ObjectNode parameters = written.putObject("parameters");
-                        overlay.parameters().forEach(parameters::put);
-                    }
-                }
-                if (!chart.comparisons().isEmpty()) {
-                    ArrayNode comparisons = node.putArray("comparisons");
-                    for (PanelSettings.ComparisonSpec comparison : chart.comparisons()) {
-                        ObjectNode written = comparisons.addObject().put("subject", comparison.subject());
-                        if (!comparison.label().isEmpty()) written.put("label", comparison.label());
-                        if (!comparison.colour().isEmpty()) written.put("colour", comparison.colour());
-                        if (comparison.hidden()) written.put("hidden", true);
-                    }
-                }
-            }
+            case PanelSettings.ChartSettings chart -> ChartSettingsJson.write(node, chart);
             case PanelSettings.NewsSettings news -> {
                 node.put("scope", news.scope().name()).put("period", news.period().name());
                 if (!news.followed().isEmpty()) node.put("followed", news.followed());
@@ -378,7 +311,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 }
                 node.put("view", watchlist.view().id()).put("line", watchlist.line().id());
             }
-            case PanelSettings.CompanySettings company -> node.put("tab", company.tab().name());
+            case PanelSettings.CompanySettings company -> node.put("tab", company.tab().name()).put("quarters", company.quarters());
             case PanelSettings.NoSettings ignored -> { }
         }
     }

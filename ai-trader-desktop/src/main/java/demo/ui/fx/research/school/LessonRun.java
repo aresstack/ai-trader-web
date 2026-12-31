@@ -298,6 +298,7 @@ final class LessonRun implements Runnable {
             // Whatever the help was just doing for the step before is over now; it does not begin anything else for it.
         }
         if (!framed(part.step().moves())) hands.unpoint();
+        if (part.step().moves().stream().noneMatch(LessonStage::searches)) stage.endSearch();
         stage.look();
         if (part.last() && script.lesson() != null && !finished) {
             finished = true;
@@ -386,16 +387,23 @@ final class LessonRun implements Runnable {
                 if (turn != at || leaving) return;
                 make(stage.move(act));
             }
+            // The hits are to be seen before something else comes.
+            if (act instanceof Act.Search && !still(at)) return;
         }
+        if (still(at)) player.next();
+    }
+
+    /** Lets the user look at what was just shown. */
+    private boolean still(Turn at) {
         long until = System.currentTimeMillis() + LOOK;
         while (turn == at && !leaving && System.currentTimeMillis() < until) {
             try {
                 Thread.sleep(100);
             } catch (InterruptedException over) {
-                return;
+                return false;
             }
         }
-        if (turn == at && !leaving) player.next();
+        return turn == at && !leaving;
     }
 
     private void make(Move move) {

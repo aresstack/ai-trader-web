@@ -66,12 +66,16 @@ class EvidenceFeatureTest {
             assertEquals(Situation.Market.GERMANY, evidence.situation("XX0000000201").market());
             assertTrue(evidence.report(EvidenceIds.pattern("rising-window"), Situation.ANY).orElseThrow().headline().enough());
 
-            assertEquals(List.of("evidence_ask", "evidence_share", "evidence_ranking", "evidence_found", "evidence_status", "evidence_pause", "evidence_show"),
+            assertEquals(List.of("evidence_ask", "evidence_share", "evidence_ranking", "evidence_found", "evidence_cases", "evidence_status", "evidence_pause", "evidence_show"),
                     services.find(DeskToolbox.class).orElseThrow().tools().stream().map(tool -> tool.name()).toList());
             String answer = call(services, "evidence_ask", Map.of("signal", "Hammer", "security", "DEMO US 1"));
             assertTrue(answer.startsWith("DEMO US 1 ist gerade: US-Aktien"), answer);
             assertTrue(answer.contains("Lohnt sich ein Kauf danach?"), answer);
             assertTrue(call(services, "evidence_share", Map.of("security", TWICE, "days", 20)).startsWith("DEMO US 3 (" + TWICE + "), Stand Tagesschluss 29.12.2026"));
+            String own = call(services, "evidence_cases", Map.of("signal", EvidenceIds.pattern("rising-window"), "security", TWICE));
+            assertTrue(own.startsWith("DEMO US 3 (" + TWICE + ")\n") && own.contains("Nach 10 Tagen stand der Kurs "), own);
+            String all = call(services, "evidence_cases", Map.of("signal", EvidenceIds.pattern("rising-window")));
+            assertTrue(all.contains("die neuesten Fälle, jeweils nach zehn Handelstagen:\n") && all.contains(" DEMO "), all);
             Exception unknown = assertThrows(IllegalArgumentException.class, () -> call(services, "evidence_share", Map.of("security", "Gibt es nicht")));
             assertEquals("Zu „Gibt es nicht“ finde ich keine Aktie.", unknown.getMessage());
         }

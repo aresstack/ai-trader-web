@@ -67,6 +67,11 @@ final class FormFiller {
         return field.isPresent();
     }
 
+    /** Exactly this level, with room for what somebody has rounded. */
+    void level(String name, BigDecimal level) {
+        if (level != null) range(name, List.of(), level.doubleValue() * 0.999, level.doubleValue() * 1.001);
+    }
+
     /** Chooses the first option of the field that satisfies the condition. */
     boolean choose(String name, List<String> labels, Predicate<FinderOption> wanted) {
         Optional<FinderField> field = field(name, labels, FinderField.Type.CHOICE);
