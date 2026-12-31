@@ -56,10 +56,11 @@ class DemoTodayMarketsTest {
         DemoBroker broker = at("2026-12-29T16:00:00Z");
         for (MarketEntry entry : DemoTodayMarkets.entries()) {
             if (entry.ids().isEmpty() || entry.key().equals("eurusd")) continue;
-            // Like the page: the first identifier the broker knows. The others lead to the daily prices kept on this computer.
-            Instrument instrument = entry.ids().stream().map(broker.market()::resolve).flatMap(Optional::stream).findFirst()
-                    .orElseThrow(() -> new AssertionError(entry.key() + ": " + entry.ids()));
+            // The market finds it by the first one, the daily prices kept on this computer by its ISIN.
+            String id = entry.ids().getFirst();
+            Instrument instrument = broker.market().resolve(id).orElseThrow(() -> new AssertionError(entry.key() + ": " + id));
             assertEquals(entry.name(), instrument.name());
+            assertEquals(List.of(instrument.id(), instrument.isin()), entry.ids(), entry.key());
             List<Candle> days = days(broker, instrument, LocalDate.of(2026, 1, 5));
             assertTrue(days.size() > 200, entry.key() + " has " + days.size() + " days");
             for (int i = 1; i < days.size(); i++) {
