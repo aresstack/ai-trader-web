@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** The dates on the board as an advisor may name and point at them, and the span of days as one of the window's settings. */
+/** The dates on the board as an advisor may name and point at them, and the span of days, the country and the line of business as settings of the window. */
 final class EventPresentation implements Presentable {
     /** Weeks or months ahead an advisor can turn to in one step. */
     private static final int AHEAD = 5;
@@ -59,10 +59,12 @@ final class EventPresentation implements Presentable {
         boolean month = view.shape() == EventChoices.Layout.MONTH;
         List<String> names = new ArrayList<>(List.of(month ? "Dieser Monat" : "Diese Woche", month ? "Nächster Monat" : "Nächste Woche"));
         for (int steps = 2; steps <= AHEAD; steps++) names.add("In " + steps + (month ? " Monaten" : " Wochen"));
-        return List.of(new Choice("Zeitraum", view.periodText(), names, name -> view.ahead(names.indexOf(name)), "events-period"));
+        List<Choice> choices = new ArrayList<>(List.of(new Choice("Zeitraum", view.periodText(), names, name -> view.ahead(names.indexOf(name)), "events-period")));
+        choices.addAll(view.scope().choices());
+        return choices;
     }
 
     @Override public boolean loading() {
-        return view.page() == null;
+        return view.loading();
     }
 }

@@ -108,6 +108,33 @@ class CalendarToolsTest {
         return new UpcomingEvent(type, day, Optional.empty(), false, "", sentence, OptionalDouble.empty(), Optional.empty());
     }
 
+    private void chips(String symbol, String name, LocalDate day) {
+        calendar.record(List.of(MarketEvent.earnings(EventSubject.company(symbol, "", name).withClassification("", "Semiconductors"),
+                EventTiming.us(day, MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, SOURCE)));
+    }
+
+    /** "Welche Halbleiterfirmen berichten nächste Woche?" */
+    @Test
+    void anIndustryBringsTheReportsOfItsCompaniesAlsoTheSmallOnes() {
+        report("DMU", "Demo US Corp", 2100, TODAY.plusDays(1));
+        chips("DMC", "Demo Chips Inc", TODAY.plusDays(2));
+        String text = ask("industry", "Halbleiter");
+        assertTrue(text.startsWith("Quartalszahlen aus der Branche Halbleiter vom 4. März bis 11. März:\n- Freitag, 6. März, ab 22:00 Uhr: Quartalszahlen Demo Chips"), text);
+        assertFalse(text.contains("Demo US"), text);
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> ask("industry", "Zauberei")).getMessage().contains("Es gibt: Autos, "), "what there is");
+    }
+
+    @Test
+    void aPlaceLeavesOnlyItsDatesAndWhatHasNoIndustryIsToldForAll() {
+        report("DMU", "Demo US Corp", 2100, TODAY.plusDays(1));
+        figure("Inflation Rate YoY", TODAY.plusDays(2), "2.7", "2.6", null);
+        assertTrue(ask("place", "Japan").startsWith("Wichtiges aus Japan vom 4. März bis 11. März: dazu kennt der Kalender nichts."), ask("place", "Japan"));
+        assertTrue(ask("place", "US").contains("Demo US"), ask("place", "US"));
+        String rates = ask("show", "economy", "industry", "Autos");
+        assertTrue(rates.startsWith("Notenbanken und Konjunktur gelten für alle Branchen.\nNotenbanken und Konjunktur vom 4. März bis 11. März:"), rates);
+        assertTrue(rates.contains("US-Inflation"), rates);
+    }
+
     @Test
     void withoutADayTheWeekAheadIsTold() {
         report("DMU", "Demo US Corp", 2100, TODAY.plusDays(1));

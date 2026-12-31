@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.events.CalendarSelection;
 import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.ExchangeDay;
 import com.aresstack.aitrader.application.trading.data.VenueCalendars;
+import com.aresstack.aitrader.domain.MarketScope;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -26,10 +27,12 @@ import java.util.stream.Collectors;
  * @param to     last day shown
  * @param days   the days with their chosen dates; a weekend only when something happens on it
  * @param chosen every chosen date in the order of time
- * @param all    everything in the span, for what the choice leaves out
+ * @param scope  the country and the line of business the dates are narrowed to, as far as that holds for the selection
+ * @param within everything in the span that belongs to it, for what the selection leaves out
+ * @param all    everything in the span
  */
 record EventPage(EventChoices.Layout layout, CalendarSelection selection, LocalDate today, LocalDate from, LocalDate to, List<Day> days,
-                 List<CalendarItem> chosen, List<CalendarItem> all) {
+                 List<CalendarItem> chosen, MarketScope scope, List<CalendarItem> within, List<CalendarItem> all) {
     /** Weeks the list looks ahead: long enough to see the next report of most own values. */
     static final int LIST_WEEKS = 5;
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN);
@@ -74,9 +77,15 @@ record EventPage(EventChoices.Layout layout, CalendarSelection selection, LocalD
         return layout == EventChoices.Layout.MONTH ? start.plusMonths(steps) : start.plusWeeks(steps);
     }
 
+    /** The days of the whole world. */
     static EventPage of(EventChoices.Layout layout, CalendarSelection selection, LocalDate today, Span span, List<CalendarItem> all) {
+        return of(layout, selection, today, span, MarketScope.ALL, all, all);
+    }
+
+    /** @param within those of all the dates that belong to the scope */
+    static EventPage of(EventChoices.Layout layout, CalendarSelection selection, LocalDate today, Span span, MarketScope scope, List<CalendarItem> within, List<CalendarItem> all) {
         LocalDate from = span.from(), to = span.to();
-        List<CalendarItem> chosen = all.stream().filter(selection::shows).toList();
+        List<CalendarItem> chosen = within.stream().filter(selection::shows).toList();
         Map<LocalDate, List<CalendarItem>> byDay = chosen.stream().collect(Collectors.groupingBy(CalendarItem::day));
         List<Day> days = new ArrayList<>();
         for (int index = 0; index <= ChronoUnit.DAYS.between(from, to); index++) {
@@ -86,7 +95,7 @@ record EventPage(EventChoices.Layout layout, CalendarSelection selection, LocalD
             Day entry = new Day(day, ExchangeDay.of(day, VenueCalendars.newYork(), VenueCalendars.of("ETR")), abroad, items);
             if (!entry.weekend() || !items.isEmpty()) days.add(entry);
         }
-        return new EventPage(layout, selection, today, from, to, List.copyOf(days), chosen, List.copyOf(all));
+        return new EventPage(layout, selection, today, from, to, List.copyOf(days), chosen, scope, List.copyOf(within), List.copyOf(all));
     }
 
     boolean contains(LocalDate day) {

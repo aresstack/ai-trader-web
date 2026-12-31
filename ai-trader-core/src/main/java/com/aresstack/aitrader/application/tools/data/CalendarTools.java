@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.tools.data;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarReader;
+import com.aresstack.aitrader.application.events.CalendarScope;
 import com.aresstack.aitrader.application.events.CalendarSelection;
 import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
@@ -13,6 +14,7 @@ import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolArguments;
 import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -22,6 +24,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -58,12 +61,16 @@ public final class CalendarTools {
         toolbox.topic(ToolTopic.of("calendar", "what is due: quarterly reports, central banks, economic data, dividends, last days of warrants", ""));
         toolbox.register(new DeskTool("calendar_events",
                 "Dates: quarterly reports, central banks, economic data with expectation and result, dividends, splits, expiry days, closed exchanges, and what concerns "
-                        + "the user's own securities. German time. With a security: what lies ahead for it, for a warrant its last day and the "
-                        + "reports of the company behind it. Works without any window.",
+                        + "the user's own securities. German time. With place or industry: only the dates from there, e.g. which chip makers report in January. "
+                        + "With a security: what lies ahead for it, for a warrant its last day and the reports of the company behind it. Works without any window.",
                 List.of(new DeskTool.Parameter("from", "First day. " + ToolArguments.DAY + " Today when left out.", DeskTool.Kind.TEXT, false),
                         new DeskTool.Parameter("to", "Last day. Left out: the first day alone, or a week when that is left out too.", DeskTool.Kind.TEXT, false),
-                        new DeskTool.Parameter("show", "important (default), mine (the user's own securities), reports, economy (central banks and "
+                        new DeskTool.Parameter("show", "important (default), mine (the user's own securities), reports (default with an industry), economy (central banks and "
                                 + "economic data), dividends, company (general meetings, splits, new shares, listings), expiry or all.", DeskTool.Kind.TEXT, false),
+                        new DeskTool.Parameter("place", "Only the dates of this country or part of the world: German name or ISO code, e.g. Deutschland, JP, Europa.",
+                                DeskTool.Kind.TEXT, false),
+                        new DeskTool.Parameter("industry", "Only companies of this industry or sector, in German, e.g. Halbleiter, Autos, Banken, Technologie.",
+                                DeskTool.Kind.TEXT, false),
                         new DeskTool.Parameter("security", "Only the dates of this one: name, WKN, ISIN or US symbol. Three months ahead when no days are given.",
                                 DeskTool.Kind.TEXT, false)),
                 arguments -> DeskToolResult.text(events(ToolArguments.of(arguments)))));
@@ -80,16 +87,23 @@ public final class CalendarTools {
         if (given.has("security")) return ahead(given.text("security"), from, to, today);
         Optional<CalendarReader> reader = calendar.get();
         if (reader.isEmpty()) return "Den Kalender gibt es hier nicht.";
-        CalendarSelection selection = selection(given.text("show"));
-        List<CalendarItem> known = reader.get().between(from, to);
+        MarketScope asked = CalendarScope.named(given.text("place"), given.text("industry"));
+        CalendarSelection selection = given.has("show") || asked.branch() == null ? selection(given.text("show")) : CalendarSelection.REPORTS;
+        // A rate decision belongs to no industry: then all of them are told, and why.
+        CalendarScope places = reader.get().scope();
+        Map<MarketScope.Part, String> gaps = places.gaps(asked, selection);
+        MarketScope scope = CalendarScope.without(asked, gaps);
+        List<CalendarItem> known = places.narrow(reader.get().between(from, to), scope);
         List<CalendarItem> items = known.stream().filter(selection::shows).toList();
-        String days = days(from, to, today);
+        String days = days(from, to, today), what = (selection.label() + " " + CalendarScope.from(scope)).strip();
+        List<String> lines = new ArrayList<>(gaps.values());
+        if (selection == CalendarSelection.MINE && !places.owns(scope, reader.get().own())) return "Keiner der eigenen Werte kommt " + CalendarScope.from(scope) + ".";
         if (items.isEmpty()) {
-            return selection.label() + " " + days + ": dazu kennt der Kalender nichts." + (known.isEmpty() || selection == CalendarSelection.ALL ? ""
-                    : " Mit show=all sind es " + (known.size() == 1 ? "ein Termin." : known.size() + " Termine."));
+            lines.add(what + " " + days + ": dazu kennt der Kalender nichts." + (known.isEmpty() || selection == CalendarSelection.ALL ? ""
+                    : " Mit show=all sind es " + (known.size() == 1 ? "ein Termin." : known.size() + " Termine.")));
+            return String.join("\n", lines);
         }
-        List<String> lines = new ArrayList<>();
-        lines.add(selection.label() + " " + days + ":");
+        lines.add(what + " " + days + ":");
         for (CalendarItem item : items.subList(0, Math.min(MOST, items.size()))) {
             lines.add("- " + CalendarText.line(item, today));
             if (items.size() <= EXPLAINED) lines.addAll(explained(item));

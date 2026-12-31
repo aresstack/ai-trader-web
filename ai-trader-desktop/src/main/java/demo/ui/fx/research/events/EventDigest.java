@@ -3,6 +3,7 @@ package demo.ui.fx.research.events;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
+import com.aresstack.aitrader.application.events.CalendarScope;
 import com.aresstack.aitrader.application.events.CalendarSelection;
 import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.ItemBrief;
@@ -58,13 +59,14 @@ final class EventDigest extends VBox {
 
     /** The dates of the own values that are shown, in the order of time. */
     static List<CalendarItem> own(EventPage page) {
-        List<CalendarItem> own = page.all().stream().filter(CalendarSelection.MINE::shows).filter(item -> upcoming(item, page)).toList();
+        List<CalendarItem> own = page.within().stream().filter(CalendarSelection.MINE::shows).filter(item -> upcoming(item, page)).toList();
         return own.stream().sorted(CalendarItems.BY_IMPORTANCE).limit(OWN).sorted(CalendarItems.BY_TIME).toList();
     }
 
-    /** What moves the whole market or everybody talks about, in the order of time. */
+    /** What moves the whole market or everybody talks about, in the order of time; of one country or line of business simply what counts most there. */
     static List<CalendarItem> others(EventPage page) {
-        return page.all().stream().filter(item -> !item.mine() && item.size() == CalendarItem.Size.LARGE).filter(item -> upcoming(item, page))
+        boolean everything = page.scope().everything();
+        return page.within().stream().filter(item -> !item.mine() && (!everything || item.size() == CalendarItem.Size.LARGE)).filter(item -> upcoming(item, page))
                 .sorted(CalendarItems.BY_IMPORTANCE).limit(page.layout() == EventChoices.Layout.WEEK ? OTHERS : OTHERS_OF_WEEKS)
                 .sorted(CalendarItems.BY_TIME).toList();
     }
@@ -79,8 +81,10 @@ final class EventDigest extends VBox {
         heading.setText(heading(shown));
         List<CalendarItem> own = own(shown), others = others(shown);
         if (own.isEmpty() && others.isEmpty()) {
-            Label nothing = new Label("Bisher ist nichts Großes bekannt.");
+            String from = CalendarScope.from(shown.scope());
+            Label nothing = new Label(from.isEmpty() ? "Bisher ist nichts Großes bekannt." : Character.toUpperCase(from.charAt(0)) + from.substring(1) + " ist bisher nichts bekannt.");
             nothing.getStyleClass().add("muted");
+            nothing.setWrapText(true);
             body.getChildren().setAll(nothing);
             return;
         }
@@ -88,7 +92,7 @@ final class EventDigest extends VBox {
         GridPane grid = new GridPane();
         grid.getStyleClass().add("event-digest");
         int row = part(grid, 0, "Deine Werte", own);
-        part(grid, row, own.isEmpty() ? "" : "Für alle", others);
+        part(grid, row, own.isEmpty() ? "" : shown.scope().everything() ? "Für alle" : "Außerdem", others);
         body.getChildren().setAll(grid);
     }
 
