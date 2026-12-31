@@ -51,6 +51,12 @@ public final class AdvisorTelling {
         return Optional.ofNullable(RUNNING.get());
     }
 
+    /** What whoever speaks on this thread is called, e.g. "Handelsberater"; "Berater" for an assistant outside the program. */
+    public static String speaker() {
+        String id = running().map(AdvisorTelling::advisorId).orElse("");
+        return Advisor.staff().stream().filter(advisor -> advisor.id().equals(id)).map(Advisor::title).findFirst().orElse("Berater");
+    }
+
     void begin() {
         RUNNING.set(this);
     }

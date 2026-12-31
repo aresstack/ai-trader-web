@@ -49,7 +49,7 @@ public final class PullbackTools {
     public static void register(DeskToolbox toolbox, PullbackRadar radar, Finder finder, Supplier<PullbackUniverse> universe, Supplier<String> product) {
         toolbox.topic(ToolTopic.of("pullback", "shares that have fallen: why, what became of similar falls, and whether it looks like a chance", "",
                 "rücksetzer", "gefallen", "fällt", "fallen", "absturz", "abgestürzt", "eingebrochen", "einbruch", "kurssturz", "kursrutsch", "erhol",
-                "verlierer", "abverkauf", "korrektur", "schnäppchen", "nachkauf"));
+                "verlierer", "abverkauf", "korrektur", "schnäppchen", "nachkauf", "günstig geworden", "günstiger geworden", "billig geworden", "billiger geworden"));
         toolbox.register(new DeskTool("pullback_list",
                 "Stocks that have fallen, the largest fall first, each with the reason and its source, whether it fell alone or with the market, what became "
                         + "of similar falls after 20 trading days, and an assessment. Use it for 'which setback is the most interesting today?' and for any "

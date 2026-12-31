@@ -51,6 +51,7 @@ class SchoolQuestionsTest {
             Wie mache ich den Chart von SAP auf? → chart-oeffnen
             Wie sehe ich den Chart meines Scheins? → schein-im-chart
             Wie lege ich eine Watchlist an? → watchlist-anlegen
+            Kann mir ein Berater eine Watchlist anlegen? → watchlist-anlegen
             Wie füge ich eine Aktie zur Watchlist hinzu? → wert-beobachten
             Wie nehme ich SAP in meine Watchlist auf? → wert-beobachten
             Wie trage ich einen Wunschkurs ein? → wunschkurs

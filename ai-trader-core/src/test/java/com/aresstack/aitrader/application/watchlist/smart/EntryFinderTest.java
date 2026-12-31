@@ -59,6 +59,7 @@ class EntryFinderTest {
         return new EntryFinder(lists::all, security -> {
             String letter = security.key().substring(security.key().length() - 1);
             asked.add(letter);
+            if (letter.equals("Z")) throw new IllegalStateException("no answer");
             return letter.equals("X") ? Optional.empty() : Optional.of(entry(letter));
         }, store, clock, Runnable::run, Duration.ZERO);
     }
@@ -104,6 +105,19 @@ class EntryFinderTest {
         now = NOW.plus(Duration.ofHours(1));
         finder.want(List.of(ref("X")));
         assertEquals(List.of("X", "X"), asked);
+    }
+
+    @Test void whoeverWaitsInVainIsToldSo() {
+        for (String letter : List.of("X", "Z")) {
+            stored.clear();
+            EntryFinder finder = finder();
+            List<Boolean> waiting = new ArrayList<>();
+            finder.onChange(() -> waiting.add(finder.searching(ref(letter))));
+            finder.want(List.of(ref(letter)));
+            assertEquals(List.of(false), waiting, letter);
+            finder.want(List.of(ref("B")));
+            assertEquals(2, waiting.size(), "once is enough");
+        }
     }
 
     @Test void withoutAConnectionTheQuestionWaits() {

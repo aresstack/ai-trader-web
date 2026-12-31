@@ -5,10 +5,13 @@ import com.aresstack.aitrader.application.watchlist.smart.SmartList;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.View;
 import com.aresstack.aitrader.domain.IndexWatchlistLink;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.ui.EmptyState;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -63,6 +67,7 @@ class WatchAdderTest {
                 open(view);
                 oneAfterTheOther();
                 whatStandsThereAlready();
+                fasterThanTheBroker();
                 withoutTheMouse();
                 intoAGroup();
                 moreRowsThanRoom();
@@ -103,6 +108,52 @@ class WatchAdderTest {
         await("it is said", () -> onFx(() -> footer().text()).equals("„Arvenix Systems“ steht schon hier."));
         assertEquals(4, names().size());
         assertEquals(List.of("Arvenix Systems"), onFx(this::marked));
+    }
+
+    /** The broker answers for one value sooner than for another; they stand as they were typed all the same. */
+    private void fasterThanTheBroker() throws Exception {
+        put(List.of());
+        List<String> typed = new ArrayList<>(), said = Collections.synchronizedList(new ArrayList<>());
+        onFx(() -> {
+            WatchArrivals arrivals = new WatchArrivals(desk.workspace(), Stars.of(desk.context()), new Arriving());
+            for (String id : List.of("DMARVX", "DMLMOD", "DMPXMR", "DMSTLK", "DMTRHV", "DMMLWK", "DMSCTA", "DMGNRL")) {
+                Instrument value = desk.context().overview().findInstruments(id).instruments().getFirst();
+                typed.add(value.name());
+                arrivals.typed(InstrumentTransfer.of(value), null, () -> said.add(value.name()));
+            }
+            return null;
+        });
+        await("all are there", () -> said.size() == typed.size());
+        assertEquals(typed, said);
+        assertEquals(typed, names());
+        put(values.subList(0, 2));
+    }
+
+    /** A window that shows the list and marks nothing. */
+    private final class Arriving implements WatchArrivals.Owner {
+        @Override public Watchlist list() {
+            return desk.context().watchlists().find(ID).orElseThrow();
+        }
+
+        @Override public List<WatchSection> sections() {
+            return List.of();
+        }
+
+        @Override public WatchlistSettings settings() {
+            return window.settings();
+        }
+
+        @Override public void arrived(List<ListingId> entries) {
+        }
+
+        @Override public void fold(String group, boolean folded) {
+        }
+
+        @Override public void show(String list) {
+        }
+
+        @Override public void notice(String text) {
+        }
     }
 
     private void withoutTheMouse() throws Exception {
