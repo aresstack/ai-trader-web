@@ -11,6 +11,7 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.event.EventHandler;
 import javafx.scene.Scene;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
@@ -18,8 +19,10 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Connects the named desk commands to a scene: one accelerator per bound action, rebuilt as soon
@@ -35,6 +38,9 @@ public final class FxShortcuts implements AutoCloseable {
     private final Map<String, ReadOnlyStringWrapper> displays = new HashMap<>();
     private final Map<String, ObjectProperty<KeyCombination>> accelerators = new HashMap<>();
     private final Map<KeyCombination, Runnable> installed = new HashMap<>();
+    /** Their keys count before whatever has the focus gets them. */
+    private final Set<String> first = new HashSet<>();
+    private final EventHandler<KeyEvent> before = this::before;
     private final Subscription subscription;
     private Scene scene;
 
@@ -73,9 +79,23 @@ public final class FxShortcuts implements AutoCloseable {
         return this;
     }
 
+    /** The same for a key that a table or a list has a use for as well, e.g. to turn its pages: here it is the program's. */
+    public FxShortcuts onFirst(String actionId, Runnable handler) {
+        first.add(actionId);
+        return on(actionId, handler);
+    }
+
     public void install(Scene target) {
         scene = target;
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, before);
         refresh();
+    }
+
+    private void before(KeyEvent event) {
+        String action = first.stream().filter(id -> matches(id, event)).findFirst().orElse(null);
+        if (action == null) return;
+        event.consume();
+        run(action);
     }
 
     /** Whether a command stands behind an action in this window. */
@@ -120,6 +140,11 @@ public final class FxShortcuts implements AutoCloseable {
         return item;
     }
 
+    /** The current binding for an entry of a menu that is made anew whenever it opens; null when unbound. */
+    public KeyCombination shown(String actionId) {
+        return shortcuts.binding(actionId).flatMap(FxKeys::shown).orElse(null);
+    }
+
     private void refresh() {
         displays.forEach((id, property) -> property.set(text(id)));
         accelerators.forEach((id, property) -> property.set(shown(id)));
@@ -136,17 +161,16 @@ public final class FxShortcuts implements AutoCloseable {
         return shortcuts.binding(actionId).map(KeyChord::display).orElse("");
     }
 
-    private KeyCombination shown(String actionId) {
-        return shortcuts.binding(actionId).flatMap(FxKeys::shown).orElse(null);
-    }
-
     private KeyCombination combination(String actionId) {
         return shortcuts.binding(actionId).flatMap(FxKeys::combination).orElse(null);
     }
 
     @Override public void close() {
         subscription.close();
-        if (scene != null) installed.forEach((combination, handler) -> scene.getAccelerators().remove(combination, handler));
+        if (scene != null) {
+            scene.removeEventFilter(KeyEvent.KEY_PRESSED, before);
+            installed.forEach((combination, handler) -> scene.getAccelerators().remove(combination, handler));
+        }
         installed.clear();
     }
 }

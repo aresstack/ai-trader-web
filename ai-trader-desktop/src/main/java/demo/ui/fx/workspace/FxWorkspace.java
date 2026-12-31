@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.ColourGroup;
 import com.aresstack.aitrader.application.workspace.CommandBus;
 import com.aresstack.aitrader.application.workspace.CommandResult;
+import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.Workspace;
@@ -248,6 +249,11 @@ public final class FxWorkspace implements AutoCloseable {
             return commands.scopeOf(colour, exceptPanelId);
         }
         return state.get().scope(colour.id());
+    }
+
+    /** Where the window would stand in the middle that this command makes; empty when it goes elsewhere or cannot be made. */
+    public Optional<PanelBounds> placeOf(WorkspaceCommand.TakeOutTab command) {
+        return bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands ? commands.placeOf(command) : Optional.empty();
     }
 
     /** Receive events on the FX thread. */

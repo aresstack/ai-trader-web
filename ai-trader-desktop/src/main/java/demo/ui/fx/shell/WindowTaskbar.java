@@ -102,7 +102,7 @@ public final class WindowTaskbar extends HBox {
         button.pseudoClassStateChanged(ACTIVE, window.state() == WindowState.FOCUSED);
         button.pseudoClassStateChanged(COVERED, window.state() == WindowState.COVERED);
         button.pseudoClassStateChanged(MINIMIZED, window.state() == WindowState.MINIMIZED);
-        button.setGraphic(Icons.of(PerspectiveView.icon(window.kind()), ICON));
+        button.setGraphic(Icons.of(window.icon(), ICON));
         button.setFocusTraversable(false);
         button.setTooltip(new Tooltip(tooltip(window)));
         button.getProperties().put("panelId", window.panelId());
@@ -130,7 +130,7 @@ public final class WindowTaskbar extends HBox {
         more.setTooltip(new Tooltip(hidden.size() == 1 ? "1 weiteres Fenster" : hidden.size() + " weitere Fenster"));
         ContextMenu menu = new ContextMenu();
         for (PanelHost.TaskbarWindow window : hidden) {
-            MenuItem item = new MenuItem(tooltip(window).replace('\n', ' '), Icons.of(PerspectiveView.icon(window.kind()), ICON));
+            MenuItem item = new MenuItem(tooltip(window).replace('\n', ' '), Icons.of(window.icon(), ICON));
             item.setOnAction(event -> focus(window.panelId()));
             menu.getItems().add(item);
         }
@@ -165,7 +165,7 @@ public final class WindowTaskbar extends HBox {
 
     /** The whole window title (instrument and kind, or whatever the panel shows) and the state on a second line. */
     static String tooltip(PanelHost.TaskbarWindow window) {
-        String label = window.kind().label();
+        String label = window.name();
         String title = window.title() == null || window.title().isBlank() ? label : window.title();
         String full = title.startsWith(label) || title.endsWith(label) ? title : label + ": " + title;
         return full + "\n" + window.state().label();

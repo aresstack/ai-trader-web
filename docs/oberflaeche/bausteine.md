@@ -374,6 +374,7 @@ was darunter steht. Das kommt aus `aitrader.css`, ein Fenster gestaltet seine Re
 
 - **Feste Reiter** (immer dieselben, etwa in den Einstellungen): ein gewöhnliches `TabPane`.
 - **Reiter, die der Nutzer öffnet und schließt**: `TabRow`.
+- **Feste Ansichten, die ein eigenes Fenster bekommen können**, wie in „Unternehmen“: eine eigene Zeile auf Grundlage von `TabStrip`.
 
 ```java
 TabRow row = new TabRow("Suchen").setOnShow(this::show).setOnClose(this::close).setOnNew(this::open);
@@ -396,6 +397,11 @@ Namen, Ketten, Plus, Kreuz, Rechtsklickmenü mit den Farben und der Neustart kom
 der nächste verknüpft ihn wieder. Was der vordere Reiter zeigt, hört das Fenster wie immer über `selectionChanged`; welcher es ist, sagt
 `PanelState.tab()` in `apply`. Ein Reiter über einen Schein heißt wie die Aktie dahinter. Die Regeln stehen unter
 [Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster).
+
+**Mit der Maus bewegen.** Jede Zeile, die von `TabStrip` erbt, kann das: Reiter umordnen, herausziehen und in ein anderes Fenster legen.
+Sie sagt dafür nur, welche Reiter sie hat (`order`), wie sie heißen (`label`) und wo sie stehen (`place`). Das Fenster gibt sie mit
+`WorkspacePanel.tabStrip()` her; Griff, Ziele, Rechtsklick und Tasten kommen dann von selbst. Was ein Fenster sonst noch dafür braucht,
+steht unter [Reiter herausnehmen](reiter.md#im-code).
 
 ## Formular in Spalten: `FieldGrid`
 

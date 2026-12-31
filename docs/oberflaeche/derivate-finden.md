@@ -34,8 +34,9 @@ Zeigt jemand die Suche vor, etwa eine Lektion (`FinderDesk.rehearse`), stehen di
   der Kurs ein eigenes Ziel schon erreicht, steht das ebenfalls da.
 - **Berater und Lektionen** lesen Feld, Einheit und Rechenwert in einem, z. B. „510 $ (+8,2 %)“ (`AdvisorMay.means`), und dürfen
   „+10 %“, „212“ oder „ohne“ eintragen.
-- **Beide Fenster, ein Satz.** Was zu einer Aktie gesagt wurde, gilt in beiden Fenstern und bleibt für diese Aktie, bis
-  das Programm endet.
+- **Beide Fenster, ein Satz.** Was zu einer Aktie gesagt wurde, gilt für Optionsscheine und Zertifikate und bleibt für diese
+  Aktie, bis das Programm endet. Zwei Fenster derselben Art nebeneinander sind dagegen zwei Suchen, siehe
+  [Reiter](#reiter-mehrere-suchen-in-einem-fenster).
 - **Haken und Ausrufezeichen.** Der Haken heißt: Alle Faustregeln (`domain.finder.ProductRules`) sind eingehalten. Beim
   Ausrufezeichen steht unten, welche nicht.
 - **Eine Art, viele Arten.** Bei einer Art ist es eine einfache Liste. Bei mehreren steht von jeder das Beste, darunter die
@@ -56,8 +57,12 @@ Die Kette vor dem Namen sagt, ob der Reiter mitgeht (`WindowTabs`, Regeln in
   den nächsten, wieder verknüpft. Die Kette im Titel des Fensters ist die des vorderen Reiters.
 - **Jeder Reiter ist eine eigene Suche.** Er behält Aktie, Satz, Produktart, gewähltes Papier, Ansicht und alle Kriterien der Bank.
   Zurückschalten zeigt alles sofort wieder, ohne neue Frage. Ein neuer Reiter beginnt mit dem, was im vorderen steht.
-- **Was ein anderes Fenster sucht**, bekommt einen eigenen Reiter im offenen Fenster, damit die Suche des Nutzers stehen bleibt. Dieselbe
-  Frage noch einmal bringt denselben Reiter nach vorn.
+- **Zwei Suchen nebeneinander:** Man zieht einen Reiter heraus. Er nimmt seine Suche mit und kommt genauso zurück, siehe
+  [Reiter herausnehmen](reiter.md). Sobald in einem der beiden Fenster etwas gesagt oder gewählt wird, bleibt das andere bei
+  seinem Satz und seinen Produktarten. Fenster für die andere Art und der Produktvergleich richten sich nach dem, in dem
+  zuletzt gearbeitet wurde.
+- **Was ein anderes Fenster sucht**, bekommt einen eigenen Reiter im offenen Fenster, damit die Suche des Nutzers stehen bleibt; sind
+  mehrere offen, in dem, das am weitesten vorn liegt. Dieselbe Frage noch einmal bringt denselben Reiter nach vorn.
 - **Nach einem Neustart** sind die Reiter mit ihren Aktien wieder da; der Satz beginnt mit den Vorgaben.
 
 ## Was wäre, wenn
@@ -170,9 +175,10 @@ nebeneinander. Keines der Werkzeuge füllt eine Order aus.
 
 | Klasse (`demo.ui.fx.research.finder`) | Aufgabe |
 | --- | --- |
-| `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle drei Fenster gemeinsam; öffnet das Fenster von außen |
+| `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle Fenster gemeinsam; öffnet das Fenster von außen |
+| `FinderDesk.Voice` | was in einem Fenster gesagt und gewählt wird, und wann ein zweites daneben für sich bleibt |
 | `ProductFinderView` | die Suche nach der Erwartung: folgt der Aktie, fragt den Dienst, legt Liste, Chart und Text an ihren Platz |
-| `panel.DerivativeFinderPanel` | das Fenster mit seinen Reitern: welche Suche vorn ist und was die anderen behalten (`ProductFinderView.Stand`) |
+| `panel.DerivativeFinderPanel` | das Fenster mit seinen Reitern: welche Suche vorn ist, was die anderen behalten (`ProductFinderView.Stand`) und was ein Reiter in ein anderes Fenster mitnimmt |
 | `ExpectationBar`, `SentencePane`, `LevelField`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
 | `ProductTable`, `ProductRow` | die Liste |
 | `TargetChart` | der Chart mit Ziel und Stopp |

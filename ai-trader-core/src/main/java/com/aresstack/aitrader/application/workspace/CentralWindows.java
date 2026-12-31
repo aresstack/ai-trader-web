@@ -1,12 +1,16 @@
 package com.aresstack.aitrader.application.workspace;
 
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.PanelMoved;
+import com.aresstack.aitrader.application.workspace.WorkspaceEvent.ToolsChanged;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Applies {@link WindowPlaces} to the windows of one perspective: which of them stand in the central
@@ -66,24 +70,43 @@ final class CentralWindows {
 
     /** Give every window of the centre that has no place yet one, in the order they were opened. */
     static WorkspaceState placeNew(WorkspaceState state, Area area, List<WorkspaceEvent> events) {
+        return placeNew(state, null, area, events);
+    }
+
+    /** @param near the window the new one was a part of; see {@link WindowPlaces#open(List, String, PanelKind, String)} */
+    static WorkspaceState placeNew(WorkspaceState state, String near, Area area, List<WorkspaceEvent> events) {
         WorkspaceState next = state;
         for (PanelState panel : state.panels()) {
             if (panel.bounds() != null || panel.minimized() || panel.undocked() || !next.inCenter(panel.panelId())) continue;
-            next = withoutMaximized(next, panel.panelId(), events);
-            next = move(next, area.places().open(standing(next), panel.panelId(), panel.kind()), events);
+            next = withoutMaximized(next, panel.panelId()::equals, events);
+            next = move(next, area.places().open(standing(next), panel.panelId(), panel.kind(), near), events);
         }
         return next;
     }
 
     /**
+     * A new window gets half of the place another one has. Of a window that fills the area it is half of the area.
+     *
+     * @return empty when that one is not in the area, or has no room at this side
+     */
+    static Optional<WorkspaceState> placeBeside(WorkspaceState state, String panelId, String openId, WindowPlaces.Side side, Area area,
+                                                List<WorkspaceEvent> events) {
+        PanelState open = state.panel(openId).filter(panel -> state.inCenter(openId) && !panel.minimized() && !panel.undocked()).orElse(null);
+        PanelBounds place = open == null ? null : open.maximized() ? PanelBounds.share(0, 0, 1, 1) : open.bounds();
+        if (place == null) return Optional.empty();
+        return area.places().beside(standing(state), new WindowPlaces.Window(openId, open.kind(), place), side, panelId, state.panel(panelId).orElseThrow().kind())
+                .map(places -> move(withoutMaximized(state, panelId::equals, events), places, events));
+    }
+
+    /**
      * Maximized windows go back to their places: they would lie under the window that comes in, or over a new order.
      *
-     * @param except the window that comes in, or null
+     * @param except the ids of those that stay as they are, e.g. the window that comes in
      */
-    static WorkspaceState withoutMaximized(WorkspaceState state, String except, List<WorkspaceEvent> events) {
+    static WorkspaceState withoutMaximized(WorkspaceState state, Predicate<String> except, List<WorkspaceEvent> events) {
         WorkspaceState next = state;
         for (PanelState panel : state.panels()) {
-            if (!panel.maximized() || panel.panelId().equals(except) || !state.inCenter(panel.panelId()) || panel.minimized()
+            if (!panel.maximized() || except.test(panel.panelId()) || !state.inCenter(panel.panelId()) || panel.minimized()
                     || panel.undocked()) continue;
             PanelState restored = panel.withMaximized(false);
             next = next.withPanel(restored);
@@ -102,19 +125,53 @@ final class CentralWindows {
         return move(state, places, events);
     }
 
-    /** A window left the area: its neighbours take over the room it had. */
+    /** A window left the area: its neighbours take over the room it had, or that was kept for it while it was minimized or undocked. */
     static WorkspaceState closeGap(WorkspaceState state, PanelState gone, Area area, List<WorkspaceEvent> events) {
-        if (gone.bounds() == null || gone.minimized() || gone.undocked()) return state;
-        return move(state, area.places().closed(standing(state), gone.bounds()), events);
+        return gone.bounds() == null ? state : move(state, area.places().closed(standing(state), gone.bounds()), events);
+    }
+
+    /** Where the windows of the area stand, by id; also those that are minimized or undocked, whose room is kept for them. */
+    static Map<String, PanelBounds> places(WorkspaceState state) {
+        Map<String, PanelBounds> places = new HashMap<>();
+        for (PanelState panel : state.panels()) if (state.inCenter(panel.panelId())) places.put(panel.panelId(), panel.bounds());
+        return places;
+    }
+
+    /**
+     * The windows stand again as they did before something else moved them. One that the user has filled the area with since
+     * goes on doing so.
+     *
+     * @param after just after they were moved; they have the same places now
+     */
+    static WorkspaceState asBefore(WorkspaceState state, WorkspaceState before, WorkspaceState after, List<WorkspaceEvent> events) {
+        WorkspaceState next = state;
+        for (PanelState then : before.panels()) {
+            PanelState now = next.panel(then.panelId()).orElse(null), put = after.panel(then.panelId()).orElse(null);
+            if (now == null || put == null) continue;
+            PanelState back = now.withBounds(then.bounds()).withMaximized(now.maximized() == put.maximized() ? then.maximized() : now.maximized());
+            if (back.equals(now)) continue;
+            next = next.withPanel(back);
+            events.add(new PanelMoved(next.version(), back));
+        }
+        return next;
+    }
+
+    /** A window is closed: it leaves its slot at the side, or the area. */
+    static WorkspaceState leave(WorkspaceState state, PanelState gone, Area area, List<WorkspaceEvent> events) {
+        if (state.inCenter(gone.panelId())) return closeGap(state, gone, area, events);
+        WorkspaceState next = state.withTools(state.tools().without(gone.panelId()));
+        events.add(new ToolsChanged(next.version(), next.tools()));
+        return next;
     }
 
     /**
      * A window comes back into the area. It keeps the place it had before when that is still free;
-     * otherwise it is treated as a new one.
+     * otherwise it is treated as a new one, as soon as it is seen there: one that is minimized or undocked
+     * is in nobody's way until then.
      */
     static WorkspaceState bringBack(WorkspaceState state, String panelId, Area area, List<WorkspaceEvent> events) {
         PanelState panel = state.panel(panelId).orElseThrow();
-        WorkspaceState next = withoutMaximized(state, panelId, events);
+        WorkspaceState next = panel.minimized() || panel.undocked() ? state : withoutMaximized(state, panelId::equals, events);
         if (panel.bounds() != null) {
             PanelBounds before = panel.bounds().in(area.width(), area.height(), area.gap());
             boolean taken = standing(next).stream().filter(window -> !window.id().equals(panelId))
@@ -127,7 +184,7 @@ final class CentralWindows {
     /** Put all windows of the area in order; the main one comes first, the others as one reads them. */
     static WorkspaceState arrange(WorkspaceState state, WindowPlaces.Arrangement arrangement, String mainPanelId, Area area,
                                   List<WorkspaceEvent> events) {
-        WorkspaceState next = withoutMaximized(state, null, events);
+        WorkspaceState next = withoutMaximized(state, none -> false, events);
         WindowPlaces places = area.places();
         List<WindowPlaces.Window> windows = new ArrayList<>(places.reading(standing(next)));
         windows.sort(Comparator.comparing((WindowPlaces.Window window) -> !window.id().equals(mainPanelId)));

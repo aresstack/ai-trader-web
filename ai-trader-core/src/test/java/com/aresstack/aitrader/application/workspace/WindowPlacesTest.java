@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.workspace;
 
 import com.aresstack.aitrader.application.workspace.WindowPlaces.Arrangement;
+import com.aresstack.aitrader.application.workspace.WindowPlaces.Side;
 import com.aresstack.aitrader.application.workspace.WindowPlaces.Window;
 import org.junit.jupiter.api.Test;
 
@@ -144,6 +145,85 @@ class WindowPlacesTest {
         List<Window> open = open(places, PanelKind.CHART, PanelKind.CHART);
         assertEquals(open.get(0).place(), open.get(1).place());
         assertEquals(PanelBounds.share(0, 0, 1, 1), open.get(1).place());
+    }
+
+    @Test
+    void aTabTakenOutOfAWindowDoesNotHideThatWindowWhileThereIsAnotherOne() {
+        WindowPlaces places = new WindowPlaces(800, 480, 0);
+        PanelBounds left = PanelBounds.share(0, 0, 0.5, 1), right = PanelBounds.share(0.5, 0, 0.5, 1);
+        List<Window> open = List.of(new Window("a", PanelKind.COMPANY, left), new Window("b", PanelKind.CHART, right));
+        assertEquals(Map.of("new", right), places.open(open, "new", PanelKind.COMPANY, "a"));
+        assertEquals(Map.of("new", left), places.open(open, "new", PanelKind.COMPANY, "b"));
+        WindowPlaces small = new WindowPlaces(400, 480, 0);
+        PanelBounds all = PanelBounds.share(0, 0, 1, 1);
+        assertEquals(Map.of("new", all), small.open(List.of(new Window("a", PanelKind.COMPANY, all)), "new", PanelKind.COMPANY, "a"));
+    }
+
+    /** The derivatives on a small screen: the chart is lower than a list of warrants has to be, by a few pixels. */
+    @Test
+    void besideAWindowThatIsTooSmallForTwoAllMoveTogetherAndTheNewOneStandsWhereTheUserPoints() {
+        double width = 1046, height = 695;
+        WindowPlaces places = new WindowPlaces(width, height, 0);
+        Window chart = new Window("chart", PanelKind.CHART, PanelBounds.share(0, 0, 1, 0.45));
+        List<Window> open = List.of(chart, new Window("warrants", PanelKind.WARRANTS, PanelBounds.share(0, 0.45, 0.5, 0.55)),
+                new Window("certificates", PanelKind.CERTIFICATES, PanelBounds.share(0.5, 0.45, 0.5, 0.55)));
+        for (Side side : Side.values()) {
+            Map<String, PanelBounds> placed = places.beside(open, chart, side, "new", PanelKind.WARRANTS).orElseThrow();
+            List<Window> all = new ArrayList<>(moved(open, placed));
+            all.add(new Window("new", PanelKind.WARRANTS, placed.get("new")));
+            assertInOrder(all, width, height, 0, false);
+            for (Window window : all) {
+                PanelBounds place = window.place().in(width, height);
+                assertTrue(PanelSize.of(window.kind()).fits(place.width(), place.height()), side + ": " + window.id() + " is cut: " + place);
+            }
+            assertBeside(placed.get("new").in(width, height), side, placed.get("chart").in(width, height));
+        }
+        Map<String, PanelBounds> right = places.beside(open, chart, Side.RIGHT, "new", PanelKind.WARRANTS).orElseThrow();
+        assertEquals(0, right.get("chart").y(), "the others keep their order: the chart above, the two lists below");
+        assertEquals(right.get("chart").bottom(), right.get("warrants").y());
+        assertEquals(right.get("warrants").right(), right.get("certificates").x());
+        assertTrue(places.beside(open, open.get(1), Side.RIGHT, "new", PanelKind.WARRANTS).isEmpty(), "three lists do not fit into a row");
+        List<Window> byHand = List.of(new Window("chart", PanelKind.CHART, new PanelBounds(0, 0, 1046, 313, 1046, 695)), open.get(1), open.get(2));
+        assertTrue(places.beside(byHand, byHand.getFirst(), Side.RIGHT, "new", PanelKind.WARRANTS).isEmpty(), "what the user placed by hand stays");
+    }
+
+    private static void assertBeside(PanelBounds place, Side side, PanelBounds other) {
+        String what = place + " " + side + " " + other;
+        switch (side) {
+            case LEFT -> assertTrue(place.right() <= other.x(), what);
+            case RIGHT -> assertTrue(place.x() >= other.right(), what);
+            case ABOVE -> assertTrue(place.bottom() <= other.y(), what);
+            case BELOW -> assertTrue(place.y() >= other.bottom(), what);
+        }
+        boolean across = side == Side.LEFT || side == Side.RIGHT;
+        assertTrue(across ? place.y() < other.bottom() && other.y() < place.bottom() : place.x() < other.right() && other.x() < place.right(), what);
+    }
+
+    @Test
+    void whereverTheUserPointsTheNewWindowStandsThereOrNowhere() {
+        Random random = new Random(11);
+        int halves = 0, together = 0;
+        for (int round = 0; round < 400; round++) {
+            double width = 600 + random.nextInt(1700), height = 420 + random.nextInt(1000), gap = random.nextInt(3) * 6;
+            PanelKind[] kinds = new PanelKind[1 + random.nextInt(7)];
+            for (int i = 0; i < kinds.length; i++) kinds[i] = PanelKind.values()[random.nextInt(PanelKind.values().length)];
+            WindowPlaces places = new WindowPlaces(width, height, gap);
+            List<Window> open = open(places, kinds);
+            Window chosen = open.get(random.nextInt(open.size()));
+            PanelKind kind = PanelKind.values()[random.nextInt(PanelKind.values().length)];
+            for (Side side : Side.values()) {
+                Map<String, PanelBounds> placed = places.beside(open, chosen, side, "new", kind).orElse(Map.of());
+                if (placed.isEmpty()) continue;
+                assertBeside(placed.get("new").in(width, height, gap), side, placed.get(chosen.id()).in(width, height, gap));
+                if (placed.size() == 2) halves++;
+                else together++;
+                if (placed.size() == 2 && open.size() > 1) continue;
+                List<Window> all = new ArrayList<>(moved(open, placed));
+                all.add(new Window("new", kind, placed.get("new")));
+                assertInOrder(all, width, height, gap, false);
+            }
+        }
+        assertTrue(halves > 100 && together > 100, halves + " " + together);
     }
 
     /** The chart of a market overview is lower than a list of strategies has to be; nothing may shrink to a stamp. */

@@ -181,7 +181,7 @@ class PerspectiveShellTest {
                 stage[0] = new Stage();
                 // Where the window was last time; the screen of this test still shows that place.
                 new demo.ui.fx.workspace.JsonWindowPlacementStore(home.resolve("window.json"))
-                        .save(new demo.ui.fx.window.WindowPlacement(150, 60, 1500, 900, false));
+                        .save(new com.aresstack.aitrader.application.workspace.WindowPlacement(150, 60, 1500, 900, false));
                 new MainWindow(context, fx[0], host[0], () -> { }).show(demo.ui.fx.shell.ProgramFrame.open(stage[0], home.resolve("window.json")));
                 return null;
             });
@@ -483,12 +483,12 @@ class PerspectiveShellTest {
                 return new javafx.geometry.Point2D(bounds.getMinX() + 200, bounds.getCenterY());
             });
             onFx(() -> {
-                titleBar.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, grip));
-                titleBar.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, rail));
+                mouse(titleBar, MouseEvent.MOUSE_PRESSED, grip);
+                mouse(titleBar, MouseEvent.MOUSE_DRAGGED, rail);
                 assertTrue(view.lookup(".tool-rail.left .rail-section").getStyleClass().contains("drop-target"),
                         "a valid target is highlighted while dragging");
                 stage[0].getScene().getRoot().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
-                titleBar.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, rail));
+                mouse(titleBar, MouseEvent.MOUSE_RELEASED, rail);
                 return null;
             });
             Thread.sleep(300);
@@ -496,9 +496,9 @@ class PerspectiveShellTest {
             assertEquals(40, onFx(firstWidget::getLayoutX), 0.5);
             assertFalse(onFx(() -> view.lookup(".tool-rail.left .rail-section").getStyleClass().contains("drop-target")));
             onFx(() -> {
-                titleBar.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, grip));
-                titleBar.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, rail));
-                titleBar.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, rail));
+                mouse(titleBar, MouseEvent.MOUSE_PRESSED, grip);
+                mouse(titleBar, MouseEvent.MOUSE_DRAGGED, rail);
+                mouse(titleBar, MouseEvent.MOUSE_RELEASED, rail);
                 return null;
             });
             awaitTrue(() -> "LEFT_TOP".equals(fx[0].active().state().placement(first)));
@@ -713,7 +713,7 @@ class PerspectiveShellTest {
                 stage[0].setX(210);
                 return null;
             });
-            awaitTrue(() -> java.util.Optional.of(new demo.ui.fx.window.WindowPlacement(210, 60, 1500, 900, false))
+            awaitTrue(() -> java.util.Optional.of(new com.aresstack.aitrader.application.workspace.WindowPlacement(210, 60, 1500, 900, false))
                     .equals(new demo.ui.fx.workspace.JsonWindowPlacementStore(home.resolve("window.json")).load()),
                     () -> Files.readString(home.resolve("window.json")));
         } finally {
@@ -768,9 +768,11 @@ class PerspectiveShellTest {
                 .collect(java.util.stream.Collectors.toSet());
     }
 
-    private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene) {
-        return new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(), MouseButton.PRIMARY, 1,
-                false, false, false, false, true, false, false, true, false, false, null);
+    private static void mouse(javafx.scene.Node on, javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene) {
+        // What a title bar is dropped on is looked for on the whole screen.
+        javafx.geometry.Point2D screen = on.getScene().getRoot().localToScreen(scene);
+        on.fireEvent(new MouseEvent(type, scene.getX(), scene.getY(), screen.getX(), screen.getY(), MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, true, false, false, null));
     }
 
     /** Layout bounds of a node in its parent: x, y, width, height. */

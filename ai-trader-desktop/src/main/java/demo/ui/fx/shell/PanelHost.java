@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.ToolArrangement;
+import com.aresstack.aitrader.application.workspace.WindowPlace;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -12,23 +13,27 @@ import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.toolwindow.ToolRail;
 import demo.ui.fx.window.DockPane;
 import demo.ui.fx.window.DockWidget;
+import demo.ui.fx.window.ScreenPlaces;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
+import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.Region;
+import javafx.stage.Window;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Central area: the free-floating, snapping, resizable, dockable windows of the original
@@ -62,7 +67,9 @@ public final class PanelHost extends DockPane {
     private final ObservableList<MinimizedWindow> minimizedView = FXCollections.unmodifiableObservableList(minimized);
     private final ObservableList<TaskbarWindow> taskbar = FXCollections.observableArrayList();
     private final ObservableList<TaskbarWindow> taskbarView = FXCollections.unmodifiableObservableList(taskbar);
-    private DockTargets dockTargets;
+    private Function<String, DockWidget.DragDock> carried = panelId -> null;
+    /** Null where windows have no tabs to move, in tests. */
+    private TabMenu tabs;
     /** True while windows follow the size of the area, so that the task bar is worked out once at the end. */
     private boolean placing;
     /** The area the workspace was told last; empty until this pane was on screen. */
@@ -75,16 +82,8 @@ public final class PanelHost extends DockPane {
     /** A window parked in the status bar; the title names the instrument so charts stay apart. */
     public record MinimizedWindow(String panelId, PanelKind kind, String title) { }
 
-    /** A free-floating window of this perspective as the task bar shows it: identity, title and state. */
-    public record TaskbarWindow(String panelId, PanelKind kind, String title, WindowState state) { }
-
-    /** Docking targets outside the centre, found by scene coordinates while a title bar is dragged. */
-    public interface DockTargets {
-        Optional<String> slotAt(double sceneX, double sceneY);
-
-        /** Highlight a slot, or clear with null. */
-        void highlight(String slot);
-    }
+    /** A free-floating window of this perspective as the task bar shows it: what it is called, its whole title and its state. */
+    public record TaskbarWindow(String panelId, String name, String icon, String title, WindowState state) { }
 
     public PanelHost(FxWorkspace workspace, PanelRegistry registry) {
         this.workspace = workspace;
@@ -97,6 +96,11 @@ public final class PanelHost extends DockPane {
         registry.queue().follow(this);
         acceptRailDrops();
         installSnapOverlay();
+        preview.getStyleClass().add("drop-place");
+        preview.setManaged(false);
+        preview.setMouseTransparent(true);
+        preview.setVisible(false);
+        getChildren().add(preview);
         areaSettled.setOnFinished(event -> reportArea(true));
         snapSettings = demo.ui.fx.window.SnapSettings.get().onChange(changed -> javafx.application.Platform.runLater(() -> {
             requestLayout();
@@ -227,32 +231,56 @@ public final class PanelHost extends DockPane {
         return taskbarView;
     }
 
-    public void setDockTargets(DockTargets targets) {
-        dockTargets = targets;
+    // ── What the user moves about ───────────────────────────────
+
+    /** @param carried where a window can be let go besides the middle while the user moves it by its title bar; by its id */
+    void setCarried(Function<String, DockWidget.DragDock> carried) {
+        this.carried = carried;
     }
 
-    private DockWidget.DragDock dragDock(String panelId) {
-        return new DockWidget.DragDock() {
-            @Override public boolean hover(double sceneX, double sceneY) {
-                if (dockTargets == null) return false;
-                Optional<String> slot = dockTargets.slotAt(sceneX, sceneY);
-                dockTargets.highlight(slot.orElse(null));
-                return slot.isPresent();
-            }
-
-            @Override public boolean drop(double sceneX, double sceneY) {
-                if (dockTargets == null) return false;
-                Optional<String> slot = dockTargets.slotAt(sceneX, sceneY);
-                dockTargets.highlight(null);
-                slot.ifPresent(target -> workspace.execute(new WorkspaceCommand.MoveTool(panelId, target, Integer.MAX_VALUE)));
-                return slot.isPresent();
-            }
-
-            @Override public void cancel() {
-                if (dockTargets != null) dockTargets.highlight(null);
-            }
-        };
+    /** @param tabs what can be done with the tabs of a window in its menu, and with keys in one beside the main window */
+    void setTabs(TabMenu tabs) {
+        this.tabs = tabs;
     }
+
+    /** The window that lies in front at this point of the screen, also one that is still to be built; null for none. */
+    String windowAt(double screenX, double screenY, String except) {
+        Point2D at = getScene() == null ? null : screenToLocal(screenX, screenY);
+        // What hangs out of the area is cut off.
+        if (at == null || !getLayoutBounds().contains(at)) return null;
+        for (Node window : windows().reversed()) {
+            if (!window.isVisible() || !window.contains(window.parentToLocal(at))) continue;
+            String id = Stream.concat(entries.keySet().stream(), coming.keySet().stream()).filter(each -> frame(each) == window).findFirst().orElse(except);
+            if (id != null && !id.equals(except)) return id;
+        }
+        return null;
+    }
+
+    /** What stands in the middle for a window, or in a window of its own; one that is still to be built is not built for that. Null for one at the side. */
+    Region frame(String panelId) {
+        Entry entry = entries.get(panelId);
+        return entry == null ? coming.get(panelId) : entry.widget();
+    }
+
+    /**
+     * Where a window goes that is made of a part of this one and that nobody chose a place for: wherever there is room, and
+     * beside one that stands outside the program.
+     */
+    WindowPlace apart(String panelId) {
+        return frame(panelId) instanceof DockWidget widget && widget.isUndocked()
+                ? new WindowPlace.Outside(ScreenPlaces.beside(widget.outside())) : new WindowPlace.Free();
+    }
+
+    /** Shows where a window would stand; null for no place any more. */
+    void preview(PanelBounds place) {
+        preview.setVisible(place != null);
+        if (place == null) return;
+        DockWidget.Geometry geometry = share(place);
+        preview.resizeRelocate(geometry.x(), geometry.y(), geometry.width(), geometry.height());
+        preview.toFront();
+    }
+
+    private final Region preview = new Region();
 
     private final demo.ui.fx.window.SnapOverlay snapOverlay = new demo.ui.fx.window.SnapOverlay();
 
@@ -378,7 +406,7 @@ public final class PanelHost extends DockPane {
         java.util.Comparator<PanelState> large = java.util.Comparator.comparingDouble(panel -> -rect(panel).width() * rect(panel).height());
         missing.stream().sorted(large).forEach(panel -> {
             String id = panel.panelId();
-            ComingWindow place = new ComingWindow(panel.kind().label());
+            ComingWindow place = new ComingWindow(panel.label());
             place.setOnMousePressed(event -> registry.queue().now(id));
             coming.put(id, place);
             getChildren().add(place);
@@ -451,9 +479,19 @@ public final class PanelHost extends DockPane {
             if (applying || registry.state(state.panelId()).undocked() == undocked) return;
             userChange(pendingDocking, state.panelId(), new WorkspaceCommand.UndockPanel(state.panelId(), undocked));
         });
+        widget.setOutside(() -> {
+            PanelState now = registry.state(state.panelId());
+            return now == null ? null : now.outside();
+        }, stands -> {
+            PanelState now = applying ? null : registry.state(state.panelId());
+            if (now != null && !stands.equals(now.outside())) workspace.execute(new WorkspaceCommand.PlaceOutside(state.panelId(), stands));
+        });
         widget.setOnMinimize(() -> workspace.execute(new WorkspaceCommand.MinimizePanel(state.panelId(), true)));
-        widget.setDragDock(dragDock(state.panelId()));
+        widget.setDragDock(carried.apply(state.panelId()));
         widget.setSnapZones(snapZones(state.panelId()));
+        widget.setOnKey(event -> {
+            if (tabs != null) tabs.pressed(state.panelId(), event);
+        });
         // Geometry and stage focus feed the window states of the task bar.
         javafx.beans.InvalidationListener moved = observable -> {
             if (!placing) refreshTaskbar();
@@ -476,9 +514,18 @@ public final class PanelHost extends DockPane {
         int at = place == null ? -1 : getChildren().indexOf(place);
         if (at < 0) addWidget(widget);
         else getChildren().set(at, widget);
+        Window worked = place == null ? null : Window.getWindows().stream().filter(Window::isFocused).findFirst().orElse(null);
         applyState(state);
+        if (place == null) return;
         // A maximized window goes to the front by itself, also over one that has been opened since.
-        if (place != null) stack(workspace.state());
+        stack(workspace.state());
+        // One that comes up beside the main window when the desk is set up does not call the user away.
+        if (worked != null && widget.isUndocked()) worked.requestFocus();
+    }
+
+    /** Builds the windows beside the main window at once; they are on screen also while another perspective is shown. */
+    public void showOutside() {
+        workspace.state().outside().forEach(panel -> registry.queue().now(panel.panelId()));
     }
 
     /**
@@ -544,9 +591,9 @@ public final class PanelHost extends DockPane {
             Entry entry = entries.get(id);
             ComingWindow place = coming.get(id);
             if (entry == null && place == null) continue;
-            String title = entry == null ? state.kind().label() : entry.panel().title().getValue();
+            String title = entry == null ? state.label() : entry.panel().title().getValue();
             WindowState windowState = windowState(entry == null ? place : entry.widget(), state, stacked, top, stageFocused);
-            windows.add(new TaskbarWindow(id, state.kind(), title, windowState));
+            windows.add(new TaskbarWindow(id, state.label(), PerspectiveView.icon(state.face()), title, windowState));
             if (windowState == WindowState.MINIMIZED) parked.add(new MinimizedWindow(id, state.kind(), title));
         }
         if (!windows.equals(taskbar)) taskbar.setAll(windows);
@@ -572,6 +619,7 @@ public final class PanelHost extends DockPane {
     private List<MenuItem> options(String panelId) {
         List<MenuItem> items = new ArrayList<>(entries.get(panelId).panel().options());
         items.add(new SeparatorMenuItem());
+        if (tabs != null) items.addAll(tabs.ofWindow(panelId));
         items.add(dockMenu(panelId));
         demo.ui.fx.research.school.SchoolHelp.addTo(items, registry.state(panelId).entry());
         return items;
@@ -592,7 +640,14 @@ public final class PanelHost extends DockPane {
     private void dispose(String id) {
         Entry entry = entries.remove(id);
         if (entry == null) return;
-        entry.widget().closeDetachedWindow();
+        boolean before = applying;
+        // Its own window closes because it is gone from here, not because the user put it back into the main window.
+        applying = true;
+        try {
+            entry.widget().closeDetachedWindow();
+        } finally {
+            applying = before;
+        }
         removeWidget(entry.widget());
         PanelRegistry.detach(entry.panel().node());
         refreshTaskbar();

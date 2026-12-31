@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.ui.TabStrip;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.InvalidationListener;
@@ -124,6 +125,18 @@ final class ListPanelFrame implements WorkspacePanel {
 
     @Override public ObservableMap<MarketScope.Part, String> outOfScope() {
         return panel.outOfScope();
+    }
+
+    @Override public TabStrip tabStrip() {
+        return panel.tabStrip();
+    }
+
+    @Override public Luggage leave(String tab) {
+        return panel.leave(tab);
+    }
+
+    @Override public void enter(String tab, Luggage brought) {
+        panel.enter(tab, brought);
     }
 
     @Override public ObservableValue<Boolean> aboutInstrument() {

@@ -1,10 +1,16 @@
 package demo.ui.fx.window;
 
+import com.aresstack.aitrader.application.workspace.WindowPlacement;
 import demo.ui.fx.ui.PanelHeader;
+import javafx.animation.AnimationTimer;
+import javafx.animation.PauseTransition;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -12,6 +18,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
@@ -19,10 +26,14 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.robot.Robot;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.stage.Window;
+import javafx.util.Duration;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -38,6 +49,8 @@ public class DockWidget extends Region {
     private static final double STATUS_HEIGHT = 20;
     private static final double RESIZE_MARGIN = 8;
     private static final double SNAP_DISTANCE = 15;
+    /** So much is seen of a window that hangs over a place where it can be let go. */
+    private static final double OVER_TARGET = 0.55;
     /** How far the title bar of a maximized window is pulled before the window comes off. */
     private static final double RESTORE_PULL = 8;
     /** No window gets smaller than this, however small its share of the area is. Its title bar may need more, see {@link #leastWidth}. */
@@ -80,8 +93,15 @@ public class DockWidget extends Region {
     private Stage undockedStage;
     private Runnable onWindowFocusChanged;
     private Runnable onWorkedIn;
+    private Consumer<KeyEvent> onKey = event -> { };
     private DockPane dockedParent;
     private double dockedX, dockedY, dockedW, dockedH;
+    private Supplier<WindowPlacement> lastOutside = () -> null;
+    private Consumer<WindowPlacement> onPlacedOutside = place -> { };
+    /** Runs until the window of its own has come to rest. */
+    private final PauseTransition outsideSettled = new PauseTransition(Duration.millis(400));
+    /** Where that window goes back to when it no longer fills its screen; null while it does not. */
+    private WindowPlacement beforeFilling;
 
     // drag state
     private double dragStartX, dragStartY;
@@ -257,10 +277,6 @@ public class DockWidget extends Region {
         button.setManaged(shown);
     }
 
-    /**
-     * Docking targets outside the pane, e.g. the side rails, offered while the title bar is
-     * dragged. Coordinates are scene coordinates.
-     */
     /** Snap zones of the central area, shown while a title-bar drag holds the second mouse button. */
     public interface SnapZones {
         void show();
@@ -274,12 +290,16 @@ public class DockWidget extends Region {
         void hide();
     }
 
+    /**
+     * Where the widget can go besides a place in the pane while it is moved by its title bar, e.g. to the side or into another
+     * window. Points are those of the screen.
+     */
     public interface DragDock {
         /** Highlight the target under the pointer; true when there is one. */
-        boolean hover(double sceneX, double sceneY);
+        boolean hover(double screenX, double screenY);
 
         /** Take the widget at the pointer; true when a target accepted it. */
-        boolean drop(double sceneX, double sceneY);
+        boolean drop(double screenX, double screenY);
 
         /** Remove any highlight; the drag ended without a docking. */
         void cancel();
@@ -293,8 +313,36 @@ public class DockWidget extends Region {
         dragDock = value;
     }
 
+    /** The title bar, which goes along into a window of its own. */
+    public PanelHeader bar() {
+        return actionBar;
+    }
+
     public boolean isUndocked() {
         return undocked;
+    }
+
+    /**
+     * The window of its own remembers its place on the screens.
+     *
+     * @param last   asked for the place it had the last time when it leaves the main window; null when nobody knows one
+     * @param placed told where it stands whenever it has come to rest
+     */
+    public void setOutside(Supplier<WindowPlacement> last, Consumer<WindowPlacement> placed) {
+        lastOutside = last;
+        onPlacedOutside = placed;
+    }
+
+    /** Where the window of its own stands on the screens; null while the widget is docked. */
+    public WindowPlacement outside() {
+        if (undockedStage == null) return null;
+        return beforeFilling != null ? new WindowPlacement(beforeFilling.x(), beforeFilling.y(), beforeFilling.width(), beforeFilling.height(), true)
+                : new WindowPlacement(undockedStage.getX(), undockedStage.getY(), undockedStage.getWidth(), undockedStage.getHeight(), false);
+    }
+
+    /** The window of the system the widget is in: its own one, or that of the program; null while it is in none. */
+    public Window window() {
+        return undocked ? undockedStage : getScene() == null ? null : getScene().getWindow();
     }
 
     public boolean isMaximized() {
@@ -450,6 +498,11 @@ public class DockWidget extends Region {
         onWindowFocusChanged = handler;
     }
 
+    /** Hears of every key first while the widget has a window of its own; there the keys of the program do nothing. */
+    public void setOnKey(Consumer<KeyEvent> handler) {
+        onKey = handler;
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
 
     private double parentWidth() {
@@ -506,14 +559,15 @@ public class DockWidget extends Region {
                 e.consume();
                 return;
             }
-            if (e.getButton() != MouseButton.PRIMARY || e.getClickCount() >= 2) return;
+            if (e.getButton() != MouseButton.PRIMARY) return;
+            gesture.primaryPressed();
+            if (e.getClickCount() >= 2) return;
             bringToFront();
             dragStartX = getLayoutX();
             dragStartY = getLayoutY();
             dragOffsetX = e.getScreenX();
             dragOffsetY = e.getScreenY();
             gripY = actionBar.sceneToLocal(e.getSceneX(), e.getSceneY()).getY();
-            gesture.primaryPressed();
             dragCancelled = false;
             if (maximized) return;
             e.consume();
@@ -536,7 +590,7 @@ public class DockWidget extends Region {
                 // Dropped with the zones shown: the host snaps the window and reports its geometry.
                 if (snapZones != null && snapZones.drop(e.getSceneX(), e.getSceneY())) return;
             }
-            if (result != SnapGesture.Result.IGNORED && dragDock != null && !undocked && dragDock.drop(e.getSceneX(), e.getSceneY())) {
+            if (result != SnapGesture.Result.IGNORED && dragDock != null && !undocked && dragDock.drop(e.getScreenX(), e.getScreenY())) {
                 // The panel now lives in a slot; its floating frame stays as it was before the drag.
                 if (!maximized) {
                     setLayoutX(dragStartX);
@@ -551,7 +605,8 @@ public class DockWidget extends Region {
             if (gesture.dragged(e.isPrimaryButtonDown()) == SnapGesture.Result.DRAG_STARTED) installEscape();
             if (!gesture.dragging()) return;
             boolean overZone = gesture.zonesShown() && snapZones != null && snapZones.hover(e.getSceneX(), e.getSceneY());
-            boolean overTarget = !overZone && dragDock != null && dragDock.hover(e.getSceneX(), e.getSceneY());
+            if (overZone && dragDock != null) dragDock.cancel();
+            boolean overTarget = !overZone && dragDock != null && dragDock.hover(e.getScreenX(), e.getScreenY());
             if (maximized) {
                 e.consume();
                 // Over a slot the window is about to dock; it stays as it is until it is dropped.
@@ -564,7 +619,7 @@ public class DockWidget extends Region {
             double newY = overTarget ? dragStartY + dy : snapY(dragStartY + dy, getHeight());
             setLayoutX(inViewX(newX, getWidth(), parentWidth()));
             setLayoutY(inViewY(newY, parentHeight()));
-            setOpacity(overTarget ? 0.55 : 1);
+            setOpacity(overTarget ? OVER_TARGET : 1);
             e.consume();
         });
     }
@@ -828,6 +883,7 @@ public class DockWidget extends Region {
 
         dockedParent = dp;
         if (maximized) setMaximized(false);
+        WindowPlacement place = ScreenPlaces.seen(lastOutside.get()).orElseGet(() -> placeOverDocked(dp));
         dockedX = getLayoutX();
         dockedY = getLayoutY();
         dockedW = getWidth();
@@ -863,8 +919,9 @@ public class DockWidget extends Region {
 
         undockedStage = new Stage();
         undockedStage.initStyle(StageStyle.UNDECORATED);
-        Scene scene = new Scene(root, dockedW, dockedH);
+        Scene scene = new Scene(root, place.width(), place.height());
         if (dp.getScene() != null) scene.getStylesheets().addAll(dp.getScene().getStylesheets());
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> onKey.accept(event));
         undockedStage.setScene(scene);
         undockedStage.setTitle(title);
         undockedStage.setOnCloseRequest(e -> {
@@ -874,34 +931,7 @@ public class DockWidget extends Region {
 
         // Window controls actions
         winMin.setOnAction(e -> undockedStage.setIconified(true));
-        final double[] restoreState = new double[5]; // x, y, w, h, maximized
-        winMax.setOnAction(e -> {
-            if (restoreState[4] == 1) {
-                undockedStage.setX(restoreState[0]);
-                undockedStage.setY(restoreState[1]);
-                undockedStage.setWidth(restoreState[2]);
-                undockedStage.setHeight(restoreState[3]);
-                winMax.setGraphic(createWinIcon("max"));
-                winMax.getTooltip().setText("Maximieren");
-                restoreState[4] = 0;
-            } else {
-                restoreState[0] = undockedStage.getX();
-                restoreState[1] = undockedStage.getY();
-                restoreState[2] = undockedStage.getWidth();
-                restoreState[3] = undockedStage.getHeight();
-                // On the screen the window is on, not on the first one.
-                var bounds = javafx.stage.Screen.getScreensForRectangle(undockedStage.getX() + undockedStage.getWidth() / 2,
-                        undockedStage.getY() + undockedStage.getHeight() / 2, 1, 1).stream().findFirst()
-                        .orElse(javafx.stage.Screen.getPrimary()).getVisualBounds();
-                undockedStage.setX(bounds.getMinX());
-                undockedStage.setY(bounds.getMinY());
-                undockedStage.setWidth(bounds.getWidth());
-                undockedStage.setHeight(bounds.getHeight());
-                winMax.setGraphic(createWinIcon("restore"));
-                winMax.getTooltip().setText("Wiederherstellen");
-                restoreState[4] = 1;
-            }
-        });
+        winMax.setOnAction(e -> fillScreen(beforeFilling == null, winMax));
         winClose.setOnAction(e -> {
             e.consume();
             redock();
@@ -922,13 +952,17 @@ public class DockWidget extends Region {
             if (e.isPrimaryButtonDown() && NativeWindows.handle(undockedStage).isPresent()) {
                 nativeDrag[0] = true;
                 e.consume();
-                javafx.application.Platform.runLater(() -> NativeWindows.beginMove(undockedStage));
+                moveBySystem();
                 return;
             }
             undockedStage.setX(e.getScreenX() - dragOff[0]);
             undockedStage.setY(e.getScreenY() - dragOff[1]);
+            hoverOutside(e.getScreenX(), e.getScreenY());
         });
-        topBar.setOnMouseReleased(e -> nativeDrag[0] = false);
+        topBar.setOnMouseReleased(e -> {
+            if (!nativeDrag[0] && isOnBar(e) && !e.isStillSincePress()) dropOutside(e.getScreenX(), e.getScreenY());
+            nativeDrag[0] = false;
+        });
         topBar.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2 && isOnBar(e)) redock();
         });
@@ -939,14 +973,106 @@ public class DockWidget extends Region {
         show(closeLabel, false);
         show(minimizeLabel, false);
         show(maximizeLabel, false);
+        put(undockedStage, place.x(), place.y(), place.width(), place.height());
         undockedStage.show();
         undockedStage.setMinWidth(leastWidth() + winControls.getWidth());
         undockedStage.setMinHeight(MIN_HEIGHT);
+        if (place.maximized()) fillScreen(true, winMax);
         NativeWindows.attach(undockedStage);
+        followOutside(undockedStage);
         undockedStage.focusedProperty().addListener((observable, oldValue, value) -> {
             if (onWindowFocusChanged != null) onWindowFocusChanged.run();
         });
         if (onDockingChanged != null) onDockingChanged.accept(true);
+    }
+
+    /**
+     * Windows moves the window and tells nobody of the mouse meanwhile, so the program looks where it is whenever it draws.
+     * The call comes back when the user lets go; after Escape the window is back where it was, and that is no place to let
+     * it go.
+     */
+    private void moveBySystem() {
+        Stage moved = undockedStage;
+        if (moved == null) return;
+        double x = moved.getX(), y = moved.getY();
+        Robot mouse = new Robot();
+        AnimationTimer following = new AnimationTimer() {
+            private Point2D last = mouse.getMousePosition();
+
+            @Override public void handle(long now) {
+                Point2D pointer = mouse.getMousePosition();
+                if (pointer.equals(last)) return;
+                last = pointer;
+                hoverOutside(pointer.getX(), pointer.getY());
+            }
+        };
+        following.start();
+        try {
+            NativeWindows.beginMove(moved);
+        } finally {
+            following.stop();
+        }
+        if (moved.getX() != x || moved.getY() != y) dropOutside(mouse.getMouseX(), mouse.getMouseY());
+        else endOutside();
+    }
+
+    /** The window lies over what is under the pointer; the user sees through it where it can be let go. */
+    private void hoverOutside(double screenX, double screenY) {
+        if (dragDock != null && undockedStage != null) undockedStage.setOpacity(dragDock.hover(screenX, screenY) ? OVER_TARGET : 1);
+    }
+
+    private void dropOutside(double screenX, double screenY) {
+        endOutside();
+        if (dragDock != null && undocked) dragDock.drop(screenX, screenY);
+    }
+
+    private void endOutside() {
+        if (undockedStage != null) undockedStage.setOpacity(1);
+        if (dragDock != null) dragDock.cancel();
+    }
+
+    /** Over the place it has in the main window; one that never had any comes up in the middle of the same screen. */
+    private WindowPlacement placeOverDocked(DockPane pane) {
+        Point2D corner = getWidth() > 0 && getHeight() > 0 ? localToScreen(0, 0) : null;
+        if (corner != null) return new WindowPlacement(corner.getX(), corner.getY(), getWidth(), getHeight(), false);
+        return ScreenPlaces.middle(pane.getScene() == null ? null : pane.getScene().getWindow(), 640, 480);
+    }
+
+    private static void put(Stage stage, double x, double y, double width, double height) {
+        stage.setX(x);
+        stage.setY(y);
+        stage.setWidth(width);
+        stage.setHeight(height);
+    }
+
+    private void fillScreen(boolean fill, Button button) {
+        if (fill) {
+            beforeFilling = outside();
+            // On the screen the window is on, not on the first one.
+            Rectangle2D bounds = ScreenPlaces.screenAt(beforeFilling.x() + beforeFilling.width() / 2, beforeFilling.y() + beforeFilling.height() / 2).getVisualBounds();
+            put(undockedStage, bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight());
+        } else {
+            put(undockedStage, beforeFilling.x(), beforeFilling.y(), beforeFilling.width(), beforeFilling.height());
+            beforeFilling = null;
+        }
+        button.setGraphic(createWinIcon(fill ? "restore" : "max"));
+        button.getTooltip().setText(fill ? "Wiederherstellen" : "Maximieren");
+    }
+
+    /** Tells where the window stands, now and whenever it was moved or made larger or smaller. */
+    private void followOutside(Stage stage) {
+        outsideSettled.setOnFinished(event -> tellOutside());
+        ChangeListener<Object> moved = (observable, before, now) -> outsideSettled.playFromStart();
+        stage.xProperty().addListener(moved);
+        stage.yProperty().addListener(moved);
+        stage.widthProperty().addListener(moved);
+        stage.heightProperty().addListener(moved);
+        outsideSettled.playFromStart();
+    }
+
+    private void tellOutside() {
+        // A minimized window reports a place far outside every screen; that is not where the user put it.
+        if (undockedStage != null && !undockedStage.isIconified()) onPlacedOutside.accept(outside());
     }
 
     private static boolean isOnBar(MouseEvent e) {
@@ -976,6 +1102,10 @@ public class DockWidget extends Region {
 
     private void redock() {
         if (!undocked || dockedParent == null) return;
+        if (outsideSettled.getStatus() == javafx.animation.Animation.Status.RUNNING) {
+            outsideSettled.stop();
+            tellOutside();
+        }
 
         // Take action bar + content back from stage
         BorderPane root = (BorderPane) undockedStage.getScene().getRoot();
@@ -991,12 +1121,15 @@ public class DockWidget extends Region {
         setPrefWidth(dockedW);
         setPrefHeight(dockedH);
         resize(dockedW, dockedH);
+        // Never docked before, it has no place here yet; whoever gives it one shows it.
+        if (dockedW <= 0 || dockedH <= 0) setVisible(false);
 
         dockedParent.getChildren().add(this);
         bringToFront();
 
         undockedStage.close();
         undockedStage = null;
+        beforeFilling = null;
         undocked = false;
         updateDockIcon();
         show(closeLabel, true);

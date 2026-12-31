@@ -1,6 +1,6 @@
 # Wo Fenster stehen
 
-Stand: 2026-12-30. Gilt für die Fenster in der Mitte einer Perspektive. Die Seitenspalten regelt `ToolWindowLayout`.
+Stand: 2026-12-31. Gilt für die Fenster in der Mitte einer Perspektive. Die Seitenspalten regelt `ToolWindowLayout`.
 
 ## Was der Nutzer sieht
 
@@ -15,6 +15,13 @@ Stand: 2026-12-30. Gilt für die Fenster in der Mitte einer Perspektive. Die Sei
   nebeneinander.
 - Die Fläche ist immer gefüllt. Schließt man ein Fenster, füllen die Nachbarn die Lücke. Ein kleines Fenster wie „Kurse“
   wird dabei größer, als es müsste, und gibt diesen Platz als Erstes wieder her, wenn das nächste Fenster aufgeht.
+- Einem abgedockten oder minimierten Fenster bleibt sein Platz in der Mitte frei. Schließt man es, füllen ihn ebenfalls die Nachbarn.
+- **Ein Reiter, den man über einem Fenster loslässt**, bekommt die Hälfte dieses Fensters, an der Seite, auf die man zeigt. Ist es für
+  zwei zu klein, rücken alle zusammen, und der Reiter steht an der gewünschten Seite. Ohne gewählten Platz (Menü, Tasten) sucht er
+  sich freien Platz, sonst teilt sich sein altes Fenster. Legt man ihn zurück, stehen alle wieder wie davor. Alles Weitere steht unter
+  [Reiter herausnehmen](reiter.md).
+- **Fenster neben dem Programm** bleiben stehen, wenn man die Perspektive wechselt, und arbeiten weiter. Nach einem Neustart sind sie
+  wieder auf demselben Bildschirm am selben Platz, auch maximiert. Fehlt der Bildschirm, kommen sie über dem Programm hoch.
 - ☰ → „Fenster öffnen“ und ein Rechtsklick auf die freie Fläche zeigen dieselbe Liste. Zeigt man auf einen Eintrag,
   steht daneben in einem Satz, wozu das Fenster da ist.
 - ☰ → „Fenster anordnen“ stellt alle Fenster der Mitte nebeneinander, das aktive groß mit den übrigen daneben oder in ein
@@ -44,8 +51,9 @@ Vergrößern und Verkleinern nie, deshalb geht dabei nichts verloren.
 
 ## Regeln und Größen
 
-- `WindowPlaces` rechnet, ohne JavaFX und mit eigenem Test: `open` (Platz für ein neues Fenster), `closed` (Lücke
-  füllen), `arrange` (alle ordnen: nebeneinander, großes Fenster mit Stapel, Raster).
+- `WindowPlaces` rechnet, ohne JavaFX und mit eigenem Test: `open` (Platz für ein neues Fenster), `beside` (Platz neben einem
+  bestimmten), `closed` (Lücke füllen), `arrange` (alle ordnen: nebeneinander, großes Fenster mit Stapel, Raster). Plätze auf den
+  Bildschirmen, für Fenster neben dem Programm, rechnet `ScreenPlaces`.
 - `PanelSize.of(art)` sagt für jede Fensterart, wie klein ihr Inhalt noch lesbar ist, wie groß er gut aussieht und ab
   wann mehr Platz nichts bringt. Das ist die einzige Stelle für Größen. Schneidet ein Fenster seinen Inhalt ab, wird
   hier die kleinste Größe erhöht.
@@ -56,13 +64,16 @@ Vergrößern und Verkleinern nie, deshalb geht dabei nichts verloren.
 
 ## Rückgängig
 
-Nach dem Schließen eines Fensters oder einer Perspektive, nach dem Löschen aus der Watchlist oder einer ganzen Liste und
-nach dem Anordnen steht unten in der Mitte acht Sekunden lang ein Hinweis: „Kurse „DEMO AG“ geschlossen · Rückgängig“.
+Nach dem Schließen eines Fensters oder einer Perspektive, nach dem Löschen aus der Watchlist oder einer ganzen Liste, nach dem
+Verschieben eines Reiters und nach dem Anordnen steht unten in der Mitte acht Sekunden lang ein Hinweis: „Kurse „DEMO AG“
+geschlossen · Rückgängig“.
 Strg+Z und ☰ → „Rückgängig“ gehen auch später noch, Schritt für Schritt bis zu 30 Schritte zurück, bis das Programm beendet
 wird.
 
 - Zurück kommt das Fenster mit seinen Einstellungen, seinem Wertpapier und an seinem Platz. Steht dort inzwischen ein
   anderes, sucht es sich einen neuen. Werte einer Watchlist kommen an ihre alte Stelle in der Liste.
+- Ein Reiter kommt in sein altes Fenster an seine alte Stelle, und dieses hat wieder seine frühere Größe. Ketten, die beim
+  Herausnehmen durchgestrichen wurden, sind wieder verknüpft.
 - Mehrere Werte, die kurz nacheinander aus einer Liste verschwinden, sind ein Schritt.
 - Eine Order ist nie dabei: Der Weg zurück gilt nur für die Anordnung und die Watchlists.
 

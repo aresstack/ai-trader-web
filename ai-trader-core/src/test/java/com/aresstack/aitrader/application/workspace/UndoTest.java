@@ -141,6 +141,46 @@ class UndoTest {
         assertNoOverlap();
     }
 
+    @Test void theRoomKeptForAWindowThatIsNotSeenGoesToTheOthersWhenItIsClosed() {
+        String chart = run(OpenInstrumentPanel.of(PanelKind.CHART, beta, null)).reference();
+        run(new ClosePanel(chart));
+        Map<String, List<Long>> without = places();
+        run(new Undo());
+        Map<String, List<Long>> places = places();
+        for (WorkspaceCommand away : List.of(new MinimizePanel(chart, true), new UndockPanel(chart, true))) {
+            run(away);
+            WorkspaceState before = state();
+            run(new ClosePanel(chart));
+            assertEquals(without, places(), "as if it had stood there until now");
+            run(new Undo());
+            assertEquals(before.panels(), state().panels(), "it is back where it was, and its room is kept for it again");
+            run(away instanceof MinimizePanel ? new FocusPanel(chart) : new UndockPanel(chart, false));
+            assertEquals(places, places());
+        }
+    }
+
+    @Test void aWindowThatIsNotSeenFindsAnotherPlaceOnceItsOwnIsTaken() {
+        for (boolean minimized : new boolean[]{true, false}) {
+            String chart = run(OpenInstrumentPanel.of(PanelKind.CHART, beta, null)).reference();
+            String quote = run(new OpenPanel(PanelKind.QUOTE, null, null, false)).reference(), venues = id(PanelKind.EXCHANGES);
+            run(minimized ? new MinimizePanel(chart, true) : new UndockPanel(chart, true));
+            run(new ClosePanel(chart));
+            UndoHistory.Step closed = perspectives.history().newest().orElseThrow();
+            run(new ClosePanel(quote));
+            run(new MaximizePanel(venues, true));
+            List<PanelState> others = state().panels();
+            assertTrue(closed.back().getAsBoolean());
+            assertEquals(others, state().panels().stream().filter(panel -> !panel.panelId().equals(chart)).toList(), "it is in nobody's way");
+            run(new MaximizePanel(venues, false));
+            run(minimized ? new FocusPanel(chart) : new UndockPanel(chart, false));
+            // The program asks for a place as soon as it sees a window without one.
+            run(new PlaceWindows("trading", 1200, 800, 0, true));
+            assertTrue(places().containsKey(chart));
+            assertNoOverlap();
+            run(new ClosePanel(chart));
+        }
+    }
+
     @Test void aSideWindowReturnsToItsSlotAndOpens() {
         String order = id(PanelKind.ORDER);
         ToolArrangement tools = state().tools();

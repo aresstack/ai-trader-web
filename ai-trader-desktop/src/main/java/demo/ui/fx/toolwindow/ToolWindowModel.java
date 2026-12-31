@@ -24,6 +24,7 @@ public final class ToolWindowModel {
     private final Map<ToolPlacement.Side, Double> topShares = new EnumMap<>(ToolPlacement.Side.class);
     private final List<Consumer<ToolWindowModel>> listeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<ToolWindowModel>> sizeListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<ToolWindowModel>> nameListeners = new CopyOnWriteArrayList<>();
 
     public ToolWindowModel() {
         for (ToolPlacement placement : ToolPlacement.values()) order.put(placement, new ArrayList<>());
@@ -46,6 +47,14 @@ public final class ToolWindowModel {
         order.values().forEach(ids -> ids.remove(id));
         open.values().removeIf(id::equals);
         changed();
+    }
+
+    /** A tool goes by another name or icon from now on. Its window, and what is in it, stay as they are. */
+    public void rename(String id, String title, String icon) {
+        ToolWindow tool = tools.get(id);
+        if (tool == null || tool.title().equals(title) && tool.icon().equals(icon)) return;
+        tools.put(id, tool.named(title, icon));
+        for (Consumer<ToolWindowModel> listener : nameListeners) listener.accept(this);
     }
 
     public Optional<ToolWindow> tool(String id) {
@@ -182,6 +191,12 @@ public final class ToolWindowModel {
     public Runnable onResize(Consumer<ToolWindowModel> listener) {
         sizeListeners.add(listener);
         return () -> sizeListeners.remove(listener);
+    }
+
+    /** Told when a tool goes by another name; no window has moved then. */
+    Runnable onRename(Consumer<ToolWindowModel> listener) {
+        nameListeners.add(listener);
+        return () -> nameListeners.remove(listener);
     }
 
     /** Take over sizes the user dragged and tell the resize listeners when one of them is new. */

@@ -17,7 +17,9 @@ import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.shell.PerspectiveView;
 import demo.ui.fx.ui.PanelHeader;
+import demo.ui.fx.ui.TabStrip;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
@@ -38,6 +40,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -180,13 +183,11 @@ public final class Stagehand {
         off();
         // A window that already shows this security is brought to the front; nobody wants the same chart twice. One without a
         // chain is told in any case: it may have gone on to another security by itself.
-        Optional<String> shows = instrument == null || !kind.instrumentBound() ? Optional.empty() : onFx(() -> {
-            WorkspaceState state = perspectives.active().state();
-            // One on the wanted tab goes first, then one that has it as its own: a linked window may show something else a click later.
-            return state.panels().stream().filter(panel -> panel.kind() == kind.window() && state.subjectOf(panel.panelId())
-                            .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false))
-                    .min(Comparator.comparing((PanelState panel) -> !panel.shows(kind)).thenComparing(PanelState::followsFocus)).map(PanelState::panelId);
-        });
+        Optional<String> shows = instrument == null || !kind.instrumentBound() ? Optional.empty() : onFx(() ->
+                // One on the wanted tab goes first, then one that has it as its own: a linked window may show something else a click later.
+                windows().stream().filter(panel -> panel.offers(kind) && state(panel.panelId()).subjectOf(panel.panelId())
+                                .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false))
+                        .min(Comparator.comparing((PanelState panel) -> !panel.shows(kind)).thenComparing(PanelState::followsFocus)).map(PanelState::panelId));
         String id;
         if (shows.isPresent()) id = shows.get();
         else if (instrument != null && kind.instrumentBound() && kind.multiInstance()) {
@@ -202,10 +203,17 @@ public final class Stagehand {
         return id;
     }
 
-    /** Turns a window to the tab an entry leads to; a window that is on it already, or an entry without a tab, changes nothing. */
-    void turn(String id, PanelKind entry) {
-        boolean there = onFx(() -> perspectives.active().state().panel(id).map(panel -> panel.shows(entry)).orElse(true));
-        if (!there) CompanyTab.of(entry).ifPresent(tab -> done(new WorkspaceCommand.ConfigureCompany(id, tab)));
+    /**
+     * Turns a window to the tab an entry leads to; a window that is on it already, or an entry without a tab, changes nothing.
+     *
+     * @return false when that tab stands in another window
+     */
+    boolean turn(String id, PanelKind entry) {
+        PanelState window = onFx(() -> state(id).panel(id).orElse(null));
+        if (window == null || window.shows(entry)) return true;
+        if (!window.offers(entry)) return false;
+        CompanyTab.of(entry).ifPresent(tab -> done(new WorkspaceCommand.ConfigureCompany(id, tab)));
+        return true;
     }
 
     /** The perspectives by name, in the order of their tabs. */
@@ -273,7 +281,7 @@ public final class Stagehand {
     public void maximise(String window, boolean on) {
         off();
         String id = panelId(window);
-        if (!onFx(() -> perspectives.active().state().inCenter(id))) {
+        if (!onFx(() -> state(id).inCenter(id))) {
             if (on) throw new IllegalArgumentException("„" + title(id) + "“ steht in einer Seitenleiste und lässt sich dort nicht maximieren.");
             done(new WorkspaceCommand.ShowTool(id, true));
             return;
@@ -286,7 +294,67 @@ public final class Stagehand {
     public void minimise(String window) {
         off();
         String id = panelId(window);
-        done(onFx(() -> perspectives.active().state().inCenter(id)) ? new WorkspaceCommand.MinimizePanel(id, true) : new WorkspaceCommand.ShowTool(id, false));
+        done(onFx(() -> state(id).inCenter(id)) ? new WorkspaceCommand.MinimizePanel(id, true) : new WorkspaceCommand.ShowTool(id, false));
+    }
+
+    /**
+     * Gives a tab a window of its own, so that it can be seen beside the others, e.g. the analysts beside the balance sheet.
+     *
+     * @param tab as the window calls it; empty for the one in front
+     * @return the new window's id
+     */
+    public String takeOut(String window, String tab) {
+        off();
+        String id = panelId(window);
+        String made = done(onFx(() -> host.of(id).tabs().out(id, tab(id, tab)))).reference();
+        toFront(made);
+        settle(made);
+        return made;
+    }
+
+    /**
+     * Lays a tab into another window. One that had no other tab closes by it.
+     *
+     * @param tab  as the window calls it; empty for the one in front
+     * @param into the window that takes it; empty for the one it fits best
+     * @return the id of that window
+     */
+    public String layInto(String window, String tab, String into) {
+        off();
+        String id = panelId(window), to = into.isBlank() ? onFx(() -> home(id, tab(id, tab))) : panelId(into);
+        if (to.equals(id)) throw new IllegalArgumentException("Dort steht der Reiter schon.");
+        done(new WorkspaceCommand.MoveTab(id, onFx(() -> tab(id, tab)), to));
+        toFront(to);
+        settle(to);
+        return to;
+    }
+
+    private String home(String id, String tab) {
+        PanelState from = state(id).panel(id).orElseThrow();
+        if (from.frontTab() == null) throw new IllegalArgumentException("„" + from.label() + "“ hat keine Reiter.");
+        return state(id).homes(from, tab).stream().findFirst().map(PanelState::panelId)
+                .orElseThrow(() -> new IllegalArgumentException("Es ist kein anderes Fenster offen, in das dieser Reiter passt."));
+    }
+
+    /** The tab a window calls so; empty for one without tabs, the workspace says so then. On the JavaFX thread. */
+    private String tab(String id, String name) {
+        PanelState window = state(id).panel(id).orElseThrow();
+        TabStrip row = panel(id).tabStrip();
+        if (name.isBlank() || row == null) return Objects.requireNonNullElse(window.frontTab(), "");
+        List<String> names = window.tabNames().stream().map(row::label).toList();
+        int found = Setting.match(names, name.strip());
+        if (found < 0) throw new IllegalArgumentException("In „" + window.label() + "“ heißt kein Reiter „" + name.strip() + "“. Es gibt: " + String.join(", ", names) + ".");
+        return window.tabNames().get(found);
+    }
+
+    /** What a window calls a tab; empty for the one in front, and the name of the window where it has none. */
+    String tabName(String window, String tab) {
+        String id = panelId(window);
+        return onFx(() -> {
+            TabStrip row = panel(id).tabStrip();
+            String found = tab(id, tab);
+            return row == null || found.isEmpty() ? state(id).panel(id).orElseThrow().label() : row.label(found);
+        });
     }
 
     /**
@@ -298,21 +366,34 @@ public final class Stagehand {
         Optional<GuidedWindow> beside = guided(wanted);
         if (beside.isPresent()) return onFx(() -> beside.filter(GuidedWindow::showing).map(GuidedWindow::name));
         return onFx(() -> {
-            WorkspaceState state = perspectives.active().state();
             Optional<PanelKind> known = kind(wanted);
-            return inFront(state, state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.shows(known.get())).toList());
+            return inFront(windows().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.shows(known.get())).toList());
         });
     }
 
-    /** Which of these windows lies in front of the others; empty when none is on screen. On the JavaFX thread. */
-    private Optional<String> inFront(WorkspaceState state, List<PanelState> windows) {
-        return windows.stream().filter(panel -> onScreen(state, panel)).map(PanelState::panelId).max(Comparator.comparingInt(this::height));
+    /**
+     * Which of these windows is meant: the one in front of the others. Where views were taken out of a window, the one with the
+     * most of them still goes by the name of the whole. Empty when none is on screen. On the JavaFX thread.
+     */
+    private Optional<String> inFront(List<PanelState> windows) {
+        return windows.stream().filter(panel -> onScreen(state(panel.panelId()), panel))
+                .max(Comparator.comparingInt((PanelState panel) -> -panel.lacking()).thenComparingInt(panel -> height(panel.panelId()))).map(PanelState::panelId);
+    }
+
+    /** The windows of the perspective in front, then those of others that stand on screen beside the main window. On the JavaFX thread. */
+    List<PanelState> windows() {
+        return Stream.concat(perspectives.active().state().panels().stream(), perspectives.alsoOnScreen().stream().flatMap(state -> state.outside().stream())).toList();
+    }
+
+    /** The perspective a window belongs to. On the JavaFX thread. */
+    WorkspaceState state(String id) {
+        return perspectives.of(id).state();
     }
 
     /** Whether a window with this id is there, also one that is put away. */
     public boolean isOpen(String id) {
         Optional<GuidedWindow> beside = guided(id);
-        return onFx(() -> beside.map(GuidedWindow::showing).orElseGet(() -> perspectives.active().state().panel(id).isPresent()));
+        return onFx(() -> beside.map(GuidedWindow::showing).orElseGet(() -> windows().stream().anyMatch(panel -> panel.panelId().equals(id))));
     }
 
     /** What the user calls a window, e.g. "Optionsscheine". */
@@ -321,7 +402,7 @@ public final class Stagehand {
         Optional<GuidedWindow> beside = guided(window);
         if (beside.isPresent()) return beside.get().title();
         String id = panelId(window);
-        return onFx(() -> perspectives.active().state().panel(id).orElseThrow().kind().label());
+        return onFx(() -> state(id).panel(id).orElseThrow().label());
     }
 
     // ── What a window shows ────────────────────────────────────
@@ -340,9 +421,9 @@ public final class Stagehand {
         String id = panelId(window);
         settle(id);
         return onFx(() -> {
-            WorkspaceState state = perspectives.active().state();
+            WorkspaceState state = state(id);
             PanelState panelState = state.panel(id).orElseThrow();
-            StringBuilder text = new StringBuilder("Fenster ").append(id).append(" · ").append(panelState.kind().label());
+            StringBuilder text = new StringBuilder("Fenster ").append(id).append(" · ").append(panelState.label());
             heading(id).ifPresent(title -> text.append(" · „").append(title).append('“'));
             security(state, panelState).ifPresent(name -> text.append(" · ").append(name));
             if (!onScreen(state, panelState)) text.append(" · gerade nicht zu sehen (view_open oder view_point holt es nach vorn)");
@@ -352,8 +433,8 @@ public final class Stagehand {
 
     /** What a window's title says beyond the name of the window; empty while it says nothing else. On the JavaFX thread. */
     Optional<String> heading(String id) {
-        return perspectives.active().state().panel(id).flatMap(panel -> host.active().registry().existing(id).map(shown -> shown.title().getValue())
-                .filter(title -> !title.isBlank() && !title.equals(panel.kind().label())));
+        return state(id).panel(id).flatMap(panel -> host.of(id).registry().existing(id).map(shown -> shown.title().getValue())
+                .filter(title -> !title.isBlank() && !title.equals(panel.label())));
     }
 
     /**
@@ -361,7 +442,7 @@ public final class Stagehand {
      * in a group of linked windows and shows none, e.g. the map of the world or the news of a country. On the JavaFX thread.
      */
     Optional<String> security(WorkspaceState state, PanelState panel) {
-        var window = host.active().registry().existing(panel.panelId());
+        var window = host.of(panel.panelId()).registry().existing(panel.panelId());
         if (!window.map(WorkspacePanel::aboutInstrument).map(ObservableValue::getValue).orElse(true)) return Optional.empty();
         return state.subjectOf(panel.panelId()).map(selection -> selection.instrument().name()).filter(name -> panel.kind().instrumentBound()
                 || window.map(shown -> shown.title().getValue()).filter(title -> title.contains(name)).isPresent())
@@ -441,7 +522,7 @@ public final class Stagehand {
     }
 
     private boolean instrumentBound(String id) {
-        return onFx(() -> perspectives.active().state().panel(id).orElseThrow().kind().instrumentBound());
+        return onFx(() -> state(id).panel(id).orElseThrow().kind().instrumentBound());
     }
 
     /** Names another security in the title of a window, as the user would: one that was linked keeps it as its own from then on. */
@@ -685,8 +766,8 @@ public final class Stagehand {
             })) return "";
             pause(80);
         }
-        PanelState state = onFx(() -> perspectives.active().state().panel(id).orElse(null));
-        String way = state == null || state.maximized() ? "" : onFx(() -> perspectives.active().state().inCenter(id))
+        PanelState state = onFx(() -> state(id).panel(id).orElse(null));
+        String way = state == null || state.maximized() ? "" : !state.undocked() && onFx(() -> state(id).inCenter(id))
                 ? " view_window mit maximieren macht es groß." : " Der Nutzer kann es größer ziehen.";
         return "\nDer Rahmen ist gerade nicht zu sehen, weil das Fenster dafür zu klein ist." + way;
     }
@@ -806,9 +887,9 @@ public final class Stagehand {
     // ── For the tools beside it ────────────────────────────────
 
     private void requireOperable(String id) {
-        PanelState state = perspectives.active().state().panel(id).orElseThrow();
+        PanelState state = state(id).panel(id).orElseThrow();
         if (operable(state.kind())) return;
-        throw new IllegalArgumentException("Das Fenster „" + state.kind().label() + "“ zeigt ein Berater nur. "
+        throw new IllegalArgumentException("Das Fenster „" + state.label() + "“ zeigt ein Berater nur. "
                 + "Ausfüllen oder bedienen kann er es nicht.");
     }
 
@@ -827,15 +908,15 @@ public final class Stagehand {
                     + "in view_steps mit user.");
         });
         return onFx(() -> {
-            WorkspaceState state = perspectives.active().state();
             String wanted = text == null ? "" : text.strip();
-            if (state.panel(wanted).isPresent()) return wanted;
+            List<PanelState> windows = windows();
+            if (windows.stream().anyMatch(panel -> panel.panelId().equals(wanted))) return wanted;
             Optional<PanelKind> kind = kind(wanted);
-            List<PanelState> ofKind = kind.isEmpty() ? List.of() : state.panels().stream().filter(panel -> panel.shows(kind.get())).toList();
+            List<PanelState> ofKind = kind.isEmpty() ? List.of() : windows.stream().filter(panel -> panel.shows(kind.get())).toList();
             if (ofKind.size() == 1) return ofKind.get(0).panelId();
-            Optional<String> front = inFront(state, ofKind);
+            Optional<String> front = inFront(ofKind);
             if (front.isPresent()) return front.get();
-            String open = String.join(", ", state.panels().stream().map(panel -> panel.panelId() + " (" + panel.kind().label() + ")").toList());
+            String open = String.join(", ", windows.stream().map(panel -> panel.panelId() + " (" + panel.label() + ")").toList());
             if (ofKind.size() > 1) throw new IllegalArgumentException("Es sind mehrere Fenster „" + kind.get().label()
                     + "“ offen und keines davon zu sehen. Nimm die Id: " + open + ".");
             throw new IllegalArgumentException("Kein offenes Fenster heißt „" + wanted + "“. Offen sind: " + (open.isEmpty() ? "keine" : open)
@@ -844,7 +925,7 @@ public final class Stagehand {
     }
 
     WorkspacePanel panel(String id) {
-        var registry = host.active().registry();
+        var registry = host.of(id).registry();
         return registry.existing(id).orElseGet(() -> registry.panel(registry.state(id)));
     }
 
@@ -855,7 +936,7 @@ public final class Stagehand {
 
     /** What a window shows right now. On the JavaFX thread. */
     Look look(String id) {
-        PanelState state = perspectives.active().state().panel(id).orElseThrow();
+        PanelState state = state(id).panel(id).orElseThrow();
         WorkspacePanel panel = panel(id);
         List<Node> roots = new ArrayList<>();
         // First what stands first in the title: how the window is linked and which instrument it shows.
@@ -873,9 +954,9 @@ public final class Stagehand {
         Node bar = titleBar(panel.node());
         // A button for which the bar has no room is still the window's: it is pointed at in the menu.
         PanelReader frame = bar == null ? null : new PanelReader(Stream.concat(Stream.of(bar), PanelHeader.buttonsInMenu(bar).stream()).toList(), roots::contains);
-        DockWidget window = host.active().panels().widget(id);
+        DockWidget window = host.of(id).panels().widget(id);
         List<MenuItem> menu = window != null ? window.options() : bar instanceof PanelHeader header ? header.options() : panel.options();
-        return new Look(state.kind().label(), operable(state.kind()), new PanelReader(roots), frame, panel.presentable(), menu);
+        return new Look(state.label(), operable(state.kind()), new PanelReader(roots), frame, panel.presentable(), menu);
     }
 
     /** The bar with title and buttons of the window around a panel, or null while the panel is not on screen. */
@@ -956,15 +1037,17 @@ public final class Stagehand {
         return state.inCenter(panel.panelId()) ? !panel.minimized() : state.tools().isOpen(panel.panelId());
     }
 
-    /** How far in front a window of the middle lies; the side bars lie behind them all. */
+    /** How far in front a window of the middle lies; the side bars lie behind them all, and one on another screen counts while the user works in it. */
     private int height(String id) {
-        DockWidget window = host.active().panels().widget(id);
+        PerspectiveView desk = host.of(id);
+        DockWidget window = desk.panels().widget(id);
+        if (window != null && window.isUndocked()) return window.isWindowFocused() ? Integer.MAX_VALUE : 0;
         return window == null || window.getParent() == null ? -1 : window.getParent().getChildrenUnmodifiable().indexOf(window);
     }
 
     void toFront(String id) {
         leaveGuided();
-        WorkspaceState state = onFx(() -> perspectives.active().state());
+        WorkspaceState state = onFx(() -> state(id));
         PanelState panel = state.panel(id).orElseThrow();
         if (state.inCenter(id)) {
             if (panel.minimized()) done(new WorkspaceCommand.MinimizePanel(id, false));
@@ -986,7 +1069,7 @@ public final class Stagehand {
         boolean waited = false;
         while (System.currentTimeMillis() < deadline) {
             Boolean loading = onFx(() -> {
-                if (perspectives.active().state().panel(id).isEmpty()) return null;
+                if (state(id).panel(id).isEmpty()) return null;
                 WorkspacePanel panel = panel(id);
                 Presentable presentable = panel.presentable();
                 return presentable != null && presentable.loading() || new PanelReader(List.of(panel.node())).loading();
@@ -1013,8 +1096,8 @@ public final class Stagehand {
             target.getScene().getRoot().layout();
             Spotlight.get().place();
             Bounds wanted = Spotlight.get().wanted();
-            PanelState state = perspectives.active().state().panel(id).orElse(null);
-            if (wanted == null || state == null || state.maximized()) return null;
+            PanelState state = state(id).panel(id).orElse(null);
+            if (wanted == null || state == null || state.maximized() || state.undocked()) return null;
             Node window = null;
             Node desk = null;
             for (Node at = target; at != null; at = at.getParent()) {

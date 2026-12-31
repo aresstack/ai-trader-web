@@ -49,6 +49,18 @@ class SnapGestureTest {
         assertEquals(Result.IGNORED, gesture.primaryReleased(), "a click without a drag");
     }
 
+    @Test void aDragThatBeganElsewhereMovesNothing() {
+        SnapGesture gesture = new SnapGesture();
+        assertEquals(Result.IGNORED, gesture.dragged(true), "the button went down in another window");
+        assertEquals(Result.IGNORED, gesture.secondaryPressed(true));
+        assertFalse(gesture.dragging());
+        assertEquals(Result.IGNORED, gesture.primaryReleased());
+        gesture.primaryPressed();
+        gesture.dragged(true);
+        gesture.primaryReleased();
+        assertEquals(Result.IGNORED, gesture.dragged(true), "nor after the window was let go");
+    }
+
     @Test void escapeCancelsOnlyARunningDrag() {
         SnapGesture gesture = new SnapGesture();
         assertEquals(Result.IGNORED, gesture.escape());

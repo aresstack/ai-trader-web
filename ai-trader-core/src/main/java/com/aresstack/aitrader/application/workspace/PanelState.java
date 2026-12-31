@@ -19,14 +19,16 @@ import java.util.Optional;
  *
  * @param group  shared selection group the panel is linked to; null for an unlinked panel
  * @param row    cascade order used until the user placed the window (bounds == null)
+ * @param undocked the window stands beside the main window, in a window of the system of its own
  * @param bounds last position and size set by the user; null means "cascade"
  * @param minimized the window is parked in the status bar; bounds and maximized stay for the restore
  * @param tabs   the tabs of a window that has some, from left to right, at least one; empty for every other window
  * @param tab    id of the tab in front, whose link is the window's; null for a window without tabs
+ * @param outside where the window stands on the screens while it is undocked, or stood the last time; null when nobody knows
  */
 public record PanelState(String panelId, PanelKind kind, String group, PanelSettings settings,
                          int row, int column, boolean undocked, PanelBounds bounds, boolean maximized,
-                         boolean minimized, List<PanelTab> tabs, String tab) {
+                         boolean minimized, List<PanelTab> tabs, String tab, WindowPlacement outside) {
     /** Id of the tab a window opens with. */
     static final String FIRST_TAB = "1";
 
@@ -56,7 +58,7 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
 
     public PanelState(String panelId, PanelKind kind, String group, PanelSettings settings,
                       int row, int column, boolean undocked, PanelBounds bounds, boolean maximized, boolean minimized) {
-        this(panelId, kind, group, settings, row, column, undocked, bounds, maximized, minimized, List.of(), null);
+        this(panelId, kind, group, settings, row, column, undocked, bounds, maximized, minimized, List.of(), null, null);
     }
 
     private static String front(List<PanelTab> tabs, String wanted) {
@@ -140,13 +142,55 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
 
     /** Whether this is the window an entry means: one of the kind, and on the tab the entry leads to, if it leads to one. */
     public boolean shows(PanelKind entry) {
-        return kind == entry.window() && CompanyTab.of(entry)
-                .map(tab -> settings instanceof PanelSettings.CompanySettings company && company.tab() == tab).orElse(true);
+        return kind == entry.window() && CompanyTab.of(entry).map(tab -> tab.name().equals(frontTab())).orElse(true);
+    }
+
+    /** Whether the window can show what an entry means: the tab the entry leads to, if it leads to one, stands in this window. */
+    public boolean offers(PanelKind entry) {
+        return kind == entry.window() && CompanyTab.of(entry).map(tab -> tabNames().contains(tab.name())).orElse(true);
     }
 
     /** The entry that leads to what the window shows: that of the tab in front, where a tab has one, else the kind. */
     public PanelKind entry() {
         return settings instanceof PanelSettings.CompanySettings company ? company.tab().entry() : kind;
+    }
+
+    /** What the window is called: by its only view where the others stand elsewhere, otherwise by its kind. */
+    public String label() {
+        return onlyView() ? ((FixedViews) settings).label(frontTab()) : kind.label();
+    }
+
+    /** The entry whose icon and questions fit the window: that of its only view where the others stand elsewhere, otherwise its kind. */
+    public PanelKind face() {
+        return onlyView() ? entry() : kind;
+    }
+
+    private boolean onlyView() {
+        return settings instanceof FixedViews views && views.views().size() == 1 && !views.whole();
+    }
+
+    /** How many of its views the window lacks, because they stand in others. */
+    public int lacking() {
+        return settings instanceof FixedViews views ? views.allViews().size() - views.views().size() : 0;
+    }
+
+    /**
+     * The names of the tabs from left to right, by which a command says which one it means: the fixed views of the window or
+     * the ids of its {@link #tabs}. Empty for a window without any.
+     */
+    public List<String> tabNames() {
+        return settings instanceof FixedViews views ? views.views() : tabs.stream().map(PanelTab::id).toList();
+    }
+
+    /** The name of the tab in front; null for a window without tabs. */
+    public String frontTab() {
+        return settings instanceof FixedViews views ? views.view() : tab;
+    }
+
+    /** Whether a tab of another window can be put into this one: both are of one kind, and a view stands in a window only once. */
+    public boolean takes(PanelState from, String name) {
+        return kind == from.kind && !panelId.equals(from.panelId) && from.tabNames().contains(name)
+                && !(settings instanceof FixedViews views && views.views().contains(name));
     }
 
     /** The tab with this id, if the window has it. */
@@ -206,38 +250,42 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
     }
 
     public PanelState withSettings(PanelSettings value) {
-        return new PanelState(panelId, kind, group, value, row, column, undocked, bounds, maximized, minimized, tabs, tab);
+        return new PanelState(panelId, kind, group, value, row, column, undocked, bounds, maximized, minimized, tabs, tab, outside);
     }
 
     public PanelState withUndocked(boolean value) {
-        return new PanelState(panelId, kind, group, settings, row, column, value, bounds, maximized, minimized, tabs, tab);
+        return new PanelState(panelId, kind, group, settings, row, column, value, bounds, maximized, minimized, tabs, tab, outside);
+    }
+
+    public PanelState withOutside(WindowPlacement value) {
+        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, maximized, minimized, tabs, tab, value);
     }
 
     public PanelState withGroup(String value) {
-        return new PanelState(panelId, kind, value, settings, row, column, undocked, bounds, maximized, minimized, tabs, tab);
+        return new PanelState(panelId, kind, value, settings, row, column, undocked, bounds, maximized, minimized, tabs, tab, outside);
     }
 
     public PanelState withBounds(PanelBounds value) {
-        return new PanelState(panelId, kind, group, settings, row, column, undocked, value, maximized, minimized, tabs, tab);
+        return new PanelState(panelId, kind, group, settings, row, column, undocked, value, maximized, minimized, tabs, tab, outside);
     }
 
     public PanelState withMaximized(boolean value) {
-        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, value, minimized, tabs, tab);
+        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, value, minimized, tabs, tab, outside);
     }
 
     public PanelState withMinimized(boolean value) {
-        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, maximized, value, tabs, tab);
+        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, maximized, value, tabs, tab, outside);
     }
 
     /** The window with these tabs, and this one of them in front: its link becomes the window's. */
     PanelState withTabs(List<PanelTab> value, String front) {
         PanelTab shown = value.stream().filter(each -> each.id().equals(front)).findFirst().orElseThrow();
-        return new PanelState(panelId, kind, shown.group(), settings, row, column, undocked, bounds, maximized, minimized, value, front);
+        return new PanelState(panelId, kind, shown.group(), settings, row, column, undocked, bounds, maximized, minimized, value, front, outside);
     }
 
     /** The window with the tabs it has in another state; its own link holds for the one in front. */
     PanelState withTabsOf(PanelState other) {
-        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, maximized, minimized, other.tabs(), other.tab());
+        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, maximized, minimized, other.tabs(), other.tab(), outside);
     }
 
     /** The window with another link for one of its tabs, or for itself where it has none; the same one when it has no such tab. */

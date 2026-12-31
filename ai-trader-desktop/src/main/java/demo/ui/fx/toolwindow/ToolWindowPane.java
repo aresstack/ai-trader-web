@@ -51,6 +51,10 @@ final class ToolWindowPane extends BorderPane {
         setCenter(new FittedContent(content));
     }
 
+    PanelHeader bar() {
+        return header;
+    }
+
     ToolWindow tool() {
         return tool;
     }

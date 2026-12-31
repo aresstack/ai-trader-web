@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PerspectiveSet;
 import com.aresstack.aitrader.application.workspace.ToolArrangement;
+import com.aresstack.aitrader.application.workspace.WindowPlacement;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
@@ -123,6 +124,25 @@ class JsonWorkspaceStoreTest {
         assertEquals(List.of(quarters.withQuarters(false), years), store.load().perspectives().get(0).panels().stream().map(PanelConfiguration::settings).toList());
     }
 
+    @Test void restoresWhichTabsStandInTheCompanyWindowAndInWhatOrder(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        PanelSettings.CompanySettings whole = new PanelSettings.CompanySettings(CompanyTab.PROFILE),
+                most = new PanelSettings.CompanySettings(CompanyTab.BALANCE, true, List.of(CompanyTab.FIGURES, CompanyTab.PROFILE, CompanyTab.BALANCE, CompanyTab.DIVIDENDS)),
+                ratings = new PanelSettings.CompanySettings(CompanyTab.ANALYSTS, false, List.of(CompanyTab.ANALYSTS));
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(), List.of(new PanelConfiguration(PanelKind.COMPANY, null, whole, 0, 0),
+                new PanelConfiguration(PanelKind.COMPANY, null, most, 1, 0), new PanelConfiguration(PanelKind.COMPANY, null, ratings, 2, 0)), Map.of())), "p1"));
+        assertEquals(List.of(whole, most, ratings), store.load().perspectives().get(0).panels().stream().map(PanelConfiguration::settings).toList());
+
+        // A tab the file does not know came with a later version and stands where the window would have had it; one that is gone is left out.
+        String stored = Files.readString(file);
+        Files.writeString(file, stored.replaceAll("\\s*,\\s*\"FORECAST\"|\"FORECAST\"\\s*,\\s*", "").replace("\"FIGURES\", \"PROFILE\"", "\"OWNERS\", \"FIGURES\", \"PROFILE\""));
+        assertNotEquals(stored, Files.readString(file));
+        assertEquals(List.of(List.of(CompanyTab.values()), List.of(CompanyTab.FIGURES, CompanyTab.PROFILE, CompanyTab.BALANCE, CompanyTab.FORECAST, CompanyTab.DIVIDENDS),
+                        List.of(CompanyTab.FORECAST, CompanyTab.ANALYSTS)),
+                store.load().perspectives().get(0).panels().stream().map(panel -> ((PanelSettings.CompanySettings) panel.settings()).tabs()).toList());
+    }
+
     @Test void roundTripsWatchlistLayout(@TempDir Path directory) {
         JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
         PanelSettings.WatchlistSettings layout = new PanelSettings.WatchlistSettings("list-1", List.of(
@@ -211,6 +231,30 @@ class JsonWorkspaceStoreTest {
         assertFalse(loaded.get(1).minimized(), "instances of the same kind stay separate");
         assertFalse(new PanelConfiguration(PanelKind.NEWS, "A", null, 0, 0, null, false, "LEFT_TOP", true, true).minimized(),
                 "slot panels are never minimized");
+    }
+
+    @Test void remembersWhereAWindowStandsBesideTheMainWindow(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        // One on a screen left of the first one, one that has come in again but knows its place, and one that never was outside.
+        PanelConfiguration outside = new PanelConfiguration(PanelKind.CHART, "A", null, 0, 0, null, false, null, false, false, null, 0, null, List.of(), null,
+                true, new WindowPlacement(-1880, 40.5, 900, 600, true));
+        PanelConfiguration back = new PanelConfiguration(PanelKind.QUOTE, "A", null, 1, 0, new PanelBounds(0, 0, 300, 200), false, null, false, false, null, 0, null, List.of(), null,
+                false, new WindowPlacement(100, 80, 500, 400, false));
+        PanelConfiguration inside = new PanelConfiguration(PanelKind.NEWS, "A", null, 2, 0);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(), List.of(outside, back, inside), Map.of())), "p1"));
+
+        List<PanelConfiguration> loaded = store.load().perspectives().getFirst().panels();
+        assertEquals(List.of(true, false, false), loaded.stream().map(PanelConfiguration::undocked).toList());
+        assertEquals(outside.outside(), loaded.get(0).outside());
+        assertEquals(back.outside(), loaded.get(1).outside());
+        assertNull(loaded.get(2).outside());
+
+        // A place nobody can read costs the place, not the window.
+        Files.writeString(file, Files.readString(file).replace("-1880.0", "\"far left\""));
+        PanelConfiguration tolerant = store.load().perspectives().getFirst().panels().getFirst();
+        assertTrue(tolerant.undocked());
+        assertNull(tolerant.outside());
     }
 
     @Test void restoresWhatTheListsAreNarrowedTo(@TempDir Path directory) throws Exception {

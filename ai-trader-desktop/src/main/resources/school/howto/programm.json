@@ -125,6 +125,17 @@
     "lesson": "programm/fenster-anordnen"
   },
   {
+    "id": "reiter-herausziehen",
+    "question": "Wie sehe ich zwei Reiter nebeneinander?",
+    "also": ["Reiter herausziehen", "Tab abtrennen", "Reiter in ein eigenes Fenster", "Analysten neben Kennzahlen", "zwei Suchen nebeneinander", "Reiter verschieben", "Reiter zurücklegen"],
+    "window": "company",
+    "answer": "Zieh einen Reiter mit der Maus aus dem Fenster heraus und lass ihn los, wo er stehen soll, auch auf dem zweiten Bildschirm. Zurück kommt er genauso: Zieh sein Fenster an der Titelleiste auf das andere.\nBeides geht auch ohne Ziehen, mit Strg, Umschalt und R. Möglich ist das in „Unternehmen“ und bei Optionsscheinen und Zertifikaten.",
+    "steps": [
+      {"say": "Nimm einen dieser Reiter mit der Maus und zieh ihn nach unten heraus. Dann steht er in seinem eigenen Fenster daneben.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"point": {"window": "company", "target": "Reiter"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
     "id": "fenster-an-die-seite",
     "question": "Wie hefte ich ein Fenster an die Seite?",
     "also": ["Seitenleiste", "anheften", "Watchlist links behalten", "Seitenfenster"],

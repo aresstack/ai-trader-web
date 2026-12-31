@@ -1,5 +1,6 @@
 package demo.ui.fx.toolwindow;
 
+import demo.ui.fx.ui.PanelHeader;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.SplitPane;
@@ -95,23 +96,34 @@ public final class ToolWindowLayout extends BorderPane {
     public java.util.Optional<ToolPlacement> placementAt(double sceneX, double sceneY) {
         java.util.Optional<ToolPlacement> rail = leftRail.placementAt(sceneX, sceneY)
                 .or(() -> rightRail.placementAt(sceneX, sceneY));
-        if (rail.isPresent()) return rail;
-        for (Node pane : split.lookupAll(".tool-window")) {
-            if (pane instanceof ToolWindowPane window && window.isVisible()
-                    && window.localToScene(window.getBoundsInLocal()).contains(sceneX, sceneY)) {
-                java.util.Optional<ToolPlacement> placement = model.placement(window.tool().id());
-                if (placement.isPresent()) return placement;
-            }
-        }
-        return java.util.Optional.empty();
+        return rail.or(() -> window(sceneX, sceneY).flatMap(window -> model.placement(window.tool().id())));
+    }
+
+    /** The open tool window under a point of the screen, by its id. */
+    public java.util.Optional<String> windowAt(double screenX, double screenY) {
+        javafx.geometry.Point2D scene = getScene() == null ? null : localToScene(screenToLocal(screenX, screenY));
+        return scene == null ? java.util.Optional.empty() : window(scene.getX(), scene.getY()).map(window -> window.tool().id());
+    }
+
+    private java.util.Optional<ToolWindowPane> window(double sceneX, double sceneY) {
+        return windows().stream().filter(window -> window.isVisible() && window.localToScene(window.getBoundsInLocal()).contains(sceneX, sceneY)).findFirst();
+    }
+
+    /** The title bar of an open tool window; empty while it is hidden. */
+    public java.util.Optional<PanelHeader> bar(String toolId) {
+        return windows().stream().filter(window -> window.tool().id().equals(toolId)).map(ToolWindowPane::bar).findFirst();
+    }
+
+    /** The tool windows that are open. */
+    private java.util.List<ToolWindowPane> windows() {
+        return split.lookupAll(".tool-window").stream().filter(ToolWindowPane.class::isInstance).map(ToolWindowPane.class::cast).toList();
     }
 
     /** Highlight the rail section and open tool window of a slot, or clear all highlights. */
     public void highlight(ToolPlacement placement) {
         leftRail.highlight(placement != null && placement.side() == ToolPlacement.Side.LEFT ? placement : null);
         rightRail.highlight(placement != null && placement.side() == ToolPlacement.Side.RIGHT ? placement : null);
-        for (Node pane : split.lookupAll(".tool-window")) {
-            if (!(pane instanceof ToolWindowPane window)) continue;
+        for (ToolWindowPane window : windows()) {
             boolean on = placement != null && model.placement(window.tool().id()).orElse(null) == placement;
             if (on && !window.getStyleClass().contains("drop-target")) window.getStyleClass().add("drop-target");
             if (!on) window.getStyleClass().remove("drop-target");

@@ -385,7 +385,7 @@ public final class AiTraderApplication extends Application {
         // its suggestions name the window the user worked in last.
         var composer = demo.ui.fx.assistant.AdvisorComposer.get();
         composer.setOpener(() -> show(com.aresstack.aitrader.application.workspace.PanelKind.ASSISTANT));
-        composer.setViews(id -> demo.ui.fx.assistant.AskAboutInstrument.view(research, fxPerspectives.active().state(), id));
+        composer.setViews(id -> demo.ui.fx.assistant.AskAboutInstrument.view(research, fxPerspectives.of(id).state(), id));
         // The trading school: help for each window, and lessons that are shown in the real windows.
         demo.ui.fx.research.school.SchoolFeature.attach(context, stage, fxPerspectives, host, mainWindow.shortcuts(),
                 () -> show(com.aresstack.aitrader.application.workspace.PanelKind.SCHOOL));
@@ -394,6 +394,7 @@ public final class AiTraderApplication extends Application {
         // Nobody at the windows waits for it: the server is only there for assistants outside the program.
         toolServer = java.util.concurrent.CompletableFuture.supplyAsync(() -> demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox), worker);
         bus.restoreAllSelections();
+        host.showOutside();
         if (demoMode) startDemo(stage, sources.demo());
         else if (arguments.isEmpty()) demo.ui.fx.setup.FirstStart.open(home).ifPresent(first ->
                 Platform.runLater(() -> setup.begin(stage, first, this::welcome)));

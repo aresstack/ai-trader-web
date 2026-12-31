@@ -61,6 +61,10 @@ class SchoolQuestionsTest {
             Wie mache ich ein Fenster auf? → fenster-oeffnen
             Wie hole ich das Fenster zurück, das ich zugemacht habe? → rueckgaengig
             Wie ziehe ich ein Fenster auf den zweiten Monitor? → zweiter-bildschirm
+            Wie ziehe ich einen Reiter heraus? → reiter-herausziehen
+            Wie sehe ich Analysten und Kennzahlen nebeneinander? → reiter-herausziehen
+            Wie lege ich einen Reiter wieder zurück? → reiter-herausziehen
+            Kann ich zwei Suchen nach Optionsscheinen nebeneinander haben? → reiter-herausziehen
             Wie kopple ich zwei Fenster? → fenster-verknuepfen
             Wie verkaufe ich eine Position? → verkaufen
             Wie verkaufe ich meinen Schein? → verkaufen

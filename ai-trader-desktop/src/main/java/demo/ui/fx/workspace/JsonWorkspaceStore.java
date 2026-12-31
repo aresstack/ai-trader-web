@@ -103,7 +103,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     topics ? PanelSettings.NewsSettings.following("") : readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
                     placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
                     panel.path("minimized").asBoolean(false), readReference(panel.path("selection")), panel.path("layer").asInt(0),
-                    readScope(panel.path("scope")), readTabs(panel.path("tabs")), frontTab(panel.path("tabs"))));
+                    readScope(panel.path("scope")), readTabs(panel.path("tabs")), frontTab(panel.path("tabs")),
+                    panel.path("undocked").asBoolean(false), JsonWindowPlacementStore.read(panel.path("outside")).orElse(null)));
         }
         // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
         JsonNode legacyOrder = node.path("tools").path("order");
@@ -215,10 +216,27 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     new TradeFilter(decimal(node.path("minimumSize")), node.path("largeOnly").asBoolean(false)));
             case WATCHLIST -> readWatchlistSettings(node);
             // A window from before the tabs stands on the one its kind leads to.
-            case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> node.has("tab")
-                    ? new PanelSettings.CompanySettings(enumValue(CompanyTab.class, node.path("tab").asText("")), node.path("quarters").asBoolean(false)) : PanelSettings.defaultsFor(kind);
+            case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> node.has("tab") ? readCompanySettings(node) : PanelSettings.defaultsFor(kind);
             default -> PanelSettings.NoSettings.INSTANCE;
         };
+    }
+
+    /** A window has all tabs unless the file names those in it. One the file does not know at all came with a later version. */
+    private static PanelSettings.CompanySettings readCompanySettings(JsonNode node) {
+        PanelSettings.CompanySettings settings = new PanelSettings.CompanySettings(enumValue(CompanyTab.class, node.path("tab").asText("")), node.path("quarters").asBoolean(false));
+        List<String> known = settings.allViews(), here = known(node.path("tabs"), known), elsewhere = known(node.path("elsewhere"), known);
+        if (here.isEmpty()) return settings;
+        settings = settings.withViews(here, settings.view());
+        for (String view : known) {
+            if (!here.contains(view) && !elsewhere.contains(view)) settings = settings.withViews(settings.viewsWith(view, -1), settings.view());
+        }
+        return settings;
+    }
+
+    private static List<String> known(JsonNode names, List<String> known) {
+        List<String> result = new ArrayList<>();
+        for (JsonNode name : names) if (known.contains(name.asText())) result.add(name.asText());
+        return result;
     }
 
     private static PanelSettings.WatchlistSettings readWatchlistSettings(JsonNode node) {
@@ -260,6 +278,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             }
             if (panel.maximized()) written.put("maximized", true);
             if (panel.minimized()) written.put("minimized", true);
+            if (panel.undocked()) written.put("undocked", true);
+            if (panel.outside() != null) JsonWindowPlacementStore.write(written.putObject("outside"), panel.outside());
             if (panel.layer() > 0) written.put("layer", panel.layer());
             if (panel.selection() != null) writeReference(written.putObject("selection"), panel.selection());
             if (panel.scope() != null) writeScope(written.putObject("scope"), panel.scope());
@@ -311,7 +331,13 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 }
                 node.put("view", watchlist.view().id()).put("line", watchlist.line().id());
             }
-            case PanelSettings.CompanySettings company -> node.put("tab", company.tab().name()).put("quarters", company.quarters());
+            case PanelSettings.CompanySettings company -> {
+                node.put("tab", company.tab().name()).put("quarters", company.quarters());
+                if (company.views().equals(company.allViews())) return;
+                ArrayNode tabs = node.putArray("tabs"), elsewhere = node.putArray("elsewhere");
+                company.views().forEach(tabs::add);
+                company.allViews().stream().filter(view -> !company.views().contains(view)).forEach(elsewhere::add);
+            }
             case PanelSettings.NoSettings ignored -> { }
         }
     }

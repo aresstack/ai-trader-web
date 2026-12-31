@@ -40,7 +40,7 @@ final class CompanyPresentation implements Presentable {
 
     /** Every row of the window, those of the tab in front first. */
     private List<Place> places() {
-        List<CompanyTab> tabs = new ArrayList<>(List.of(CompanyTab.values()));
+        List<CompanyTab> tabs = new ArrayList<>(window.views());
         tabs.remove(window.front());
         tabs.addFirst(window.front());
         List<Place> places = new ArrayList<>();

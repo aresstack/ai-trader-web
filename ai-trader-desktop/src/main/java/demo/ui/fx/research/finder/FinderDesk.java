@@ -52,8 +52,8 @@ import java.util.function.Consumer;
 
 /**
  * What the windows of the product search share: what the user expects of a share, so that the windows for warrants and
- * for certificates always speak of the same, the issuer, and what each window looks for. One for the whole program;
- * used on the FX thread.
+ * for certificates always speak of the same, the issuer, and what each window looks for. Two windows for warrants beside
+ * each other are two searches, each with a {@link Voice} of its own. One for the whole program; used on the FX thread.
  *
  * <p>Whoever goes on to the next share takes the sentence along, "rises by 10 % in three months"; a price belongs to
  * the share it was said for.
@@ -91,6 +91,7 @@ public final class FinderDesk {
         }
     };
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>(), onlookers = new CopyOnWriteArrayList<>();
+    private final List<Voice> voices = new ArrayList<>();
     private final SharePast past;
     private Opinion habit;
 
@@ -181,12 +182,18 @@ public final class FinderDesk {
 
     void say(Instrument underlying, Opinion opinion) {
         if (opinion.equals(opinion(underlying))) return;
+        for (Voice voice : voices) voice.hear(null);
         currencies.remove(key(underlying));
         said.put(key(underlying), opinion);
-        habit = new Opinion(opinion.view(), relative(opinion.target()), opinion.days(), relative(opinion.stop()), null, null);
+        habit = carried(opinion);
         choices.put(TERM, opinion.days() == 0 ? "" : OpinionText.term(opinion.days(), today()));
         choices.put(HORIZON, profile().horizon().name());
         tell();
+    }
+
+    /** The sentence as it goes along to the next share. */
+    private static Opinion carried(Opinion opinion) {
+        return new Opinion(opinion.view(), relative(opinion.target()), opinion.days(), relative(opinion.stop()), null, null);
     }
 
     /** A price says nothing about the next share, a distance does. */
@@ -209,6 +216,7 @@ public final class FinderDesk {
         if (!profile().horizon().name().equals(choices.get(HORIZON, profile().horizon().name()))) {
             habit = habit.withDays(0);
             said.replaceAll((share, opinion) -> opinion.withDays(0));
+            for (Voice voice : voices) voice.usualDays();
             choices.put(TERM, "");
             choices.put(HORIZON, profile().horizon().name());
         }
@@ -292,25 +300,176 @@ public final class FinderDesk {
         return Optional.of(search);
     }
 
-    // ── Tabs ────────────────────────────────────────────────────
+    /** A tab goes to another window; whoever asks again for what it was opened for finds it there. */
+    public void moved(FinderKind window, String fromPanelId, String tab, String toPanelId, String name) {
+        places.computeIfPresent(window, (kind, place) -> place.panelId().equals(fromPanelId) && place.tab().equals(tab) ? new Place(toPanelId, name, place.search()) : place);
+    }
 
-    /** What the window looks for on this share now, for a tab that goes behind another one. */
-    Search search(FinderKind window, Instrument underlying) {
+    // ── Several windows ─────────────────────────────────────────
+
+    /**
+     * What the user says and looks for in one window. The windows for warrants and for certificates speak of the same, by
+     * whichever of them he has said it. Two of the same kind beside each other are two searches: as soon as something is
+     * said or chosen in one of them, the other keeps what it is about. Everybody else, such as the comparison, goes by the
+     * one he has worked in last.
+     */
+    final class Voice implements AutoCloseable {
+        private final FinderKind window;
+        private final String perspective;
+        private Instrument share;
+        /** What is looked for here while others go by something else; null while it is what was said last. */
+        private Search own;
+
+        private Voice(FinderKind window, String perspective) {
+            this.window = window;
+            this.perspective = perspective;
+        }
+
+        /** The window is about this share now, null for none. What it looks for goes along, unless something was said about the share already. */
+        void follow(Instrument next) {
+            share = next;
+            if (own == null || same(own.share(), next)) return;
+            Opinion along = own.opinion() == null ? habit : carried(own.opinion());
+            own = next == null ? new Search(null, own.opinion(), "", null, own.kinds())
+                    : new Search(next, said.getOrDefault(key(next), along), currencies.getOrDefault(key(next), ""), FinderDesk.this.errand(next), own.kinds());
+        }
+
+        private boolean apart() {
+            return own != null && same(own.share(), share);
+        }
+
+        Opinion opinion() {
+            return apart() ? own.opinion() : FinderDesk.this.opinion(share);
+        }
+
+        void say(Opinion opinion) {
+            if (opinion.equals(opinion())) return;
+            speak();
+            FinderDesk.this.say(share, opinion);
+        }
+
+        /** What the search is limited to; null for an ordinary one. */
+        Errand errand() {
+            return share == null ? null : apart() ? own.errand() : FinderDesk.this.errand(share);
+        }
+
+        void endErrand() {
+            speak();
+            FinderDesk.this.endErrand(share);
+        }
+
+        Kinds kinds() {
+            Errand errand = errand();
+            return errand != null && errand.kinds() != null && errand.window() == window ? errand.kinds()
+                    : Kinds.named(window, own == null ? choices.get(KINDS + window.name(), "") : own.kinds());
+        }
+
+        void kinds(Kinds kinds) {
+            speak();
+            FinderDesk.this.kinds(window, share, kinds);
+        }
+
+        /** What was said in another currency is known in that of the share by now, see {@link FinderDesk#settle}. */
+        void settle(Expectation expectation) {
+            if (!apart()) FinderDesk.this.settle(share, expectation);
+            else if (!own.currency().isEmpty()) own = new Search(share, known(own.opinion(), expectation), "", own.errand(), own.kinds());
+        }
+
+        /** What the window asks for now. */
+        Request request() {
+            return request(opinion());
+        }
+
+        Request request(Opinion opinion) {
+            return FinderDesk.this.request(share, opinion, apart() ? own.currency() : currencies.getOrDefault(key(share), ""), errand(), kinds());
+        }
+
+        /** The user works in this window: everybody goes by what is said here. */
+        void lead() {
+            if (own == null) return;
+            speak();
+            tell();
+        }
+
+        /** What the user looks at here, see {@link FinderDesk#look}. */
+        void look(FittingProduct product, int slot) {
+            if (own == null) FinderDesk.this.look(window, share, product, slot);
+        }
+
+        /** What is looked for here now, for a tab that goes behind another one. */
+        Search search() {
+            return apart() || share == null && own != null ? own : FinderDesk.this.search(window, share);
+        }
+
+        /** A tab is in front again and goes on with its search; about another share only what kinds it looks for. */
+        void resume(Search search, Instrument underlying) {
+            own = null;
+            tellOthers();
+            share = underlying;
+            FinderDesk.this.resume(window, search, underlying);
+            tell();
+        }
+
+        /** What is looked for here is what everybody goes by from now on, except for the windows beside this one that are a search of their own. */
+        private void speak() {
+            tellOthers();
+            Search mine = own;
+            own = null;
+            if (mine != null) FinderDesk.this.resume(window, mine, share);
+        }
+
+        private void tellOthers() {
+            for (Voice other : voices) if (other != this) other.hear(this);
+        }
+
+        /** Something is said or chosen elsewhere. @param speaker null for none of the search windows */
+        private void hear(Voice speaker) {
+            if (speaker != null && beside(speaker)) {
+                if (own == null) own = search();
+            } else if (own != null && voices.stream().noneMatch(each -> each != this && beside(each))) {
+                // The only one of its kind has nothing to be told from any more.
+                choices.put(KINDS + window.name(), own.kinds());
+                own = null;
+            }
+        }
+
+        private boolean beside(Voice other) {
+            return other.window == window && other.perspective.equals(perspective);
+        }
+
+        private void usualDays() {
+            if (own != null && own.opinion() != null) own = new Search(own.share(), own.opinion().withDays(0), own.currency(), own.errand(), own.kinds());
+        }
+
+        @Override public void close() {
+            voices.remove(this);
+        }
+    }
+
+    /** For a new window of the search. @param perspective the windows in it are seen beside each other */
+    Voice voice(FinderKind window, String perspective) {
+        Voice voice = new Voice(window, perspective);
+        voices.add(voice);
+        return voice;
+    }
+
+    private static boolean same(Instrument one, Instrument other) {
+        return one == null || other == null ? one == other : one.sameAs(other);
+    }
+
+    private Search search(FinderKind window, Instrument underlying) {
         String kinds = choices.get(KINDS + window.name(), "");
         return underlying == null ? new Search(null, null, "", null, kinds)
                 : new Search(underlying, opinion(underlying), currencies.getOrDefault(key(underlying), ""), errand(underlying), kinds);
     }
 
-    /** A tab is in front again and goes on with its search; about another share only what kinds it looks for. */
-    void resume(FinderKind window, Search search, Instrument underlying) {
+    private void resume(FinderKind window, Search search, Instrument underlying) {
         choices.put(KINDS + window.name(), search.kinds());
-        if (search.share() != null && search.share().sameAs(underlying)) {
-            String share = key(underlying);
-            if (!search.opinion().equals(opinion(underlying))) said.put(share, search.opinion());
-            put(currencies, share, search.currency().isEmpty() ? null : search.currency());
-            put(errands, share, search.errand());
-        }
-        tell();
+        if (search.share() == null || underlying == null || !search.share().sameAs(underlying)) return;
+        String share = key(underlying);
+        if (!search.opinion().equals(opinion(underlying))) said.put(share, search.opinion());
+        put(currencies, share, search.currency().isEmpty() ? null : search.currency());
+        put(errands, share, search.errand());
     }
 
     private static <T> void put(Map<String, T> values, String share, T value) {
@@ -342,9 +501,12 @@ public final class FinderDesk {
     void settle(Instrument underlying, Expectation expectation) {
         if (currencies.getOrDefault(key(underlying), "").isEmpty()) return;
         currencies.remove(key(underlying));
-        Opinion opinion = opinion(underlying);
-        said.put(key(underlying), new Opinion(opinion.view(), opinion.target() == null || opinion.target().price() == null ? opinion.target() : Level.at(expectation.target()), opinion.days(),
-                opinion.stop() == null || opinion.stop().price() == null ? opinion.stop() : Level.at(expectation.stop()), opinion.stake(), opinion.maxLoss()));
+        said.put(key(underlying), known(opinion(underlying), expectation));
+    }
+
+    private static Opinion known(Opinion opinion, Expectation expectation) {
+        return new Opinion(opinion.view(), opinion.target() == null || opinion.target().price() == null ? opinion.target() : Level.at(expectation.target()), opinion.days(),
+                opinion.stop() == null || opinion.stop().price() == null ? opinion.stop() : Level.at(expectation.stop()), opinion.stake(), opinion.maxLoss());
     }
 
     // ── What is looked for ──────────────────────────────────────
@@ -408,16 +570,16 @@ public final class FinderDesk {
         tell();
     }
 
-    /** What the window asks for now; the kinds the user prefers come first. */
+    /** What to ask for by what was said last. */
     Request request(Instrument underlying, Kinds kinds) {
-        return request(underlying, opinion(underlying), kinds);
+        return request(underlying, opinion(underlying), currencies.getOrDefault(key(underlying), ""), errand(underlying), kinds);
     }
 
-    Request request(Instrument underlying, Opinion opinion, Kinds kinds) {
-        Errand errand = errand(underlying);
+    /** The kinds the user prefers come first. */
+    private Request request(Instrument underlying, Opinion opinion, String currency, Errand errand, Kinds kinds) {
         List<ProductFamily> families = new ArrayList<>(kinds.possible(opinion.view(), underlying.isIndex()));
         families.sort(Comparator.comparing(family -> family.product() != profile().preferred()));
-        return new Request(underlying, opinion, currencies.getOrDefault(key(underlying), ""), families, issuer(), errand == null ? null : errand.limits());
+        return new Request(underlying, opinion, currency, families, issuer(), errand == null ? null : errand.limits());
     }
 
     /** Everything an answer depends on besides the prices. */
@@ -593,7 +755,7 @@ public final class FinderDesk {
     // ── Shown to the user ───────────────────────────────────────
 
     /** All that is said, looked for and kept in the picture. @param chosen null for the choices that are kept on disk */
-    private record Talk(Map<String, Opinion> said, Map<String, String> currencies, Map<String, Errand> errands, Map<String, List<Held>> held,
+    private record Talk(Map<String, Opinion> said, Map<String, String> currencies, Map<String, Errand> errands, Map<Voice, Search> apart, Map<String, List<Held>> held,
                         Map<String, Map<FinderKind, Held>> looked, Opinion habit, Map<String, String> chosen) {
     }
 
@@ -605,7 +767,7 @@ public final class FinderDesk {
      * @param afresh whether it begins as on the first day; otherwise with what the user has said
      */
     public Runnable rehearse(boolean afresh) {
-        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(withoutViews(choices.all())))};
+        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(withoutViews(choices.all())))};
         return () -> other[0] = turnTo(other[0]);
     }
 
@@ -619,7 +781,9 @@ public final class FinderDesk {
     private Talk talk(Map<String, String> chosen) {
         Map<String, Map<FinderKind, Held>> seen = new HashMap<>();
         looked.forEach((share, windows) -> seen.put(share, new EnumMap<>(windows)));
-        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), Map.copyOf(held), seen, habit, chosen);
+        Map<Voice, Search> apart = new HashMap<>();
+        for (Voice voice : voices) if (voice.own != null) apart.put(voice, voice.own);
+        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), apart, Map.copyOf(held), seen, habit, chosen);
     }
 
     /** @return what applied until now */
@@ -631,6 +795,7 @@ public final class FinderDesk {
         currencies.putAll(next.currencies());
         errands.clear();
         errands.putAll(next.errands());
+        for (Voice voice : voices) voice.own = next.apart().get(voice);
         held.clear();
         held.putAll(next.held());
         looked.clear();

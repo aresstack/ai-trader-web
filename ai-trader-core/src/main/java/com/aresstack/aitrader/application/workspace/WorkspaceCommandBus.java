@@ -61,10 +61,13 @@ public final class WorkspaceCommandBus implements CommandBus {
     private volatile Workspace common;
     /** Held while lists are narrowed, so that of two choices at a time none gets lost. */
     private final Object scopeLock = new Object();
+    /** The perspective a command is about, while it is carried out and another one is on screen; see {@link #aside}. */
+    private final ThreadLocal<Workspace> acting = new ThreadLocal<>();
     /** Held while the chart for a pick is looked for, so that two picks at a time open one chart. */
     private final Object chartLock = new Object();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
     private final WayBack wayBack;
+    private final TabMoves tabMoves;
 
     public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
                                Watchlists watchlists, ConnectionActions connection) {
@@ -85,7 +88,8 @@ public final class WorkspaceCommandBus implements CommandBus {
         this.watchlists = watchlists;
         this.connection = connection == null ? ConnectionActions.unavailable() : connection;
         this.executor = Objects.requireNonNull(executor, "executor");
-        wayBack = new WayBack(perspectives, watchlists, this::areaOrUsual, this::handle, this::restoreSelections);
+        wayBack = new WayBack(perspectives, this::workspace, watchlists, this::areaOrUsual, this::handle, this::restoreSelections, activeWindows::brought);
+        tabMoves = new TabMoves(perspectives, activeWindows, this::areaOrUsual, this::claim, this::restoreSelections);
         perspectives.observe(event -> {
             if (event instanceof PerspectiveEvent.Opened opened) executor.execute(() -> restoreSelections(opened.perspective().id()));
         });
@@ -110,9 +114,10 @@ public final class WorkspaceCommandBus implements CommandBus {
         return perspectives;
     }
 
-    /** Active perspective's workspace. */
+    /** The workspace a command is about: that of the active perspective, or of the window it comes from. */
     public Workspace workspace() {
-        return perspectives.active();
+        Workspace aside = acting.get();
+        return aside == null ? perspectives.active() : aside;
     }
 
     @Override public CompletableFuture<CommandResult> execute(WorkspaceCommand command) {
@@ -149,16 +154,42 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private CommandResult handle(WorkspaceCommand issued) {
+        Workspace aside = aside(issued).orElse(null), outer = acting.get();
+        if (aside == null) return carryOut(issued);
+        acting.set(aside);
+        CommandResult result;
+        try {
+            result = carryOut(issued);
+        } finally {
+            acting.set(outer);
+        }
+        // It goes into the main window, and the user sees where: its own perspective comes with it.
+        boolean comesIn = issued instanceof UndockPanel dock && !dock.undocked() || issued instanceof MoveTool;
+        return comesIn && result.ok() ? handle(new ActivatePerspective(aside.state().perspectiveId())) : result;
+    }
+
+    /** The perspective of the window a command is about, when another one is on screen. */
+    private Optional<Workspace> aside(WorkspaceCommand command) {
+        Predicate<PanelState> meant = switch (command) {
+            case OfWindow about -> panel -> panel.panelId().equals(about.panelId());
+            case SelectInstrument select -> panel -> panel.panelId().equals(select.sourcePanelId()) || PanelState.belongsTo(panel.panelId(), select.group());
+            case SelectListing select -> panel -> panel.panelId().equals(select.sourcePanelId()) || PanelState.belongsTo(panel.panelId(), select.group());
+            case MoveTool move -> panel -> panel.panelId().equals(move.toolId());
+            default -> panel -> false;
+        };
+        if (perspectives.active().state().panels().stream().anyMatch(meant)) return Optional.empty();
+        return perspectives.ids().stream().flatMap(id -> perspectives.workspace(id).stream())
+                .filter(workspace -> workspace.state().panels().stream().anyMatch(meant)).findFirst();
+    }
+
+    private CommandResult carryOut(WorkspaceCommand issued) {
         Workspace before = workspace();
-        if (!apart.contains(before.state().perspectiveId())) common = before;
+        if (before == perspectives.active() && !apart.contains(before.state().perspectiveId())) common = before;
         WorkspaceCommand command = addressed(before.state(), issued);
         Map<String, Selection> colours = colours(before.state());
         var step = wayBack.before(command);
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
-        // Windows that were not the user's own, such as those of a lesson, do not come back.
-        boolean lent = command instanceof ClosePerspective close && apart.contains(close.perspectiveId());
-        if (!lent) Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
         rememberFocus(command, result);
         Workspace shown = workspace();
         if (command instanceof ActivatePerspective || command instanceof CreatePerspective || command instanceof ClosePerspective) {
@@ -166,15 +197,19 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (command instanceof ClosePerspective close) activeWindows.forget(close.perspectiveId());
         }
         if (command instanceof Undo) joinColours(shown);
-        if (shown != before) takeScopes(shown);
+        if (shown != before && common != null) takeScopes(common, shown);
         // Another venue for the picked one, e.g. in the order ticket, reaches the followers only while they show it.
         boolean picked = command instanceof SelectInstrument select && WorkspaceState.DEFAULT_GROUP.equals(select.group())
                 || command instanceof SelectListing choice && WorkspaceState.DEFAULT_GROUP.equals(choice.group())
                 && leadingWindow(shown.state()).isEmpty();
         followFocus(shown, picked);
+        // Windows that were not the user's own, such as those of a lesson, do not come back.
+        boolean lent = command instanceof ClosePerspective close && apart.contains(close.perspectiveId());
+        if (!lent) Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
         // The chart comes last: one that opens for the pick starts with it and loads nothing else before.
-        String reference = issued instanceof PickInstrument pick ? showChart(shown, pick) : result.reference();
+        String reference = issued instanceof PickInstrument pick ? showChart(shown.state(), pick) : result.reference();
         if (shown == before) spreadColours(shown, colours);
+        spreadFocus(shown);
         return CommandResult.ok(shown.state(), reference);
     }
 
@@ -190,6 +225,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case OpenPanel open -> openFresh(workspace(), open);
             case ClosePanel close -> closePanel(workspace(), close.panelId());
             case UndockPanel undock -> undockPanel(workspace(), undock);
+            case PlaceOutside stands -> updatePanel(workspace(), stands.panelId(), panel -> panel.withOutside(stands.place()),
+                    (version, panel) -> new PanelMoved(version, panel));
             case PlaceWindows place -> placeWindows(place);
             case ArrangeWindows arrange -> arrangeWindows(workspace(), arrange);
             case MovePanel move -> updatePanel(workspace(), move.panelId(), panel -> panel.withBounds(measured(move.bounds())),
@@ -203,6 +240,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ShowTab show -> showTab(workspace(), show);
             case CloseTab close -> closeTab(workspace(), close);
             case LinkTab link -> linkTab(workspace(), link);
+            case TakeOutTab take -> takeOutTab(workspace(), take);
+            case MoveTab move -> moveTab(workspace(), move);
             case AssignInstrument assign -> assignInstrument(workspace(), assign);
             case OpenInstrumentPanel open -> openInstrumentPanel(workspace(), open);
             case FocusPanel focus -> workspace().state().panel(focus.panelId()).isPresent()
@@ -223,7 +262,10 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ConfigureWatchlist configure -> updatePanel(workspace(), configure.panelId(),
                     panel -> panel.kind() == PanelKind.WATCHLIST ? panel.withSettings(configure.settings()) : panel,
                     (version, panel) -> new PanelConfigured(version, panel));
-            case ConfigureCompany configure -> turnTo(workspace(), configure.panelId(), new PanelSettings.CompanySettings(configure.tab()));
+            case ConfigureCompany configure -> workspace().state().panel(configure.panelId()).filter(panel -> panel.kind() == PanelKind.COMPANY
+                            && !panel.tabNames().contains(configure.tab().name())).isPresent()
+                    ? CommandResult.failed(workspace().state(), "Der Reiter „" + configure.tab().label() + "“ steht in einem anderen Fenster.")
+                    : turnTo(workspace(), configure.panelId(), new PanelSettings.CompanySettings(configure.tab()));
             case ShowQuarters show -> updatePanel(workspace(), show.panelId(), panel -> panel.settings() instanceof PanelSettings.CompanySettings company
                     ? panel.withSettings(company.withQuarters(show.quarters())) : panel, (version, panel) -> new PanelConfigured(version, panel));
             case ShowTool show -> showTool(workspace(), show);
@@ -516,6 +558,32 @@ public final class WorkspaceCommandBus implements CommandBus {
         }
     }
 
+    /**
+     * What stands beside the main window is on screen whichever perspective is shown in it. So all plainly linked windows
+     * the user sees show the same, and their lists are narrowed to the same, also over two perspectives.
+     */
+    private void spreadFocus(Workspace changed) {
+        if (changed != perspectives.active() && changed.state().outside().isEmpty()) return;
+        Selection plain = changed.state().selection(WorkspaceState.FOCUS_GROUP).orElse(null);
+        for (Workspace other : others(changed)) {
+            if (other != perspectives.active() && other.state().outside().isEmpty()) continue;
+            takeScopes(changed, other);
+            if (plain == null || plain.equals(other.state().selection(WorkspaceState.FOCUS_GROUP).orElse(null))) continue;
+            // As after a pick in a list: none of its own windows leads until the user turns to one.
+            activeWindows.brought(other.state().perspectiveId());
+            showToFollowers(other, plain, null, nextSequence(sequenceKey(other, WorkspaceState.FOCUS_GROUP)));
+            followFocus(other, false);
+        }
+    }
+
+    /**
+     * The other perspectives with windows on screen, beside the main window. None while the one in front is apart, and none
+     * that is apart itself.
+     */
+    public List<WorkspaceState> alsoOnScreen() {
+        return others(perspectives.active()).stream().map(Workspace::state).filter(state -> !state.outside().isEmpty()).toList();
+    }
+
     /** The other perspectives in which a colour means the same as in the given one. */
     private List<Workspace> others(Workspace shown) {
         if (apart.contains(shown.state().perspectiveId())) return List.of();
@@ -570,26 +638,34 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /**
      * What was picked is there to be seen: a chart opens where none goes by the list, and it comes forward where no
-     * window of the centre that goes by the list is in sight.
+     * window of the centre that goes by the list is in sight. That is in the perspective on screen, also for a list of
+     * another one that stands beside the main window; and a chart that stands there itself is in sight.
      *
+     * @param home where the list is
      * @return the id of the chart that shows the pick; null when none was asked for
      */
-    private String showChart(Workspace workspace, PickInstrument pick) {
+    private String showChart(WorkspaceState home, PickInstrument pick) {
         if (pick.chart() == PickInstrument.Chart.NONE) return null;
         synchronized (chartLock) {
+            Workspace workspace = perspectives.active();
             WorkspaceState state = workspace.state();
-            PanelState list = list(state, pick.panelId()).orElse(null);
-            if (list != null && !list.linked()) return ownChart(workspace, list, pick);
+            PanelState list = list(home, pick.panelId()).orElse(null);
+            if (list != null && !list.linked()) return ownChart(workspace, home, list, pick);
             String group = list == null ? WorkspaceState.FOCUS_GROUP : list.group();
+            List<PanelState> beside = others(workspace).stream().flatMap(other -> other.state().outside().stream())
+                    .filter(panel -> group.equals(panel.group()) && panel.kind().instrumentBound() && !panel.equals(list)).toList();
             // One that is hidden behind the list, in the same slot, cannot be shown without taking the list away.
             List<PanelState> charts = state.fromBackToFront().stream().filter(panel -> panel.kind() == PanelKind.CHART && group.equals(panel.group()))
                     .filter(panel -> list == null || state.inCenter(panel.panelId()) || state.onScreen(panel)
                             || !state.placement(panel.panelId()).equals(state.placement(list.panelId()))).toList();
-            if (charts.isEmpty()) return openPanel(workspace, new OpenPanel(PanelKind.CHART, group, null, false)).reference();
+            if (charts.isEmpty()) {
+                return beside.stream().filter(panel -> panel.kind() == PanelKind.CHART).map(PanelState::panelId).findFirst()
+                        .orElseGet(() -> openPanel(workspace, new OpenPanel(PanelKind.CHART, group, null, false)).reference());
+            }
             String chart = charts.stream().filter(state::onScreen).reduce((back, front) -> front).orElseGet(charts::getLast).panelId();
             CentralWindows.Area area = areaOrUsual(state.perspectiveId());
             // The news it was picked in need not show it themselves.
-            boolean seen = state.panelsInGroup(group).stream().filter(panel -> list == null || !panel.panelId().equals(list.panelId()))
+            boolean seen = !beside.isEmpty() || state.panelsInGroup(group).stream().filter(panel -> list == null || !panel.panelId().equals(list.panelId()))
                     .filter(panel -> panel.kind() == PanelKind.CHART || panel.kind().instrumentBound() && state.inCenter(panel.panelId()))
                     .anyMatch(panel -> CentralWindows.inSight(state, panel, area));
             if (!seen || pick.chart() == PickInstrument.Chart.IN_FRONT) workspace.update(current -> forward(current, chart));
@@ -598,10 +674,10 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     /** An unlinked list speaks to no other window: the pick gets a chart of its own, unless there is one already. */
-    private String ownChart(Workspace workspace, PanelState list, PickInstrument pick) {
+    private String ownChart(Workspace workspace, WorkspaceState home, PanelState list, PickInstrument pick) {
         WorkspaceState state = workspace.state();
         Selection picked = list.kind().instrumentBound() ? instrument(pick).map(instrument -> new Selection(instrument, pick.listing())).orElse(null)
-                : state.selection(list.selectionGroup()).orElse(null);
+                : home.selection(list.selectionGroup()).orElse(null);
         if (picked == null) return null;
         Optional<PanelState> there = state.fromBackToFront().stream().filter(panel -> panel.kind() == PanelKind.CHART && !panel.linked())
                 .filter(panel -> state.selectionOf(panel.panelId()).filter(shown -> shown.instrument().id().equals(picked.instrument().id())).isPresent())
@@ -656,9 +732,8 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     /** The lists stay narrowed to the same when the user changes the perspective; one that is apart takes and gives nothing. */
-    private void takeScopes(Workspace to) {
-        Workspace from = common;
-        if (from == null || from == to || apart.contains(to.state().perspectiveId())) return;
+    private void takeScopes(Workspace from, Workspace to) {
+        if (from == to || apart.contains(to.state().perspectiveId())) return;
         synchronized (scopeLock) {
             List<String> shared = new ArrayList<>(List.of(WorkspaceState.FOCUS_GROUP));
             for (ColourGroup colour : ColourGroup.values()) shared.add(colour.id());
@@ -743,6 +818,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ShowTab show -> linked(state, show.panelId());
             case CloseTab close -> linked(state, close.panelId());
             case LinkTab link when state.panel(link.panelId()).filter(panel -> link.tabId().equals(panel.tab())).isPresent() -> linked(state, link.panelId());
+            case TakeOutTab ignored -> linked(state, result.reference());
+            case MoveTab move when !move.toPanelId().equals(move.panelId()) -> linked(state, move.toPanelId());
             // News that turn to the security of their window, or away from it.
             case ConfigureNews news -> linked(state, news.panelId());
             case OpenInstrumentPanel open -> workedIn(state, result.reference());
@@ -926,11 +1003,14 @@ public final class WorkspaceCommandBus implements CommandBus {
     /**
      * The open panel that is the view a group asks for: one linked to it. The main view, the one of a plain
      * open, is also shown by a window with an instrument of its own, and if need be by one with a colour. Among
-     * several of the same link, the one that stands as the command asks for already is meant.
+     * several of the same link, the one that stands as the command asks for already is meant, and otherwise the one from
+     * which the fewest views were taken out. One without the view that is asked for cannot be it.
      */
     private static Optional<PanelState> existingView(WorkspaceState state, OpenPanel command, String group) {
-        List<PanelState> candidates = state.panels().stream().filter(panel -> panel.kind() == command.kind())
-                .sorted(Comparator.comparing(panel -> !panel.settings().equals(command.settings()))).toList();
+        String view = command.settings() instanceof FixedViews views ? views.view() : null;
+        List<PanelState> candidates = state.panels().stream().filter(panel -> panel.kind() == command.kind() && (view == null || panel.tabNames().contains(view)))
+                .sorted(Comparator.comparing((PanelState panel) -> view == null ? !panel.settings().equals(command.settings()) : !view.equals(panel.frontTab()))
+                        .thenComparing(PanelState::lacking)).toList();
         Optional<PanelState> linked = candidates.stream().filter(panel -> Objects.equals(panel.group(), group)).findFirst();
         if (!WorkspaceState.DEFAULT_GROUP.equals(command.group())) return linked;
         return linked.or(() -> candidates.stream().filter(panel -> !panel.linked()).findFirst())
@@ -1025,15 +1105,10 @@ public final class WorkspaceCommandBus implements CommandBus {
             panels.removeIf(panel -> panel.panelId().equals(panelId));
             List<WorkspaceEvent> events = new ArrayList<>();
             // What the panel and its tabs have for themselves goes with it; shared groups stay for their other panels.
-            WorkspaceState updated = current.withSelections(TabKeys.without(current.selections(), panelId)).withPanels(panels);
+            WorkspaceState updated = TabMoves.handedOver(current.withSelections(TabKeys.without(current.selections(), panelId)).withPanels(panels), gone,
+                    current.selectionOf(panelId).orElse(null), events);
             events.add(new PanelClosed(updated.version(), panelId));
-            if (!current.inCenter(panelId)) {
-                updated = updated.withTools(updated.tools().without(panelId));
-                events.add(new ToolsChanged(updated.version(), updated.tools()));
-            } else {
-                updated = CentralWindows.closeGap(updated, gone, areaOrUsual(current.perspectiveId()), events);
-            }
-            return new Workspace.Transition(updated, events);
+            return new Workspace.Transition(tabMoves.leave(updated, current, gone, null, areaOrUsual(current.perspectiveId()), events), events);
         });
         perspectives.changePendingSelections(next.perspectiveId(), pending -> TabKeys.without(pending, panelId));
         return CommandResult.ok(next);
@@ -1082,6 +1157,12 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (state.minimized()) {
                 updated = updated.withPanel(state.withMinimized(false));
                 events.add(new PanelMinimized(updated.version(), state.withMinimized(false)));
+            }
+            // One that stood beside the main window comes into it with that.
+            if (state.undocked() && !ToolArrangement.CENTER.equals(command.slot())) {
+                PanelState docked = updated.panel(id).orElseThrow().withUndocked(false);
+                updated = updated.withPanel(docked);
+                events.add(new PanelDockingChanged(updated.version(), docked));
             }
             ToolArrangement tools = ToolArrangement.CENTER.equals(command.slot()) ? updated.tools().without(id)
                     : updated.tools().placed(id, command.slot(), command.index()).withOpen(id, true);
@@ -1299,6 +1380,30 @@ public final class WorkspaceCommandBus implements CommandBus {
         return CommandResult.ok(next);
     }
 
+    private CommandResult takeOutTab(Workspace workspace, TakeOutTab command) {
+        String refusal = TabMoves.refusal(workspace.state(), command.panelId(), command.tab(), null);
+        if (refusal != null) return CommandResult.failed(workspace.state(), refusal);
+        String opened = newPanelId(workspace.state().panel(command.panelId()).orElseThrow().kind());
+        tabMoves.move(workspace, command.panelId(), command.tab(), opened, -1, command.place());
+        return CommandResult.ok(workspace.state(), opened);
+    }
+
+    private CommandResult moveTab(Workspace workspace, MoveTab command) {
+        String to = command.toPanelId(), refusal = TabMoves.refusal(workspace.state(), command.panelId(), command.tab(), to);
+        if (refusal != null) return CommandResult.failed(workspace.state(), refusal);
+        if (to.equals(command.panelId())) {
+            return CommandResult.ok(updatePanel(workspace, to, window -> window.tabNames().contains(command.tab()) ? TabMoves.ordered(window, command.tab(), command.index()) : window,
+                    (version, panel) -> new PanelConfigured(version, panel)).state(), to);
+        }
+        tabMoves.move(workspace, command.panelId(), command.tab(), to, command.index(), new WindowPlace.Free());
+        return CommandResult.ok(workspace.update(current -> forward(current, to)), to);
+    }
+
+    /** Where the window would stand in the middle that this command makes; empty when it goes elsewhere or cannot be made. */
+    public Optional<PanelBounds> placeOf(TakeOutTab command) {
+        return tabMoves.preview(workspace().state(), command.panelId(), command.tab(), command.place());
+    }
+
     /** Why a command about a tab cannot be carried out; null when it can. */
     private static CommandResult withoutTab(WorkspaceState state, String panelId, String tabId) {
         PanelState window = state.panel(panelId).orElse(null);
@@ -1369,8 +1474,16 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private CommandResult undockPanel(Workspace workspace, UndockPanel command) {
-        return updatePanel(workspace, command.panelId(), panel -> panel.withUndocked(command.undocked()),
+        CommandResult changed = updatePanel(workspace, command.panelId(), panel -> panel.withUndocked(command.undocked()),
                 (version, panel) -> new PanelDockingChanged(version, panel));
+        CentralWindows.Area area = area(changed.state().perspectiveId());
+        if (!changed.ok() || command.undocked() || area == null) return changed;
+        // One that was made outside has no place yet.
+        return CommandResult.ok(workspace.update(current -> {
+            List<WorkspaceEvent> events = new ArrayList<>();
+            WorkspaceState placed = CentralWindows.placeNew(current, area, events);
+            return events.isEmpty() ? Workspace.Transition.unchanged(current) : new Workspace.Transition(placed, events);
+        }));
     }
 
     // ── Places of the central windows ──────────────────────────

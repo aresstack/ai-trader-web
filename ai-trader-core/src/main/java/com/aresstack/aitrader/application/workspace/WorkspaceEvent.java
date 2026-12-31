@@ -38,6 +38,15 @@ public sealed interface WorkspaceEvent {
 
     record PanelFocused(long version, String panelId) implements WorkspaceEvent { }
 
+    /**
+     * A tab stands in another window from now on, and everything it shows goes with it. What becomes of the two windows is
+     * told right after it.
+     *
+     * @param tab  its name in the window it has left, see {@link PanelState#tabNames()}
+     * @param name its name in the one it stands in now; another one only where that window had one of the same name
+     */
+    record TabMoved(long version, String fromPanelId, String tab, String toPanelId, String name) implements WorkspaceEvent { }
+
     record PanelMinimized(long version, PanelState panel) implements WorkspaceEvent { }
 
     record ToolsChanged(long version, ToolArrangement tools) implements WorkspaceEvent { }

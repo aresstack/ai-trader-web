@@ -84,6 +84,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     private final FinderKind window;
     private final FinderDesk desk;
+    private final FinderDesk.Voice voice;
     private final HandOver hand;
     private final ReadOnlyStringWrapper title;
     private final ExpectationBar bar;
@@ -142,27 +143,28 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     public ProductFinderView(FinderKind window, FinderDesk desk, FxWorkspace workspace, String panelId) {
         this.window = window;
         this.desk = desk;
+        voice = desk.voice(window, workspace.state().perspectiveId());
         hand = new HandOver(desk, workspace, this::problem);
         title = new ReadOnlyStringWrapper(window.label());
         getStyleClass().add("finder");
         setId("finder-" + panelId);
         chart = new TargetChart(new TargetChart.Aim() {
             @Override public void target(BigDecimal price, int days, boolean done) {
-                Opinion opinion = desk.opinion(share).aimingAt(Opinion.Level.at(price), price()).withDays(days);
+                Opinion opinion = voice.opinion().aimingAt(Opinion.Level.at(price), price()).withDays(days);
                 aimed(opinion, done);
             }
 
             @Override public void stop(BigDecimal price, boolean done) {
-                aimed(desk.opinion(share).withStop(Opinion.Level.at(price)), done);
+                aimed(voice.opinion().withStop(Opinion.Level.at(price)), done);
             }
         });
         bar = new ExpectationBar(window, desk, new ExpectationBar.Wishes() {
             @Override public void expect(Opinion opinion) {
-                if (share != null) desk.say(share, opinion);
+                if (share != null) voice.say(opinion);
             }
 
             @Override public void look(Kinds other) {
-                desk.kinds(window, share, other);
+                voice.kinds(other);
             }
 
             @Override public void issuer(String name) {
@@ -170,7 +172,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             }
 
             @Override public void everything() {
-                if (share != null) desk.endErrand(share);
+                if (share != null) voice.endErrand();
             }
 
             @Override public void chart(Node below) {
@@ -213,6 +215,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             if (scene != null && waiting) ask();
         });
         addEventFilter(javafx.scene.input.MouseEvent.MOUSE_ENTERED, event -> refreshWhenOld());
+        addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> voice.lead());
         changes = desk.onChange(this::changed);
         links = desk.links().onChange(link -> Platform.runLater(() -> {
             if (!closed && former == null) formerly();
@@ -253,7 +256,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** How the search stands now, for {@link #turnTo}. */
     public Stand stand() {
-        return new Stand(desk.search(window, share), table.userChoice());
+        return new Stand(voice.search(), table.userChoice());
     }
 
     /**
@@ -270,7 +273,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         Instrument until = share;
         if (changes) {
             returning = next;
-            desk.resume(window, next.search(), instrument == null ? null : desk.underlying(instrument));
+            voice.resume(next.search(), instrument == null ? null : desk.underlying(instrument));
         }
         room.follow(instrument);
         // Another search on the same share: what it found takes the place of the other one at once.
@@ -282,6 +285,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private void share(Instrument next) {
         boolean first = share == null;
         share = next;
+        voice.follow(next);
         title.set(next == null ? window.label() : window.label() + " – " + next.name());
         asks++;
         running.close();
@@ -316,7 +320,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** What was found for this share before is there at once; only when it is old it is asked for again. */
     private boolean comeBack() {
-        Request request = desk.request(share, kinds());
+        Request request = voice.request();
         Result before = request.families().isEmpty() ? null : desk.remembered(request).orElse(null);
         if (before == null) return false;
         asked = request;
@@ -368,8 +372,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         // A window nobody sees asks when it is seen.
         waiting = getScene() == null;
         if (waiting) return;
-        Kinds kinds = kinds();
-        Request request = desk.request(share, kinds);
+        Request request = voice.request();
         if (request.families().isEmpty()) {
             running.close();
             asks++;
@@ -379,7 +382,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             table.clear();
             chosen.clear();
             payoff.show(null);
-            room.nothing(kinds.refusal(request.view(), share.isIndex()).orElse("Dafür gibt es nichts Passendes.")).action("Alle Arten", () -> bar.pick(Kinds.offered(window).getLast()));
+            room.nothing(voice.kinds().refusal(request.view(), share.isIndex()).orElse("Dafür gibt es nichts Passendes.")).action("Alle Arten", () -> bar.pick(Kinds.offered(window).getLast()));
             bar.state(false, "", "");
             return;
         }
@@ -394,10 +397,6 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         running = desk.products().search(request, answer -> Platform.runLater(() -> {
             if (!closed && wanted == asks) heard(answer);
         }));
-    }
-
-    private Kinds kinds() {
-        return desk.kinds(window, share);
     }
 
     private ConnectionController bank() {
@@ -422,11 +421,11 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             return;
         }
         if (answer.expectation() != null && !answer.request().currency().isEmpty()) {
-            desk.settle(share, answer.expectation());
-            heardFor = desk.opinion(share);
-            asked = desk.request(share, kinds());
+            voice.settle(answer.expectation());
+            heardFor = voice.opinion();
+            asked = voice.request();
         }
-        if (answer.state() == State.DONE) desk.remember(desk.request(share, kinds()), answer);
+        if (answer.state() == State.DONE) desk.remember(voice.request(), answer);
         boolean something = answer.products().values().stream().anyMatch(products -> !products.isEmpty());
         // While the search is under way what was there stays, until there is something new to show.
         if (answer.expectation() != null && (something || answer.finished() || result == null)) show(answer);
@@ -469,7 +468,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** The product somebody holds and looks for a successor of, as soon as its terms are known. */
     private Optional<DerivativeTerms> replaced() {
-        FinderDesk.Errand errand = share == null ? null : desk.errand(share);
+        FinderDesk.Errand errand = voice.errand();
         return errand == null || errand.replaced() == null ? Optional.empty()
                 : desk.links().find(ProductLinks.instrument(errand.replaced())).terms().filter(terms -> ProductFamily.of(terms.type()).isPresent());
     }
@@ -515,13 +514,13 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** The sentence at the top: what the user said and what came of it. */
     private void words() {
-        Opinion opinion = next != null ? next : share == null ? null : desk.opinion(share);
+        Opinion opinion = next != null ? next : share == null ? null : voice.opinion();
         boolean fits = result != null && opinion != null && next == null && opinion.equals(heardFor);
         bar.setDisable(share == null);
         bar.show(opinion == null ? Opinion.usual(com.aresstack.aitrader.domain.trading.derivative.Expectation.View.RISES) : opinion,
                 fits || next != null && result != null ? result.expectation() : null, price(), result == null ? "" : result.unit());
-        bar.errand(share == null ? null : desk.errand(share));
-        bar.look(kinds(), opinion == null ? com.aresstack.aitrader.domain.trading.derivative.Expectation.View.RISES : opinion.view(), share != null && share.isIndex());
+        bar.errand(voice.errand());
+        bar.look(voice.kinds(), opinion == null ? com.aresstack.aitrader.domain.trading.derivative.Expectation.View.RISES : opinion.view(), share != null && share.isIndex());
         bar.issuers(desk.products().issuers(), desk.issuer());
     }
 
@@ -565,7 +564,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         }
         payoff.show(PayoffView.Subject.of(shown, wanted, row != null && row.buyable() ? row.product().answer().terms() : null, desk.today()));
         table.ringsChanged();
-        if (!key.isEmpty()) desk.look(window, share, row.product(), frontSlot);
+        if (!key.isEmpty()) voice.look(row.product(), frontSlot);
     }
 
     private static String name(FittingProduct product) {
@@ -655,7 +654,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         if (done) {
             next = null;
             look++;
-            desk.say(share, opinion);
+            voice.say(opinion);
             return;
         }
         next = opinion;
@@ -667,7 +666,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private void look(Opinion opinion) {
         looking = true;
         long wanted = ++look;
-        Request request = desk.request(share, opinion, kinds());
+        Request request = voice.request(opinion);
         desk.context().worker().execute(() -> {
             Optional<Result> known;
             try {
@@ -836,11 +835,11 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** Whether the search has answered everything the user said. */
     boolean settled() {
-        return share != null && !waiting && !searching && next == null && soon.getStatus() != javafx.animation.Animation.Status.RUNNING && asked != null && asked.equals(desk.request(share, kinds()));
+        return share != null && !waiting && !searching && next == null && soon.getStatus() != javafx.animation.Animation.Status.RUNNING && asked != null && asked.equals(voice.request());
     }
 
     Opinion opinion() {
-        return desk.opinion(share);
+        return voice.opinion();
     }
 
     TargetChart chart() {
@@ -873,6 +872,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     @Override public void close() {
         chosen.close();
+        voice.close();
         closed = true;
         room.close();
         soon.stop();

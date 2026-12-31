@@ -542,24 +542,57 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
     /**
      * How a window "Unternehmen" stands; every such window keeps its own.
      *
-     * @param tab      the tab in front
+     * @param tab      the tab in front, one of {@code tabs}
      * @param quarters whether the balance sheet shows the last quarters instead of whole years, where a company reports them
+     * @param tabs     the tabs in this window, from left to right; all of them unless the user has taken some out
      */
-    record CompanySettings(CompanyTab tab, boolean quarters) implements PanelSettings {
+    record CompanySettings(CompanyTab tab, boolean quarters, List<CompanyTab> tabs) implements PanelSettings, FixedViews {
         public CompanySettings {
-            tab = tab == null ? CompanyTab.PROFILE : tab;
+            tabs = tabs == null ? List.of() : tabs.stream().filter(Objects::nonNull).distinct().toList();
+            if (tabs.isEmpty()) tabs = List.of(CompanyTab.values());
+            tab = tab != null && tabs.contains(tab) ? tab : tabs.contains(CompanyTab.PROFILE) ? CompanyTab.PROFILE : tabs.getFirst();
+        }
+
+        public CompanySettings(CompanyTab tab, boolean quarters) {
+            this(tab, quarters, null);
         }
 
         public CompanySettings(CompanyTab tab) {
             this(tab, false);
         }
 
+        /** Turned to this tab; the same settings where it does not stand in the window. */
         public CompanySettings withTab(CompanyTab value) {
-            return new CompanySettings(value, quarters);
+            return tabs.contains(value) ? new CompanySettings(value, quarters, tabs) : this;
         }
 
         public CompanySettings withQuarters(boolean value) {
-            return new CompanySettings(tab, value);
+            return new CompanySettings(tab, value, tabs);
+        }
+
+        @Override public List<String> allViews() {
+            return names(List.of(CompanyTab.values()));
+        }
+
+        @Override public List<String> views() {
+            return names(tabs);
+        }
+
+        @Override public String view() {
+            return tab.name();
+        }
+
+        @Override public String label(String view) {
+            return CompanyTab.valueOf(view).label();
+        }
+
+        @Override public CompanySettings withViews(List<String> views, String front) {
+            List<CompanyTab> updated = views.stream().map(CompanyTab::valueOf).toList();
+            return new CompanySettings(views.contains(front) ? CompanyTab.valueOf(front) : updated.getFirst(), quarters, updated);
+        }
+
+        private static List<String> names(List<CompanyTab> tabs) {
+            return tabs.stream().map(CompanyTab::name).toList();
         }
     }
 

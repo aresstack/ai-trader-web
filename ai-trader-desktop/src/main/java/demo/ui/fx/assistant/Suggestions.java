@@ -120,6 +120,8 @@ public final class Suggestions {
             view(PanelKind.COMPANY, "Unternehmen vorstellen", "Stell mir das Unternehmen in diesem Fenster kurz vor.",
                     "Zahlen erklären", "Erklär mir die Zahlen in diesem Fenster und wie sie sich entwickelt haben.",
                     "Analysten zusammenfassen", "Was sagen die Analysten zu diesem Unternehmen, zusammengefasst?"),
+            view(PanelKind.ANALYSTS, "Analysten zusammenfassen", "Was sagen die Analysten zu diesem Unternehmen, zusammengefasst?"),
+            view(PanelKind.FUNDAMENTAL_CHART, "Zahlen erklären", "Erklär mir die Zahlen in diesem Fenster und wie sie sich entwickelt haben."),
             view(PanelKind.STOCK_BRIEFING, "Überblick erklären", "Erklär mir den Aktienüberblick in diesem Fenster."),
             view(PanelKind.INSIDER_TRADES, "Insidergeschäfte einordnen", "Ordne mir die Insidergeschäfte in diesem Fenster ein."),
             view(PanelKind.DEPTH, "Markttiefe erklären", "Erklär mir, was die Markttiefe in diesem Fenster gerade zeigt.",

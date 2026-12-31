@@ -79,11 +79,12 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
 
     /**
      * First panel of a kind; single-instance kinds have at most one. For an entry that leads to a tab the window on
-     * that tab, else the first that has it.
+     * that tab, else the first in which it stands. Where views were taken out of a window, the one with the most of them
+     * goes by the name of its kind.
      */
     public Optional<PanelState> panelOfKind(PanelKind kind) {
-        return panels.stream().filter(panel -> panel.shows(kind)).findFirst()
-                .or(() -> panels.stream().filter(panel -> panel.kind() == kind.window()).findFirst());
+        return panels.stream().filter(panel -> panel.offers(kind))
+                .min(Comparator.comparing((PanelState panel) -> !panel.shows(kind)).thenComparing(PanelState::lacking));
     }
 
     /** Slot name or {@link ToolArrangement#CENTER}. */
@@ -98,6 +99,11 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
     /** Whether the window is there to be seen: not parked in the status bar, not hidden behind another one of its slot. */
     public boolean onScreen(PanelState panel) {
         return inCenter(panel.panelId()) ? !panel.minimized() : tools.isOpen(panel.panelId());
+    }
+
+    /** The windows on screen beside the main window. They stay there when the user turns to another perspective. */
+    public List<PanelState> outside() {
+        return panels.stream().filter(panel -> panel.undocked() && !panel.minimized() && inCenter(panel.panelId())).toList();
     }
 
     public boolean isToolOpen(PanelKind kind) {
@@ -122,6 +128,30 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
     public Optional<PanelState> frontWindow() {
         return stack.stream().flatMap(id -> panel(id).stream()).filter(panel -> inCenter(panel.panelId()) && !panel.minimized())
                 .reduce((back, front) -> front);
+    }
+
+    /** The window on screen the user turned to last, wherever it stands; empty while they have not turned to any. */
+    public Optional<PanelState> turnedTo() {
+        return stack.reversed().stream().flatMap(id -> panel(id).stream()).filter(this::onScreen).findFirst();
+    }
+
+    /**
+     * The windows a tab can be put into, the likeliest first: one of the {@link FixedViews} shows the instrument of its
+     * window, so for it those that are linked alike or show the same. Then the one with the most tabs, then the one in front.
+     */
+    public List<PanelState> homes(PanelState from, String tab) {
+        return homes(from, tab, selection(from.selectionGroup()).orElse(null));
+    }
+
+    /** @param shown what the window shows that has the tab now, or had it; null for nothing */
+    List<PanelState> homes(PanelState from, String tab, Selection shown) {
+        return fromBackToFront().reversed().stream().filter(panel -> panel.takes(from, tab))
+                .sorted(Comparator.comparingInt((PanelState panel) -> strange(panel, from, shown)).thenComparingInt(panel -> -panel.tabNames().size())).toList();
+    }
+
+    private int strange(PanelState panel, PanelState from, Selection shown) {
+        if (!(panel.settings() instanceof FixedViews) || panel.group() != null && panel.group().equals(from.group())) return 0;
+        return shown != null && selection(panel.selectionGroup()).filter(other -> other.instrument().id().equals(shown.instrument().id())).isPresent() ? 1 : 2;
     }
 
     /**

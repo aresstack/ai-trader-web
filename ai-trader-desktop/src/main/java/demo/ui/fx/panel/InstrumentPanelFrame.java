@@ -18,6 +18,7 @@ import demo.ui.fx.research.product.UnderlyingQuestion;
 import demo.ui.fx.setup.access.AccessHint;
 import demo.ui.fx.setup.access.BrokerAccess;
 import demo.ui.fx.ui.PanelHeader;
+import demo.ui.fx.ui.TabStrip;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -121,7 +122,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         CompactInstrumentSearch search = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
         search.field().setTooltip(new Tooltip(SEARCH_HINT));
         overview = context.overview();
-        name = new ReadOnlyStringWrapper(state.kind().label());
+        name = new ReadOnlyStringWrapper(state.label());
         lead = new InstrumentTitle(new WindowChain(state, workspace, overview::asKnown), new ScopeChips(state, workspace, panel.outOfScope()),
                 search, overview::asKnown, links, instrument -> assign(InstrumentTransfer.of(instrument)));
         lead.code().setId("instrument-code-" + state.panelId());
@@ -228,6 +229,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         state = updated;
+        name.set(updated.label());
         lead.apply(updated);
         panel.apply(updated);
         shown.apply(updated);
@@ -251,6 +253,18 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public ObservableMap<MarketScope.Part, String> outOfScope() {
         return panel.outOfScope();
+    }
+
+    @Override public TabStrip tabStrip() {
+        return panel.tabStrip();
+    }
+
+    @Override public Luggage leave(String tab) {
+        return panel.leave(tab);
+    }
+
+    @Override public void enter(String tab, Luggage brought) {
+        panel.enter(tab, brought);
     }
 
     @Override public ObservableValue<Boolean> aboutInstrument() {

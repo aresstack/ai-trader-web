@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.panel.PanelFactory;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.toolwindow.ToolHeader;
 import demo.ui.fx.toolwindow.ToolLayoutState;
@@ -25,6 +26,7 @@ import javafx.scene.layout.StackPane;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * One perspective on screen. All panels live in one {@link PanelRegistry}; the tool-window
@@ -38,6 +40,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     private final PanelRegistry registry;
     private final ToolWindowLayout layout;
     private final PanelHost panels;
+    private final TabMenu tabs;
     private final Subscription events;
     private final Runnable modelListener;
     private final Runnable sizeListener;
@@ -45,10 +48,13 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     /** The whole desk is being set up, not a single window opened by the user: its windows come one after another. */
     private boolean settingUp = true;
 
-    public PerspectiveView(DesktopContext context, FxWorkspace workspace) {
+    /** @param shortcuts the keys of the program; gives null as long as there are none */
+    public PerspectiveView(DesktopContext context, FxWorkspace workspace, Supplier<FxShortcuts> shortcuts) {
         this.workspace = workspace;
         registry = new PanelRegistry(workspace, new PanelFactory(context));
         panels = new PanelHost(workspace, registry);
+        tabs = new TabMenu(workspace, registry, panels, shortcuts);
+        panels.setTabs(tabs);
         syncTools(workspace.state());
         layout = new ToolWindowLayout(model, panels, id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)),
                 this::inTurn);
@@ -58,14 +64,12 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         // Central windows and minimized ones dock through the same command as a rail drag.
         layout.setOnExternalDrop((id, placement, index) ->
                 workspace.execute(new WorkspaceCommand.MoveTool(id, placement.name(), index)));
-        panels.setDockTargets(new PanelHost.DockTargets() {
-            @Override public java.util.Optional<String> slotAt(double sceneX, double sceneY) {
-                return layout.placementAt(sceneX, sceneY).map(ToolPlacement::name);
-            }
-
-            @Override public void highlight(String slot) {
-                layout.highlight(slot == null ? null : ToolPlacement.valueOf(slot));
-            }
+        DropTargets targets = new DropTargets(workspace, registry, panels, layout);
+        panels.setCarried(targets::carried);
+        TabDrag drag = new TabDrag(targets);
+        registry.setOnTabs((id, row) -> {
+            drag.watch(id, row);
+            row.setMoves(tab -> tabs.ofTab(id, tab));
         });
         getChildren().add(layout);
         events = workspace.onEvent(this::onEvent);
@@ -85,6 +89,11 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         return panels;
     }
 
+    /** What can be done with the tabs of the windows besides pulling them. */
+    public TabMenu tabs() {
+        return tabs;
+    }
+
     public ToolWindowModel tools() {
         return model;
     }
@@ -102,6 +111,8 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                 javafx.application.Platform.runLater(() -> registry.existing(opened.panel().panelId()).ifPresent(WorkspacePanel::opened));
             }
             case WorkspaceEvent.PanelClosed closed -> syncTools(workspace.state());
+            // Where only one view is left the window goes by the name of that one.
+            case WorkspaceEvent.PanelConfigured configured -> name(configured.panel());
             case WorkspaceEvent.LayoutReplaced replaced -> {
                 settingUp = true;
                 try {
@@ -136,8 +147,9 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                 if (!slotted.contains(tool.id())) model.unregister(tool.id());
             }
             for (PanelState panel : state.panels()) {
+                name(panel);
                 if (state.inCenter(panel.panelId()) || model.tool(panel.panelId()).isPresent()) continue;
-                model.register(new ToolWindow(panel.panelId(), panel.kind().label(), icon(panel.kind()),
+                model.register(new ToolWindow(panel.panelId(), panel.label(), icon(panel.face()),
                         ToolPlacement.valueOf(state.placement(panel.panelId())),
                         () -> {
                             var node = registry.panel(registry.state(panel.panelId())).node();
@@ -154,6 +166,10 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         }
     }
 
+    private void name(PanelState panel) {
+        model.rename(panel.panelId(), panel.label(), icon(panel.face()));
+    }
+
     /** The menu of a side window. Its bar has no button to read everything anew, so the menu begins with that. */
     private List<MenuItem> options(String panelId) {
         WorkspacePanel panel = registry.panel(registry.state(panelId));
@@ -161,6 +177,9 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         refresh.setOnAction(event -> panel.refresh());
         List<MenuItem> options = new ArrayList<>(List.of(refresh, new SeparatorMenuItem()));
         options.addAll(panel.options());
+        List<MenuItem> moves = tabs.ofWindow(panelId);
+        if (!moves.isEmpty()) options.add(new SeparatorMenuItem());
+        options.addAll(moves);
         demo.ui.fx.research.school.SchoolHelp.addTo(options, registry.state(panelId).entry());
         return options;
     }

@@ -300,7 +300,7 @@ public final class Perspectives implements AutoCloseable {
             }
         }
         List<PanelState> panels = fresh.panels().stream().map(panel -> current.panel(panel.panelId())
-                .map(open -> panel.withSettings(open.settings()).withTabsOf(open)).orElse(panel)).toList();
+                .map(open -> panel.withSettings(whole(open.settings())).withTabsOf(open)).orElse(panel)).toList();
         workspace.update(state -> {
             WorkspaceState next = state.withLayout(fresh.tools(), selections, panels);
             List<WorkspaceEvent> events = new ArrayList<>();
@@ -308,6 +308,16 @@ public final class Perspectives implements AutoCloseable {
             selections.forEach((group, selection) -> events.add(new WorkspaceEvent.InstrumentSelected(next.version(), group, selection, null)));
             return new Workspace.Transition(next, events);
         });
+    }
+
+    /** With the views that were taken out, whose windows do not belong to the template; the user's order stays. */
+    private static PanelSettings whole(PanelSettings settings) {
+        PanelSettings result = settings;
+        while (result instanceof FixedViews views && !views.whole()) {
+            String missing = views.allViews().stream().filter(view -> !views.views().contains(view)).findFirst().orElseThrow();
+            result = views.withViews(views.viewsWith(missing, -1), views.view());
+        }
+        return result;
     }
 
     /** The open window that serves as this one of the template: of the same kind, a chart also in the same mode. */
@@ -508,7 +518,7 @@ public final class Perspectives implements AutoCloseable {
                 tabs.add(new PanelTab(tab.id(), follows ? WorkspaceState.FOCUS_GROUP : tab.group()));
             }
             panels.add(new PanelState(id, panel.kind(), group, panel.settings(), panel.row(), panel.column(),
-                    false, panel.bounds(), panel.maximized(), panel.minimized(), tabs, panel.tab()));
+                    panel.undocked(), panel.bounds(), panel.maximized(), panel.minimized(), tabs, panel.tab(), panel.outside()));
             if (layered ? panel.layer() > 0 : panel.maximized()) layers.put(id, panel.layer());
             if (!panel.inCenter()) {
                 tools = tools.withTool(id, panel.placement());

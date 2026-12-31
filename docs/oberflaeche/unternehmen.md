@@ -14,7 +14,9 @@ Einträge im Menü gibt es weiter. Sie öffnen dasselbe Fenster gleich im passen
 
 ## Bedienung
 
-- Jedes Fenster merkt sich seinen Reiter. Wer zwei Reiter nebeneinander sehen will, öffnet das Fenster zweimal.
+- Jedes Fenster merkt sich, welcher Reiter vorn steht. Wer zwei nebeneinander sehen will, etwa Analysten und Kennzahlen, zieht
+  einen heraus. Er bekommt ein eigenes Fenster und kommt genauso zurück, auch mit Rechtsklick oder Strg+Umschalt+R. Auch die
+  Reihenfolge lässt sich ändern. Was dabei gilt, steht unter [Reiter herausnehmen](reiter.md).
 - Ein Klick auf eine Zeile klappt sie auf. Es ist immer nur eine offen. ↑ und ↓ wählen, Enter oder Leertaste klappt um,
   → auf, ← und Esc zu. Die offene Zeile bleibt im sichtbaren Bereich.
 - Hinter einer Zahl der Bilanz stehen ihre Erklärung in einfachen Worten und die Jahre als Säulen.
@@ -61,16 +63,19 @@ getrennt und hinter dem Info-Symbol zu lesen.
 - Reiter und Fenster: `CompanyTab`, `PanelSettings.CompanySettings`, `WorkspaceCommand.ConfigureCompany` und
   `ShowQuarters` im Kern.
   `PanelKind.window()` sagt, welches Fenster ein Eintrag öffnet, `PanelState.entry()` umgekehrt, welcher Eintrag zum
-  Reiter vorn gehört. `FormerLayouts` übernimmt gespeicherte Arbeitsbereiche mit den alten Fenstern.
+  Reiter vorn gehört. `FormerLayouts` übernimmt gespeicherte Arbeitsbereiche mit den alten Fenstern. Welche Reiter in
+  einem Fenster stehen, sagt `CompanySettings.views()` (`FixedViews`); „Unternehmen“ kann also aus mehreren Fenstern bestehen.
 - Was die Reiter sagen, berechnet `application.briefing` ohne Oberfläche: `CompanyFacts`, `CompanyPortrait`,
   `FigureTable` (`reported` für die Jahre, `quarters` für die Quartale), `Expectations`, `DividendYears`, `PriceSpans`.
   Was die Aktie heute kostet, legt `FigureTable.today` mit `StockBriefing.ratios()` darüber, denn das ändert sich mit
   jedem Kurs und die Tabelle selbst nur mit neuen Zahlen. Reihenfolge und Grenzen der Bewertungen stehen in
   `application.analysts`: `RatingRow`, `RatingColumn`, `RatingWeight`; die Reihenfolge ist ein `application.list.ListOrder`.
 - Die Oberfläche liegt in `demo.ui.fx.research.company`. `CompanyWindow` hält die Reiter, `CompanyWork` rechnet im
-  Hintergrund, jeder Reiter ist ein `TabContent`. Eine aufklappbare Liste ist ein `FoldList` aus `Line`s, ihre Köpfe zum
-  Sortieren ein `SortHead`. Beides benutzt auch das Fenster [Insidergeschäfte](insidergeschaefte.md).
-- Berater lesen den Reiter vorn vollständig und finden jede Zeile der anderen Reiter über ihren Namen
+  Hintergrund, jeder Reiter ist ein `TabContent`. Zieht einer um, nimmt er seinen Inhalt mit (`leave`, `enter`), und was gerade
+  noch berechnet wird, kommt im neuen Fenster an. Ein Reiter spricht mit seinem Fenster deshalb nur über `PageLink`.
+- Eine aufklappbare Liste ist ein `FoldList` aus `Line`s, ihre Köpfe zum Sortieren ein `SortHead`. Beides benutzt auch das
+  Fenster [Insidergeschäfte](insidergeschaefte.md).
+- Berater lesen den Reiter vorn vollständig und finden jede Zeile der anderen Reiter dieses Fensters über ihren Namen
   (`CompanyPresentation`). Zeigt einer auf eine Zeile eines anderen Reiters, kommt dieser nach vorn.
 - `RatingWeight` ist ein Dienst (`ResearchServices.find(RatingWeight.class)`): Wer Bewertungen woanders zeigt oder
   erklärt, fragt dort mit `doubt()`, ob eine alt ist oder das Haus kaum Prognosen hat.
@@ -82,8 +87,12 @@ getrennt und hinter dem Info-Symbol zu lesen.
 3. Eine Unterklasse von `TabContent`: `show()` füllt sie, `items()` nennt den Beratern ihre Zeilen.
 4. In `CompanyWindow` eintragen, eine Anleitung in `school/howto/unternehmen.json` schreiben.
 
+Herausziehen, Zurücklegen und Speichern gehen damit von selbst. Ein gespeicherter Arbeitsbereich zeigt den neuen Reiter in
+jedem Fenster „Unternehmen“ an seinem üblichen Platz.
+
 ## Was gespeichert wird
 
-Der Reiter und die Wahl zwischen Jahren und Quartalen stehen im Arbeitsbereich. Reihenfolge und Grenzen der Bewertungen stehen in
+Welche Reiter ein Fenster hat, in welcher Reihenfolge, welcher vorn steht und die Wahl zwischen Jahren und Quartalen stehen im
+Arbeitsbereich. Reihenfolge und Grenzen der Bewertungen stehen in
 `~/.aitrader/research/briefing/ratings.json`. Geschäftszahlen, Bewertungen und Berichte liegen, wo
 `SecurityInformation` sie ablegt.

@@ -1,9 +1,9 @@
 package demo.ui.fx.shell;
 
+import com.aresstack.aitrader.application.workspace.WindowPlacement;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.AppIcon;
 import demo.ui.fx.window.NativeWindows;
-import demo.ui.fx.window.WindowPlacement;
 import demo.ui.fx.workspace.JsonWindowPlacementStore;
 import javafx.animation.AnimationTimer;
 import javafx.animation.PauseTransition;
@@ -48,7 +48,7 @@ public final class ProgramFrame {
     private String resizeEdge = "";
     private double restoreX, restoreY, restoreW, restoreH;
     private boolean maximized;
-    private boolean nativeDrag;
+    private boolean nativeDrag, shrinking;
 
     private ProgramFrame(Stage stage, Path placement) {
         this.stage = stage;
@@ -144,20 +144,20 @@ public final class ProgramFrame {
         });
         bar.setOnMouseDragged(event -> {
             if (!on(event, free) || nativeDrag) return;
+            event.consume();
             if (maximized) {
-                double across = dragOffsetX / stage.getWidth();
+                // It becomes smaller and stays in the user's hand, at the same share of its bar.
+                dragOffsetX *= restoreW / stage.getWidth();
                 toggleMaximize();
-                dragOffsetX = across * stage.getWidth();
-                dragOffsetY = event.getScreenY() - stage.getY();
-                stage.setX(event.getScreenX() - dragOffsetX);
-                stage.setY(event.getScreenY() - dragOffsetY);
+                shrinking = true;
+                afterNextPicture(() -> shrinking = false);
             }
             // The first drag event hands the move to Windows: its own loop runs until the button is released,
             // so Snap and FancyZones see a regular drag. Clicks and double-clicks never reach this point.
-            if (event.isPrimaryButtonDown() && NativeWindows.handle(stage).isPresent()) {
+            // Windows moves the window it knows, and JavaFX tells it of another size only with the next picture.
+            if (!shrinking && event.isPrimaryButtonDown() && NativeWindows.handle(stage).isPresent()) {
                 nativeDrag = true;
-                event.consume();
-                Platform.runLater(() -> NativeWindows.beginMove(stage));
+                NativeWindows.beginMove(stage);
                 return;
             }
             stage.setX(event.getScreenX() - dragOffsetX);
@@ -167,6 +167,16 @@ public final class ProgramFrame {
         bar.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2 && on(event, free)) toggleMaximize();
         });
+    }
+
+    private void afterNextPicture(Runnable next) {
+        scene.addPostLayoutPulseListener(new Runnable() {
+            @Override public void run() {
+                scene.removePostLayoutPulseListener(this);
+                next.run();
+            }
+        });
+        Platform.requestNextPulse();
     }
 
     private static boolean on(MouseEvent event, Predicate<Node> free) {

@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.PerspectiveEvent;
 import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -70,6 +71,21 @@ public final class FxPerspectives implements AutoCloseable {
 
     public FxWorkspace active() {
         return workspace(activeId());
+    }
+
+    /**
+     * The perspective a window belongs to. That is the one in front, or another one for a window that stands beside the main
+     * window whatever perspective is shown; for a window that is gone it is the one in front.
+     */
+    public FxWorkspace of(String panelId) {
+        if (active().state().panel(panelId).isPresent()) return active();
+        return perspectives.ids().stream().filter(id -> perspectives.workspace(id).filter(any -> any.state().panel(panelId).isPresent()).isPresent())
+                .findFirst().map(this::workspace).orElseGet(this::active);
+    }
+
+    /** The other perspectives with windows on screen: they stand beside the main window, see {@link WorkspaceState#outside}. */
+    public List<WorkspaceState> alsoOnScreen() {
+        return bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands ? commands.alsoOnScreen() : List.of();
     }
 
     public void setOnFailure(Consumer<String> handler) {

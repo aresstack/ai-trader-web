@@ -5,8 +5,8 @@ import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolTopic;
+import com.aresstack.aitrader.application.workspace.FixedViews;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.shell.PerspectiveHost;
@@ -43,9 +43,9 @@ public final class ViewTools {
                 DeskTool.Kind.TEXT, true);
         toolbox.topic(ToolTopic.of("view", "the windows of the program and its settings: open, read, set, press, point at something, show how something is done", ""));
         toolbox.register(DeskTool.of("view_list",
-                        "The windows of the active perspective (id, kind, title, instrument, whether on screen), the "
-                                + "kinds of window that can be opened, and the perspectives. Start here when you want to "
-                                + "show the user something.",
+                        "The windows of the active perspective and those beside the main window (id, kind, title, instrument, "
+                                + "whether on screen), the kinds of window that can be opened, and the perspectives. Start here "
+                                + "when you want to show the user something.",
                         arguments -> DeskToolResult.text(tools.list())))
                 .register(new DeskTool("view_open",
                         "Open a window or bring it to the front, e.g. kind chart with an instrument to show its chart. "
@@ -60,12 +60,19 @@ public final class ViewTools {
                                         DeskTool.Kind.TEXT, false)),
                         arguments -> DeskToolResult.text(tools.open(text(arguments, "kind"), text(arguments, "instrument")))))
                 .register(new DeskTool("view_window",
-                        "Arrange a window for the user: close it, maximise it, restore its size, or minimise it. Close "
+                        "Arrange a window for the user: close it, maximise it, restore its size, or minimise it. "
+                                + "herauslösen gives one of its tabs a window of its own, e.g. to show what the analysts say "
+                                + "beside the balance sheet; zurücklegen lays a tab into another window again. Close "
                                 + "only what you opened yourself or what the user asked you to close.",
                         List.of(panel,
-                                new DeskTool.Parameter("action", "schließen, maximieren, wiederherstellen or minimieren.",
-                                        DeskTool.Kind.TEXT, true)),
-                        arguments -> DeskToolResult.text(tools.arrange(text(arguments, "panel"), text(arguments, "action")))))
+                                new DeskTool.Parameter("action", "schließen, maximieren, wiederherstellen, minimieren, herauslösen or zurücklegen.",
+                                        DeskTool.Kind.TEXT, true),
+                                new DeskTool.Parameter("tab", "Which tab to take out or to lay back, as the setting Reiter in "
+                                        + "view_read names it. Default: the one in front.", DeskTool.Kind.TEXT, false),
+                                new DeskTool.Parameter("into", "Id of the window that takes the tab back. Default: the one it fits best.",
+                                        DeskTool.Kind.TEXT, false)),
+                        arguments -> DeskToolResult.text(tools.arrange(text(arguments, "panel"), text(arguments, "action"),
+                                text(arguments, "tab"), text(arguments, "into")))))
                 .register(new DeskTool("view_read",
                         "What a window shows right now: its settings with their choices, its buttons and menus, its "
                                 + "tables and cards row by row, and what it paints, e.g. the patterns recognised in a chart with "
@@ -134,16 +141,10 @@ public final class ViewTools {
                     .map(tab -> tab.name() + (tab.id().equals(perspectives.activeId()) ? " (aktiv)" : "")).toList())).append('\n');
             text.append("Offene Fenster in „").append(state.name()).append("“:\n");
             if (state.panels().isEmpty()) text.append("  keine\n");
-            for (PanelState panel : state.panels()) {
-                text.append("  ").append(panel.panelId()).append(" · ").append(panel.kind().id()).append(" · ").append(panel.kind().label());
-                if (panel.settings() instanceof PanelSettings.CompanySettings company) text.append(", Reiter ").append(company.tab().label());
-                hands.security(state, panel).ifPresent(name -> text.append(" · ").append(name));
-                if (panel.kind().linkable()) text.append(" · ").append(link(panel));
-                String narrowed = state.scopeOf(panel).name();
-                if (!narrowed.isEmpty()) text.append(" · zeigt nur ").append(narrowed);
-                text.append(Stagehand.onScreen(state, panel) ? " · zu sehen" : " · nicht zu sehen");
-                if (!Stagehand.operable(panel.kind())) text.append(" · nur zeigen");
-                text.append('\n');
+            for (PanelState panel : state.panels()) line(text, state, panel);
+            for (WorkspaceState other : perspectives.alsoOnScreen()) {
+                text.append("Neben dem Hauptfenster, aus der Perspektive „").append(other.name()).append("“:\n");
+                for (PanelState panel : other.outside()) line(text, other, panel);
             }
             text.append("Zu öffnen mit view_open (kind · Name):\n");
             for (PanelKind kind : PanelKind.values()) {
@@ -171,6 +172,23 @@ public final class ViewTools {
         });
     }
 
+    private void line(StringBuilder text, WorkspaceState state, PanelState panel) {
+        text.append("  ").append(panel.panelId()).append(" · ").append(panel.face().id()).append(" · ").append(panel.label());
+        if (panel.settings() instanceof FixedViews views && views.views().size() > 1) {
+            text.append(", Reiter ").append(views.label(views.view()));
+            // Some of its tabs stand in other windows.
+            if (!views.whole()) text.append(" (daneben ").append(String.join(", ", views.views().stream().filter(view -> !view.equals(views.view())).map(views::label).toList())).append(')');
+        }
+        hands.security(state, panel).ifPresent(name -> text.append(" · ").append(name));
+        if (panel.kind().linkable()) text.append(" · ").append(link(panel));
+        String narrowed = state.scopeOf(panel).name();
+        if (!narrowed.isEmpty()) text.append(" · zeigt nur ").append(narrowed);
+        text.append(Stagehand.onScreen(state, panel) ? " · zu sehen" : " · nicht zu sehen");
+        if (panel.undocked()) text.append(", neben dem Hauptfenster");
+        if (!Stagehand.operable(panel.kind())) text.append(" · nur zeigen");
+        text.append('\n');
+    }
+
     /** How a window is linked, in the words of its chain. */
     public static String link(PanelState panel) {
         return panel.followsFocus() ? panel.kind().instrumentBound() ? "verknüpft mit dem aktiven Fenster" : "verknüpft"
@@ -193,12 +211,12 @@ public final class ViewTools {
             hands.perspective(kind);
             return Stagehand.onFx(() -> "Die Perspektive „" + perspectives.active().state().name() + "“ ist zu sehen, mit den Fenstern: "
                     + String.join(", ", perspectives.active().state().panels().stream()
-                    .map(panel -> panel.panelId() + " (" + panel.kind().label() + ")").toList()) + "."
+                    .map(panel -> panel.panelId() + " (" + panel.label() + ")").toList()) + "."
                     + (known == null ? "" : " Nur das Fenster „" + known.label() + "“ öffnet kind=" + known.id() + "."));
         }
         String id = hands.open(kind, instrument);
         String name = Stagehand.onFx(() -> {
-            WorkspaceState state = perspectives.active().state();
+            WorkspaceState state = hands.state(id);
             // One that belongs to no group of linked windows still says in its title what it is about, e.g. the trade plan.
             return hands.security(state, state.panel(id).orElseThrow()).map(shown -> " (" + known.label() + ") mit " + shown)
                     .orElseGet(() -> " (" + hands.heading(id).map(title -> "„" + title + "“").orElse(known.label()) + ")");
@@ -209,7 +227,7 @@ public final class ViewTools {
                 : " Dieses Fenster zeigt kein einzelnes Wertpapier.");
     }
 
-    private String arrange(String panel, String action) {
+    private String arrange(String panel, String action, String tab, String into) {
         String wanted = action.strip().toLowerCase(Locale.ROOT);
         boolean close = wanted.startsWith("schlie") || wanted.equals("close");
         GuidedWindow beside = hands.guided(panel).orElse(null);
@@ -224,9 +242,19 @@ public final class ViewTools {
             hands.minimise(id);
             return "Das Fenster „" + name + "“ ist weggelegt; view_open holt es zurück.";
         }
+        if (wanted.startsWith("heraus")) {
+            String moved = hands.tabName(id, tab), made = hands.takeOut(id, tab);
+            return "Der Reiter „" + moved + "“ steht jetzt in einem eigenen Fenster, " + made + ".";
+        }
+        if (wanted.startsWith("zurück")) {
+            String moved = hands.tabName(id, tab), home = hands.layInto(id, tab, into);
+            return "Der Reiter „" + moved + "“ steht jetzt im Fenster „" + hands.title(home) + "“, " + home + "."
+                    + (hands.isOpen(id) ? "" : " Sein eigenes Fenster, " + id + ", ist damit geschlossen.");
+        }
         boolean maximise = wanted.startsWith("maxim");
         if (!maximise && !wanted.startsWith("wieder") && !wanted.equals("restore")) {
-            throw new IllegalArgumentException("„" + action + "“ kenne ich nicht. Es gibt: schließen, maximieren, wiederherstellen, minimieren.");
+            throw new IllegalArgumentException("„" + action + "“ kenne ich nicht. Es gibt: schließen, maximieren, wiederherstellen, minimieren, "
+                    + "herauslösen, zurücklegen.");
         }
         hands.maximise(id, maximise);
         return "Das Fenster „" + name + "“ " + (maximise ? "füllt jetzt die Mitte." : "hat wieder seine alte Größe.");

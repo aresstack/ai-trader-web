@@ -92,7 +92,8 @@
 }
 .tool-rail.right { -fx-border-color: transparent transparent transparent -at-rail-border; -fx-border-width: 0 0 0 1; }
 .rail-section { -fx-padding: 2 0 2 0; -fx-background-radius: 4; }
-.rail-section.drop-target { -fx-background-color: -at-accent-soft; }
+/* A ring around the buttons: they fill the section, so a coloured ground alone is hardly seen behind raised ones. */
+.rail-section.drop-target { -fx-background-color: -at-accent, -at-chrome, -at-accent-soft; -fx-background-insets: -3, -1, -1; -fx-background-radius: 6, 4, 4; }
 .drop-marker { -fx-background-color: -at-accent; -fx-background-radius: 1; }
 .tool-button {
     -fx-background-color: transparent; -fx-border-color: transparent;
@@ -195,6 +196,9 @@
 .panel-header .combo-box > .list-cell, .tool-header .combo-box > .list-cell { -fx-text-fill: -at-chrome-text; -fx-alignment: center-right; }
 /* In a window of its own the bar is part of a wider one, which has the line. */
 .title-bar > .panel-header { -fx-background-color: transparent; -fx-border-color: transparent; }
+/* While the user holds a tab: every window that takes it, and the one it would go to. */
+.panel-header.takes-tab { -fx-background-color: -at-accent, -at-chrome; -fx-background-insets: 0, 0 0 2 0; }
+.panel-header.drop-target { -fx-background-color: -at-accent, -at-chrome, -at-accent-soft; -fx-background-insets: 0, 0 0 2 0, 0 0 2 0; }
 /* Before the name of a window that shows an instrument: the chain and the instrument's code, a link to choose another. */
 .instrument-code { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; -fx-cursor: hand; -fx-padding: 0; }
 .instrument-code:hover, .instrument-code:focus-visible { -fx-underline: true; }
@@ -694,6 +698,12 @@
 .tab-cell > .button.tab-close .icon { -fx-stroke: -at-text-faint; }
 .tab-cell > .button.tab-close:hover { -fx-background-color: -at-hover; }
 .tab-cell > .button.tab-close:hover .icon { -fx-stroke: -at-text; }
+/* A tab in the hand (demo.ui.fx.shell.TabDrag): it is faint where it stood, its name hangs at the pointer, and the row under it is tinted. */
+.tab-row > .tab-name:lifted, .tab-row > .tab-cell:lifted { -fx-opacity: 0.4; }
+.tab-row.drop-target { -fx-background-color: -at-accent-soft; }
+.tab-in-hand { -fx-background-color: -at-accent, -at-surface-raised; -fx-background-insets: 0, 1; -fx-background-radius: 4, 3; -fx-padding: 4 10 4 10; -fx-font-size: 11px; }
+.tab-in-hand .icon { -fx-stroke: -at-accent; }
+.tab-in-hand:idle { -fx-background-color: -at-border-strong, -at-surface-raised; -fx-opacity: 0.7; }
 
 /* A form in columns (demo.ui.fx.ui.FieldGrid): the names stand back behind what is set. */
 .field-grid .label { -fx-text-fill: -at-text-muted; }
@@ -751,6 +761,8 @@
 .active .snap-zone { -fx-fill: -at-accent; -fx-opacity: 0.45; -fx-stroke-dash-array: 1 0; }
 .snap-zone-label { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-opacity: 0.8; }
 .active .snap-zone-label { -fx-text-fill: white; }
+/* Where a window will stand that is made of the tab in the hand. */
+.drop-place { -fx-background-color: -at-accent-soft; -fx-background-radius: 4; -fx-border-color: -at-accent; -fx-border-width: 2; -fx-border-radius: 4; }
 
 /* Folding search mask of the derivative finders: one summary line, chevron on the right. */
 .search-mask-header { -fx-padding: 0 4 0 8; -fx-spacing: 6; -fx-cursor: hand; -fx-background-color: -at-status;

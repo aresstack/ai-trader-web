@@ -241,6 +241,14 @@ letzte bleibt offen. Was ein Reiter zeigt, sagt `WorkspaceState.selectionOf(pane
 den Reiter, der dabei vorn stand. In der Oberfläche füllt `WindowTabs` die Zeile mit den Reitern, siehe
 [Reiter](../oberflaeche/bausteine.md#reiter-tabpane-und-tabrow).
 
+**Reiter ohne eigene Kette.** Die Reiter von „Unternehmen“ sind feste Ansichten derselben Aktie (`FixedViews`). Sie haben keine
+Kennung und keine Kette, sondern zeigen, was ihr Fenster zeigt.
+
+**Reiter wechseln das Fenster.** Beide Arten lassen sich mit `TakeOutTab` und `MoveTab` in ein eigenes oder ein anderes Fenster legen;
+`TabMoves` hat die Regeln dazu. Ein Befehl nennt einen Reiter so, wie er in `PanelState.tabNames()` steht. Erst meldet `TabMoved`, dass
+der Reiter umgezogen ist, danach kommt, was aus den beiden Fenstern wird. Wer sich etwas zu einem Reiter merkt, zieht es mit
+`TabMoved` um. Was dabei für den Nutzer gilt, steht unter [Reiter herausnehmen](../oberflaeche/reiter.md).
+
 **Andere Perspektive.** Beim Wechsel behält eine Farbe ihr Instrument. Führt drüben kein Fenster, kommt das Instrument mit, mit dem
 der Nutzer gerade gearbeitet hat. Aus einer abgetrennten Perspektive (`CreatePerspective(name, vorlage, apart)`, so läuft eine
 Lektion der Trading-Schule) kommt nichts mit, und ihre Farben gelten nur in ihr.
@@ -300,10 +308,13 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
 | `ClosePanel` | `panelId` | |
 | `UndockPanel` | `panelId`, `undocked` | Mehrmonitor: Panel in eigenes Fenster oder zurück |
+| `PlaceOutside` | `panelId`, `place` (x, y, Breite, Höhe, maximiert) | merkt sich, wo ein abgedocktes Fenster auf den Bildschirmen steht |
 | `LinkPanel` | `panelId`, `group` oder null | Kette ohne Farbe (`FOKUS`), eine Farbe oder unverknüpft, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster); Instanz bleibt |
 | `OpenTab` | `panelId`, auf Wunsch `instrument` und `listing` | neuer Reiter ganz rechts und vorn; ohne Instrument verknüpft, mit einem behält er es |
 | `ShowTab` / `CloseTab` | `panelId`, `tabId` | holt einen Reiter nach vorn oder schließt ihn; geschlossene kommen mit `Strg+Z` zurück |
 | `LinkTab` | `panelId`, `tabId`, `group` oder null | wie `LinkPanel` für einen Reiter, auch einen dahinter; er behält dabei, was er zeigt |
+| `TakeOutTab` | `panelId`, `tab`, auf Wunsch `place` (`WindowPlace`) | gibt einem Reiter ein eigenes Fenster, die Antwort nennt es; der einzige eines Fensters bleibt. Ziele: wo Platz ist, neben einem Fenster, in einer Seitenleiste, neben dem Programm |
+| `MoveTab` | `panelId`, `tab`, `toPanelId`, auf Wunsch `index` | legt einen Reiter in ein anderes Fenster, wo er vorn steht, oder im eigenen an eine andere Stelle. Das Fenster, das seinen letzten hergibt, geht zu |
 | `ShowTool` | `panelId` oder Art-Id, `visible` | Panel im Slot ein-/ausblenden; fehlende Einzelinstanz-Art wird im Standardslot geöffnet |
 | `MoveTool` | `panelId` oder Art-Id, Slot oder `CENTER`, `index` | dieselbe Instanz in einen Slot oder als Fenster in die Mitte |
 | `MovePanel` | `panelId`, `bounds` (x, y, Breite, Höhe) | Position und Größe des Panel-Fensters im Arbeitsbereich |
@@ -352,7 +363,7 @@ Modellkontext, wenn der Nutzer es in den KI-Einstellungen freigegeben hat (§8).
 ## 7. Events
 
 `WorkspaceEvent` (sealed): `InstrumentSelected(group, selection, sourcePanelId)`,
-`ListingSelected`, `PanelOpened`, `PanelClosed`, `PanelUndocked`, `ChartConfigured`,
+`ListingSelected`, `PanelOpened`, `PanelClosed`, `TabMoved`, `PanelUndocked`, `ChartConfigured`,
 `ExplorerModeChanged`, `SidebarVisibilityChanged`, `WorkspaceSwitched`,
 `NewsArticleOpened`, `ConnectionChanged`; vorbereitet für später: `ChartRegionSelected`
 (Nutzer markiert Bereich im Chart), `IndicatorAdded`.
@@ -556,9 +567,16 @@ auf die Kopfzeile), Fokus holt nach vorn. Tool Windows ordnen nur die Seitenbere
 Jede Perspektive besitzt ihre eigene Anordnung: `PanelState` trägt `bounds`
 (`PanelBounds`, null = Kaskade bis zur ersten Platzierung), `maximized` und `minimized`; alles
 steht in `PanelConfiguration` und in `perspectives.json`. Das Fenstersystem meldet Nutzeraktionen als
-Commands (`MovePanel`, `MaximizePanel`, `MinimizePanel`, `UndockPanel`, `FocusPanel`, `MoveTool`) und
+Commands (`MovePanel`, `MaximizePanel`, `MinimizePanel`, `UndockPanel`, `PlaceOutside`, `FocusPanel`, `MoveTool`) und
 wendet die Ereignisse (`PanelMoved`, `PanelMinimized`, `PanelDockingChanged`, `PanelFocused`) wieder
 auf die Widgets an; dadurch steuern Chat oder MCP dieselben Fenster wie die Maus.
+
+Abgedockte Fenster gehören weiter zu ihrer Perspektive, bleiben aber auf dem Bildschirm, wenn der Nutzer eine andere wählt, und
+arbeiten dort weiter: Ihre Befehle gehen an die eigene Perspektive (`FxPerspectives.of(panelId)`), und Fenster mit der Kette ohne
+Farbe gehen über die Perspektiven hinweg miteinander. Wer aufzählt, was auf dem Bildschirm steht, nimmt sie mit `alsoOnScreen()`
+dazu. `PanelState.outside` hält ihren Platz auf den Bildschirmen fest. `PerspectiveHost.showOutside()` holt sie beim Start auch
+dann, wenn ihre Perspektive nicht zu sehen ist, sobald die gezeigte steht. Gibt es den Bildschirm nicht mehr, wählt
+`ScreenPlaces` einen Platz, an dem man sie sieht.
 
 Taskleiste (Ticket #23, erweitert 2026-12-20): Anders als im alten Pro-Trader verschwinden
 minimierte Fenster nicht in eine eigene, oft verdeckte Leiste am unteren Rand. Die vorhandene
@@ -683,6 +701,12 @@ schaltet DWMs dünnen Rand ab. Beim ersten Drag-Ereignis auf der Titelleiste gib
 `NativeWindows.beginMove` die Maus frei und sendet `WM_NCLBUTTONDOWN`/`HTCAPTION`: Windows
 führt seine eigene Verschiebeschleife, meldet `EVENT_SYSTEM_MOVESIZESTART/END`, FancyZones und
 Snap reagieren wie bei jedem Fenster; Klicks und Doppelklicks laufen weiter über JavaFX.
+`beginMove` kehrt erst zurück, wenn der Nutzer loslässt, und muss deshalb direkt aus dem Mausereignis aufgerufen werden, nie aus
+`Platform.runLater`: JavaFX gibt unter Windows eine solche Aufgabe nach der anderen heraus und wartet, bis sie fertig ist. Das
+Programm stünde also still, solange der Nutzer das Fenster hält. Aus dem Mausereignis heraus laufen Kurse, Bilder und Aufgaben
+weiter, und ein `AnimationTimer` zeigt, wo man das Fenster ablegen kann. Ist das Hauptfenster maximiert, bekommt es zuerst seine
+frühere Größe, und Windows übernimmt es nach dem nächsten Bild; vorher kennt das System sie nicht. Beides prüft `SystemMoveTest`
+mit einem nachgestellten Windows.
 Primär/sekundär sind die logischen Maustasten (Linkshändereinstellung gilt). Die
 FFM-Implementierung (`src/ffm`, mit `--enable-preview` übersetzt) wird per Namen geladen; auf
 anderen Systemen oder in einer JVM ohne das Flag bleibt alles bei der JavaFX-Steuerung.

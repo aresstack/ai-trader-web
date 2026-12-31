@@ -31,6 +31,10 @@ public final class DeskShortcuts {
     public static final String WINDOWS_PREFIX = "windows.";
     /** Gives the perspective on screen the arrangement it came with. */
     public static final String WINDOWS_RESET = "windows.reset";
+    /** The tab in front gets a window of its own; the only tab of a window goes back to the others. */
+    public static final String TAB_APART = "tab.apart";
+    public static final String TAB_LEFT = "tab.left";
+    public static final String TAB_RIGHT = "tab.right";
     public static final String UNDO = "app.undo";
     public static final String SETTINGS = "app.settings";
     public static final String HELP = "app.help";
@@ -89,6 +93,9 @@ public final class DeskShortcuts {
                     KeyChord.ctrlShift(String.valueOf(arrangement.ordinal() + 1))));
         }
         actions.add(new ShortcutAction(WINDOWS_RESET, "Anordnung der Perspektive zurücksetzen", "Fenster", null));
+        actions.add(new ShortcutAction(TAB_APART, "Reiter in eigenes Fenster verschieben oder zurücklegen", "Fenster", KeyChord.ctrlShift("R")));
+        actions.add(new ShortcutAction(TAB_LEFT, "Reiter nach links verschieben", "Fenster", KeyChord.ctrlShift("Page Up")));
+        actions.add(new ShortcutAction(TAB_RIGHT, "Reiter nach rechts verschieben", "Fenster", KeyChord.ctrlShift("Page Down")));
         actions.add(new ShortcutAction(WINDOW_MAXIMIZE, "Hauptfenster maximieren / wiederherstellen", "Fenster", KeyChord.plain("F11")));
         actions.add(new ShortcutAction(WINDOW_MINIMIZE, "Hauptfenster minimieren", "Fenster", null));
         actions.add(new ShortcutAction(UNDO, "Schließen oder Löschen rückgängig machen", "Allgemein", KeyChord.ctrl("Z")));

@@ -5,8 +5,10 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import demo.ui.fx.panel.Luggage;
 import demo.ui.fx.panel.PanelFactory;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.ui.TabStrip;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
@@ -18,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 /**
  * The panel instances of one perspective, one per panel id, independent of where they are
@@ -26,7 +29,8 @@ import java.util.Optional;
  * listens to the lists, such as the hit rates, also hears of the security in focus: it is about what the user is at,
  * whichever window that came from. One with a list hears of the place and the line of business its group is narrowed to.
  * Tool slots and the central area only borrow a panel's node; moving a panel re-parents
- * the same instance, so subscriptions, inputs and scroll positions survive the move.
+ * the same instance, so subscriptions, inputs and scroll positions survive the move. The same holds for a tab that goes to
+ * another window: what the panel showed in it is handed to the other panel.
  */
 public final class PanelRegistry implements AutoCloseable {
     private final FxWorkspace workspace;
@@ -35,14 +39,22 @@ public final class PanelRegistry implements AutoCloseable {
     private final Map<String, PanelState> states = new LinkedHashMap<>();
     /** The selection each panel was told of last. */
     private final Map<String, Selection> told = new HashMap<>();
+    /** What tabs have taken along, by the window they go to and their name there, until that window is built. */
+    private final Map<String, Map<String, Luggage>> arriving = new HashMap<>();
     /** The windows of the perspective whose turn to be built has not come. */
     private final WindowQueue queue = new WindowQueue();
     private final Subscription events;
+    private BiConsumer<String, TabStrip> onTabs = (panelId, row) -> { };
 
     public PanelRegistry(FxWorkspace workspace, PanelFactory factory) {
         this.workspace = workspace;
         this.factory = factory;
         events = workspace.onEvent(this::onEvent);
+    }
+
+    /** Told of the row of tabs of every window that has one, as soon as the window is built. */
+    void setOnTabs(BiConsumer<String, TabStrip> listener) {
+        onTabs = listener;
     }
 
     /** The panel for a state, created on first use. */
@@ -58,7 +70,9 @@ public final class PanelRegistry implements AutoCloseable {
             panel.node().addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED,
                     event -> demo.ui.fx.assistant.AdvisorComposer.get().worksIn(id, kind));
             states.put(state.panelId(), state);
+            if (panel.tabStrip() != null) onTabs.accept(id, panel.tabStrip());
             WorkspacePanel created = panel;
+            arrivingAt(id).forEach(created::enter);
             selection(state).ifPresent(selection -> tell(id, created, selection));
             narrow(panel, state);
         }
@@ -104,6 +118,7 @@ public final class PanelRegistry implements AutoCloseable {
 
     private void onEvent(WorkspaceEvent event) {
         switch (event) {
+            case WorkspaceEvent.TabMoved moved -> carry(moved);
             case WorkspaceEvent.PanelClosed closed -> {
                 demo.ui.fx.assistant.AdvisorComposer.get().closed(closed.panelId());
                 release(closed.panelId());
@@ -133,8 +148,23 @@ public final class PanelRegistry implements AutoCloseable {
         }
     }
 
+    /** What a tab shows goes along with it, also into a window that is still to be built. */
+    private void carry(WorkspaceEvent.TabMoved moved) {
+        WorkspacePanel from = panels.get(moved.fromPanelId()), to = panels.get(moved.toPanelId());
+        Map<String, Luggage> still = arriving.get(moved.fromPanelId());
+        Luggage taken = from != null ? from.leave(moved.tab()) : still == null ? null : still.remove(moved.tab());
+        if (taken == null) return;
+        if (to != null) to.enter(moved.name(), taken);
+        else arriving.computeIfAbsent(moved.toPanelId(), id -> new LinkedHashMap<>()).put(moved.name(), taken);
+    }
+
+    private Map<String, Luggage> arrivingAt(String panelId) {
+        Map<String, Luggage> brought = arriving.remove(panelId);
+        return brought == null ? Map.of() : brought;
+    }
+
     private void sync(WorkspaceState state) {
-        for (String id : new ArrayList<>(panels.keySet())) {
+        for (String id : java.util.stream.Stream.concat(panels.keySet().stream(), arriving.keySet().stream()).distinct().toList()) {
             if (state.panel(id).isEmpty()) release(id);
         }
         state.panels().forEach(this::apply);
@@ -173,6 +203,7 @@ public final class PanelRegistry implements AutoCloseable {
     private void release(String panelId) {
         states.remove(panelId);
         told.remove(panelId);
+        arrivingAt(panelId).values().forEach(Luggage::close);
         WorkspacePanel panel = panels.remove(panelId);
         if (panel != null) {
             detach(panel.node());
@@ -184,5 +215,6 @@ public final class PanelRegistry implements AutoCloseable {
         events.close();
         queue.clear();
         for (String id : new ArrayList<>(panels.keySet())) release(id);
+        for (String id : new ArrayList<>(arriving.keySet())) release(id);
     }
 }
