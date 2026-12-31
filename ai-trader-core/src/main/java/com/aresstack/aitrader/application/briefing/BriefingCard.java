@@ -22,6 +22,7 @@ public enum BriefingCard {
     AHEAD("Was steht an?", EnumSet.of(SecurityForm.STOCK, SecurityForm.INDEX, SecurityForm.DERIVATIVE)),
     OPINIONS("Was sagen andere?", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
     NEWS("Nachrichten", EnumSet.allOf(SecurityForm.class)),
+    WORLD("Weltlage", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
     STRENGTHS("Stärken und Schwächen", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
     PEERS("Ähnliche Werte", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
     POSITION("Meine Position", EnumSet.allOf(SecurityForm.class)),

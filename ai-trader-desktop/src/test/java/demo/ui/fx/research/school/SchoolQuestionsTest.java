@@ -27,6 +27,8 @@ class SchoolQuestionsTest {
             Wie wählt man den richtigen Optionsschein aus? → optionsschein-finden
             Wie finde ich einen Call auf SAP? → optionsschein-finden
             Nach welchen Kriterien filtere ich Optionsscheine? → selbst-filtern
+            Wie halte ich einen Reiter bei den Optionsscheinen fest? → suche-behalten
+            Wie kann ich einen Tab anpinnen? → suche-behalten
             Welcher Schein ist besser? → produkte-vergleichen
             Wie oft hätte sich mein Schein gelohnt? → schein-gelohnt
             Wie groß ist die Chance, dass sich der Schein lohnt? → schein-gelohnt

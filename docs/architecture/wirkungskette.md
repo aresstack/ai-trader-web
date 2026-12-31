@@ -32,7 +32,7 @@ world.reaction(world.moments(event).get(0).time()).of(share, step.effect());   /
 |---|---|
 | `rules.tsv` | welche Branche oder Firma ein Vorgang trifft, wohin und warum |
 | `country-rules.tsv` | warum er ein Land trifft, das die Meldungen nicht nennen |
-| `exposures.tsv` | belegte Umsatzanteile einzelner Firmen nach Land |
+| `exposures.tsv` | belegte Umsatz- und Einkaufsanteile einzelner Firmen nach Land |
 | `sources.tsv` | die Quellen mit Datum und Adresse |
 | `companies.tsv`, `industries.tsv` | Mitglieder der großen Indizes und ihre Branchen, 63 feine Gruppen |
 
@@ -43,8 +43,25 @@ Quelle lässt der Test `ImpactTablesTest` nicht durch.
 Dazu kommen eigene Länderverbindungen aus der Investmentanalyse (`Insights.countries()`, Arten Absatzmarkt und
 Zulieferer). Eine Aktie außerhalb der Liste wird über das Branchenwort ihrer Quelle eingeordnet.
 
+### Umsatz und Einkauf nach Land
+
+`exposures.tsv` nennt je Zeile Firma, Land, Anteil, wovon, Zeitraum und Quelle. „Wovon“ ist `Umsatz`, eine Stückzahl (`Autos`)
+oder `Einkauf`, bei einzelnen Waren mit Doppelpunkt: `Einkauf: Schuhe`. Nennt ein Bericht nur eine Region, steht sie bei
+ihrem größten Land, und der Zeitraum sagt es („2025, ganz Nordamerika“). Von einer Firma steht je Land höchstens eine Zeile für
+Verkauf und eine für Einkauf, die mit dem größten Anteil. Eingetragen wird nur, was auf der genannten Seite steht oder sich aus
+zwei Zahlen dort ausrechnen lässt; `ImpactTablesTest` prüft Firma, Land, Quelle und dass die Anteile zusammen höchstens das
+Ganze ergeben.
+
 **Eigene Werte** sind die Aktien aus Depot und Watchlists; ein Optionsschein zählt als die Aktie dahinter
 (`ProductLinks`), Index-Watchlists zählen nicht.
+
+## Umgekehrt: von der Aktie zur Weltlage
+
+`AroundCompany` stellt für eine Firma zusammen, welche laufenden Vorgänge sie treffen, wohin sie zusammen zeigen und wo sie
+verkauft und einkauft. Es füllt damit die Schnittstelle `WorldAround.Source` des Aktienüberblicks: die Karte „Weltlage“ und den
+Text, aus dem ein Modell Stärken und Schwächen der Firma ableitet (`BriefingDigest`). Berater bekommen dieselbe Antwort über
+`world_impact` mit `stock`, auf der Kugel über `world_show` mit `share`. Belegte Wirkungen zählen dreifach, wahrscheinliche
+doppelt, Vermutungen einfach; erst wenn eine Seite doppelt so schwer wiegt, heißt es Rückenwind oder Gegenwind, sonst „Gemischt“.
 
 ## Schon eingepreist?
 

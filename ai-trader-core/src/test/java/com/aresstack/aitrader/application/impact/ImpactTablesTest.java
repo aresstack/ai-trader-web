@@ -81,6 +81,28 @@ class ImpactTablesTest {
     }
 
     @Test
+    void everyShareOfSalesOrPurchasesIsReadableAndAddsUp() {
+        WorldCountries countries = WorldCountries.bundled(HeadlinePlaces.bundled());
+        for (String[] row : TableFile.rows("exposures.tsv", 6)) assertTrue(companies.find(row[0]).isPresent(), "no company: " + String.join(" ", row));
+        for (Company company : companies.all()) {
+            double sold = 0, bought = 0;
+            Set<String> seen = new HashSet<>();
+            for (ImpactRules.Exposure exposure : rules.exposures(company.isin())) {
+                String line = company.name() + " " + exposure.country() + " " + exposure.what();
+                assertTrue(seen.add(exposure.supply() + exposure.country()), "one line for each country and direction: " + line);
+                assertFalse(countries.brief(exposure.country()).equals(exposure.country()), line);
+                assertTrue(exposure.source() != null && !exposure.period().isBlank(), line);
+                assertTrue(exposure.percent() > 0 && exposure.percent() <= 100, line);
+                assertTrue(exposure.whole().matches("(des|der) \\p{L}+"), line);
+                if (exposure.supply()) bought += exposure.percent();
+                else sold += exposure.percent();
+            }
+            // Casinos count what one resort sells to the other, so the parts may add up to a little more than the whole.
+            assertTrue(sold <= 100.5 && bought <= 100.5, company.name() + ": " + sold + " and " + bought);
+        }
+    }
+
+    @Test
     void foreignIndustryLabelsAreUnderstood() {
         assertEquals("halbleiter", code("Semiconductors & Related Devices"));
         assertEquals("airlines", code("Fluggesellschaften"));

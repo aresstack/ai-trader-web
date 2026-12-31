@@ -1,6 +1,10 @@
-# Wie viel eine Firma in einem Land verkauft, soweit eine nachgelesene Quelle es sagt. Einträge aus den eigenen
-# Länderverbindungen (Investmentanalyse) kommen zur Laufzeit dazu.
+# Wie viel eine Firma in einem Land verkauft oder einkauft, soweit eine nachgelesene Quelle es sagt. Einträge aus den
+# eigenen Länderverbindungen (Investmentanalyse) kommen zur Laufzeit dazu.
 # ISIN <tab> land <tab> Anteil in Prozent <tab> wovon <tab> Zeitraum <tab> quelle (sources.tsv)
+#
+# wovon       Umsatz, eine Stückzahl (Autos) oder Einkauf; bei einzelnen Waren mit Doppelpunkt: Einkauf: Schuhe
+# land        nennt die Quelle nur eine Region, steht sie bei ihrem größten Land, und der Zeitraum sagt es
+# Je Firma und Land eine Zeile für den Verkauf und eine für den Einkauf, die mit dem größten Anteil.
 US0382221051	CN	25	Umsatz	Quartal bis Oktober 2026	chinachips
 US4824801009	CN	34.5	Umsatz	Quartal bis September 2026	chinachips
 US5128073062	CN	35	Umsatz	Quartal bis September 2026	chinachips
@@ -27,3 +31,49 @@ US5184391044	CN	20.3	Umsatz	Geschäftsjahr bis Juni 2026	lauder
 USN070592100	CN	33	Umsatz	2025	asml
 NL0010273215	CN	33	Umsatz	2025	asml
 US9831341071	CN	52.1	Umsatz	2025, Macau	wynn
+US88160R1014	US	50.2	Umsatz	2025	umsatz-tesla
+US88160R1014	CN	22.1	Umsatz	2025	umsatz-tesla
+US0231351067	US	68.3	Umsatz	2025	umsatz-amazon
+US0231351067	DE	6.4	Umsatz	2025	umsatz-amazon
+US0231351067	GB	6	Umsatz	2025	umsatz-amazon
+US0231351067	JP	4.3	Umsatz	2025	umsatz-amazon
+US02079K3059	US	48	Umsatz	2025	umsatz-alphabet
+US02079K1079	US	48	Umsatz	2025	umsatz-alphabet
+US0970231058	US	53.7	Umsatz	2025	umsatz-boeing
+US5178341070	CN	57.4	Umsatz	2025, Macau	umsatz-sands
+US5178341070	SG	42.9	Umsatz	2025	umsatz-sands
+US6541061031	US	44	Umsatz	Geschäftsjahr bis Mai 2026	nike
+US6541061031	VN	52	Einkauf: Schuhe	Geschäftsjahr bis Mai 2026	nike
+US6541061031	ID	27	Einkauf: Schuhe	Geschäftsjahr bis Mai 2026	nike
+US6541061031	CN	16	Einkauf: Schuhe	Geschäftsjahr bis Mai 2026	nike
+DE000A1EWWW0	VN	27	Einkauf	2025, nach Stückzahl	adidas-einkauf
+DE000A1EWWW0	ID	18	Einkauf	2025, nach Stückzahl	adidas-einkauf
+DE000A1EWWW0	CN	16	Einkauf	2025, nach Stückzahl	adidas-einkauf
+DE000BASF111	US	22	Umsatz	2025	umsatz-basf
+DE000BASF111	CN	13.1	Umsatz	2025	umsatz-basf
+DE000BASF111	DE	9.7	Umsatz	2025	umsatz-basf
+DE0006231004	CN	28.7	Umsatz	Geschäftsjahr bis September 2025, mit Hongkong	umsatz-infineon
+DE0006231004	US	10.3	Umsatz	Geschäftsjahr bis September 2025	umsatz-infineon
+DE0006231004	DE	9.8	Umsatz	Geschäftsjahr bis September 2025	umsatz-infineon
+DE0006231004	JP	8.9	Umsatz	Geschäftsjahr bis September 2025	umsatz-infineon
+DE0006599905	US	26	Umsatz	2025, ganz Nordamerika	umsatz-merck
+DE0005557508	US	65.6	Umsatz	2025	umsatz-telekom
+DE0005557508	DE	21.5	Umsatz	2025	umsatz-telekom
+US2193501051	CN	33	Umsatz	Stand April 2025	china-acht
+US5926881054	CN	16	Umsatz	Stand April 2025	china-acht
+DE0007236101	US	28.1	Umsatz	Oktober 2025 bis März 2026	umsatz-siemens
+DE0007236101	DE	15.1	Umsatz	Oktober 2025 bis März 2026	umsatz-siemens
+DE0007236101	CN	8.7	Umsatz	Oktober 2025 bis März 2026	umsatz-siemens
+DE000SHL1006	US	38.6	Umsatz	Oktober 2025 bis Juni 2026	umsatz-healthineers
+DE000SHL1006	CN	9.8	Umsatz	Oktober 2025 bis Juni 2026	umsatz-healthineers
+DE000SHL1006	DE	5.1	Umsatz	Oktober 2025 bis Juni 2026	umsatz-healthineers
+US5949181045	US	51.5	Umsatz	Geschäftsjahr bis Juni 2026	umsatz-microsoft
+DE0006047004	US	24.8	Umsatz	2025, ganz Nordamerika	umsatz-heidelberg
+DE000DTR0CK8	US	33.6	Fahrzeuge	2025, ganz Nordamerika	umsatz-daimlertruck
+DE0007164600	US	39.4	Umsatz	2025, ganz Amerika	umsatz-sap
+DE000ENER6Y0	US	34.8	Umsatz	Geschäftsjahr bis September 2026, ganz Amerika	umsatz-siemensenergy
+DE000BAY0017	US	36.7	Umsatz	2025, ganz Nordamerika	umsatz-bayer
+DE0005785802	US	72.2	Umsatz	2025	umsatz-fmc
+DE0005785802	DE	2.5	Umsatz	2025	umsatz-fmc
+US1912161007	US	39.9	Umsatz	2025	umsatz-cocacola
+US0378331005	IN	25	Einkauf: iPhones	2025	iphone-indien
