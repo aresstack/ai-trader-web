@@ -274,8 +274,11 @@ public final class WalkthroughPlayer {
         tell(at, State.SHOWING, 0);
         // The windows come first: what follows is looked for in them.
         List<Move> moves = new ArrayList<>(step.moves());
-        while (!moves.isEmpty() && moves.get(0) instanceof Move.Open) {
-            if (!make(windows, at, moves.remove(0), true) && stopAtProblem) return Left.PROBLEM;
+        // One that ends where something is missing has to know what is there before it says a word.
+        boolean worked = stopAtProblem || moves.stream().anyMatch(move -> !(move instanceof Move.Open || move instanceof Move.Point));
+        while (!moves.isEmpty() && moves.get(0) instanceof Move.Open open) {
+            moves.remove(0);
+            if (!attempt(at, open, () -> windows.open(open, worked)) && stopAtProblem) return Left.PROBLEM;
         }
         // Better no sentence than one about something that is not there. Later moves may need the ones before them.
         if (stopAtProblem && !moves.isEmpty()) {
@@ -315,9 +318,14 @@ public final class WalkthroughPlayer {
     private boolean make(TourWindows windows, int at, Move move, boolean seen) {
         boolean once = move instanceof Move.Tool || move instanceof Move.Run;
         if (once && done.contains(move)) return true;
+        if (!attempt(at, move, () -> windows.make(move, seen))) return false;
+        if (once) done.add(move);
+        return true;
+    }
+
+    private boolean attempt(int at, Move move, Runnable what) {
         try {
-            windows.make(move, seen);
-            if (once) done.add(move);
+            what.run();
             return true;
         } catch (CancellationException ended) {
             throw ended;

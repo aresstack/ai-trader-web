@@ -98,6 +98,15 @@ public interface WorkspacePanel extends AutoCloseable {
     }
 
     /**
+     * For a panel that does not {@linkplain #needsInstrument() need} an instrument: whether it asks for one while it
+     * has none, as the search for warrants does. That would be the wrong question in a window that waits for an
+     * instrument it knows already, before the login, so the frame covers the panel until it is there.
+     */
+    default boolean asksForInstrument() {
+        return false;
+    }
+
+    /**
      * Whether the panel shows what it showed last for an instrument it is still waiting for, e.g.
      * a chart restored before the login; the frame then leaves it visible instead of the empty state.
      */

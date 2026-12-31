@@ -37,6 +37,9 @@ import java.util.stream.Collectors;
  * Which news the window shows, in the drop-down at its upper left: what matters, everything, the user's own shares, the
  * security of the window, and below them each topic the user or an advisor follows, with how much of it is new. There
  * also stands what else can be done with topics, and from here comes what is to be said about the ones on screen.
+ *
+ * <p>A window with the news of its security makes room for a place or a line of business the user chooses later
+ * ({@link #turn}): it then shows what matters there, until they turn to a security again.
  */
 final class StoryScopes {
     /** @param followed {@link NewsSubscription#origin} of the one topic on screen; empty for all of them and for every other scope */
@@ -65,6 +68,8 @@ final class StoryScopes {
     private final AtomicBoolean reading = new AtomicBoolean();
     private Map<String, Integer> fresh = Map.of();
     private Choice current;
+    /** The user chose a place or a line of business after the security. */
+    private boolean turned;
     /** What the one topic on screen is called, or was before it went. */
     private String name = "";
     private boolean security;
@@ -79,7 +84,7 @@ final class StoryScopes {
         menu.setOnShowing(event -> tell());
         // Another window may have chosen while the list was open.
         menu.showingProperty().addListener((observable, before, showing) -> {
-            if (!showing) menu.setWanted(current);
+            if (!showing) menu.setWanted(asked());
         });
         available(false);
         show(first);
@@ -93,6 +98,7 @@ final class StoryScopes {
     void setOnChosen(Consumer<Choice> chosen, Runnable follows, Runnable cancels) {
         menu.setOnChosen(value -> {
             current = menu.wanted();
+            turned = false;
             tell();
             chosen.accept(current);
         });
@@ -102,10 +108,30 @@ final class StoryScopes {
 
     /** Shows this choice without telling anybody; one whose topic is not followed any more becomes {@link #instead}. */
     Choice show(Choice wished) {
-        current = gone(wished) ? instead() : wished;
+        Choice next = gone(wished) ? instead() : wished;
+        if (!next.equals(current)) turned = false;
+        current = next;
         tell();
-        menu.setWanted(current);
+        menu.setWanted(asked());
         return current;
+    }
+
+    /**
+     * Has the news of the security make room for what matters at a place or in a line of business, or takes them back.
+     * The choice in the drop-down stays what it was for the next security.
+     *
+     * @return whether other news are on screen from now on
+     */
+    boolean turn(boolean away) {
+        if (turned == away) return false;
+        turned = away;
+        menu.setWanted(asked());
+        return current.scope() == Scope.THIS;
+    }
+
+    /** The choice that counts right now. */
+    Choice asked() {
+        return turned && current.scope() == Scope.THIS ? Choice.MATTERS : current;
     }
 
     /** Whether the one topic of this choice is not followed any more. */
@@ -131,7 +157,8 @@ final class StoryScopes {
 
     /** What is on screen; without a security that is what matters, whatever the user chose for later. */
     Scope scope() {
-        return current.scope() == Scope.THIS && !security ? Scope.IMPORTANT : current.scope();
+        Scope asked = asked().scope();
+        return asked == Scope.THIS && !security ? Scope.IMPORTANT : asked;
     }
 
     /** The one topic on screen; empty when there are several or something else. */

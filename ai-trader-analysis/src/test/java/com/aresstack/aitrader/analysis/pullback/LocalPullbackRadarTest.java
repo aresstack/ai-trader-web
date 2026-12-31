@@ -262,6 +262,23 @@ class LocalPullbackRadarTest {
         }
     }
 
+    /** What became of ordinary falls says nothing about a company that may be lost, and nobody should be shown where to buy it. */
+    @Test void aCompanyThatMayBeLostIsNotComparedWithOthers() {
+        report(3, "Demo 3 meldet Insolvenz an");
+        PullbackList settled = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG);
+        Pullback worst = settled.rows().getFirst(), next = settled.rows().get(1);
+        assertEquals(CauseKind.INSOLVENCY, worst.finding().leading().orElseThrow().kind());
+        assertEquals("Finger weg: Insolvenz oder Geldnot, für Aktionäre bleibt oft nichts übrig", worst.verdict().text());
+        assertNull(worst.cases());
+        assertNotNull(next.cases());
+        assertEquals(List.of(next), settled.interesting(5).stream().filter(row -> row.clear()).toList(), "it is no opportunity");
+
+        PullbackCase found = radar.explain(worst.stock().instrument(), PullbackSpan.TODAY).orElseThrow();
+        assertNull(found.plan());
+        assertTrue(found.pros().isEmpty(), found.pros().toString());
+        assertEquals("Insolvenz oder Geldnot: Für Aktionäre bleibt dabei oft nichts übrig", found.contras().stream().filter(point -> point.basis().equals("Demo-Ticker")).findFirst().orElseThrow().text());
+    }
+
     @Test void theSameQuestionIsNotAskedTwice() {
         PullbackList first = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG);
         assertTrue(first.progress().settled(), first.progress().toString());

@@ -519,10 +519,11 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
 
     @Override public BrokerOrder change(AccountId account, String requestId, String orderId, OrderChange change) {
         PracticeMarket source = ready(account);
+        BigDecimal market = priceNow(account, orderId, source);
         PracticeOrder order;
         synchronized (this) {
             PracticeBook book = book(account);
-            order = change(book, orderId, change);
+            order = book.change(orderId, change, market, clock.instant(), pricing);
             save(book);
         }
         return settled(account, order, source);
@@ -530,16 +531,19 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
 
     /** Why a change would be refused now, in German; empty when it would be accepted. */
     public String refusal(AccountId account, String orderId, OrderChange change) {
-        ready(account);
+        BigDecimal market = priceNow(account, orderId, ready(account));
         synchronized (this) {
-            return book(account).refusal(copy -> change(copy, orderId, change));
+            return book(account).refusal(copy -> copy.change(orderId, change, market, clock.instant(), pricing));
         }
     }
 
-    private PracticeOrder change(PracticeBook book, String orderId, OrderChange change) {
-        PracticeInstrument instrument = book.order(orderId).flatMap(found -> book.instrument(found.terms().listing().instrumentId())).orElse(null);
-        BigDecimal market = instrument == null || instrument.price() == null ? null : instrument.price().bid();
-        return book.change(orderId, change, market, clock.instant(), pricing);
+    /** What an execution of an order would cost or bring now, at the venue it waits at; {@code null} when that is not known. */
+    private BigDecimal priceNow(AccountId account, String orderId, PracticeMarket source) {
+        Optional<PracticeOrder> order;
+        synchronized (this) {
+            order = book(account).order(orderId);
+        }
+        return order.map(PracticeOrder::terms).map(terms -> priceOf(present(quote(source, terms.listing()), terms.side()))).orElse(null);
     }
 
     @Override public BrokerOrder cancel(AccountId account, String requestId, String orderId) {

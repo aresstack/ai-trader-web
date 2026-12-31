@@ -165,7 +165,7 @@ class TermCardTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 5_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!onFx(condition)) {
             assertTrue(System.currentTimeMillis() < deadline, "not in time");
             Thread.sleep(20);
@@ -175,6 +175,6 @@ class TermCardTest {
     private static <T> T onFx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

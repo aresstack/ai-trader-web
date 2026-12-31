@@ -23,6 +23,8 @@ import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.export.CsvExportDialog;
 import demo.ui.fx.export.ExportActions;
@@ -140,6 +142,8 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
     /** The user has put the products together himself; the window has begun with this share. */
     private boolean arranged, begun;
     private boolean searching, valuing, waiting, closed;
+    /** Nobody was logged in when the window asked last. */
+    private boolean offline;
     private String trouble = "";
     private long asks, values;
 
@@ -210,13 +214,25 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
             ask();
         });
         addEventFilter(MouseEvent.MOUSE_ENTERED, event -> refreshWhenOld());
-        subscriptions = List.of(desk.onChange(this::changed), desk.onLook(this::changed), desk.links().onChange(link -> Platform.runLater(this::linked)));
+        subscriptions = List.of(desk.onChange(this::changed), desk.onLook(this::changed), desk.links().onChange(link -> Platform.runLater(this::linked)),
+                Offline.follow(bank(), this::login));
         arrange();
         words();
     }
 
     private ExpectationBar bar() {
         return bar;
+    }
+
+    private ConnectionController bank() {
+        return desk.context().connection();
+    }
+
+    /** What the bank could not be asked while nobody was logged in is asked for as soon as somebody is. */
+    private void login() {
+        if (!offline || trouble.isEmpty() || searching || valuing || closed || share == null) return;
+        if (Offline.is(bank())) show();
+        else refresh();
     }
 
     /** Which product is the best for what: one line in a low window, at most two in others; the tooltip has all of it. */
@@ -449,7 +465,8 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
             return;
         }
         if (!trouble.isEmpty()) {
-            room.nothing("").show(Icons.ALERT, trouble).action(AGAIN, this::refresh);
+            if (Offline.is(bank())) Offline.show(room.nothing(""), bank(), "Produkte zum Vergleichen");
+            else room.nothing("").show(Icons.ALERT, trouble).action(AGAIN, this::refresh);
             return;
         }
         EmptyState empty = room.nothing("Zu dieser Erwartung ist nichts Passendes zu finden.")
@@ -469,7 +486,7 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
     private void state() {
         if (searching && found != null) bar.state(found);
         else if (searching || valuing) bar.state(true, "", "Die Preise werden geholt");
-        else if (!trouble.isEmpty()) bar.state(false, "Nicht aktuell", trouble);
+        else if (!trouble.isEmpty()) bar.state(false, places.isEmpty() ? "" : "Nicht aktuell", trouble);
         else if (frame != null) bar.state(places.stream().map(place -> known.get(place.key())).filter(java.util.Objects::nonNull).map(Known::at).min(java.util.Comparator.naturalOrder()).orElse(frameAt), "");
         else bar.state(false, "", "");
     }
@@ -710,6 +727,7 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
         if (closed || share == null) return;
         waiting = getScene() == null;
         if (waiting) return;
+        offline = Offline.is(bank());
         Request request = desk.suggestions(share);
         if (!arranged && places.stream().filter(place -> place.why() != Why.SUGGESTED && place.why() != Why.LOOKED).count() < 2 && !request.equals(searched)) search(request);
         value();

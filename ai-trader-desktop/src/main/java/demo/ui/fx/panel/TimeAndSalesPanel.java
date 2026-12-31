@@ -97,6 +97,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     private final QuoteBand quoteBand = new QuoteBand();
     private final VenueWords words = new VenueWords("trades");
     private final UnderlyingLink underlying;
+    private final IndexProducts products;
     private final VBox quoted = new VBox(quoteBand, words);
     /** What stands there instead of the list, and in the list when the filter leaves nothing of it. */
     private final EmptyState empty = new EmptyState(Icons.CLOCK, "Noch kein Wert gewählt."), none = new EmptyState(Icons.FILTER, "");
@@ -149,11 +150,11 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         rates = context.research().findOr(CurrencyRates.class, CurrencyRates.none());
         priceLines = context.research().findOr(PriceLines.class, new PriceLines());
         underlying = new UnderlyingLink(workspace, PanelKind.TIME_AND_SALES, "Umsätze");
+        products = new IndexProducts(context, workspace);
         venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
         table = new TradeTable(none, new PriceMenu(context.research(), this::clicked, this::prepare), zone);
         quoteBand.setOnPrice(QuoteBand::meets, this::prepare);
         table.setOnMarked(row -> mark(row.orElse(null)));
-        words.getChildren().add(underlying);
         period.setId("trades-period");
         period.setAccessibleText("Zeitraum");
         period.add(TimeAndSalesWindow.TEN_MINUTES, "10 Minuten").add(TimeAndSalesWindow.SIXTY_MINUTES, "1 Stunde").add(TimeAndSalesWindow.TODAY, "Heute")
@@ -287,7 +288,8 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         if (instrument == null) {
             empty.show(Icons.CLOCK, "Noch kein Wert gewählt.");
         } else if (instrument.isIndex()) {
-            empty.show(Icons.CLOCK, "Einen Index handelt niemand direkt.").reason("Umsätze gibt es bei den Aktien darin und bei Produkten darauf.");
+            empty.show(Icons.CLOCK, "Einen Index handelt niemand direkt.").reason("Umsätze gibt es bei den Aktien darin und bei Produkten darauf.")
+                    .action(products.name(), () -> products.open(instrument, listing));
         } else if (context.timeAndSales() == null) {
             empty.show(Icons.CLOCK, "Diese Datenquelle liefert keine einzelnen Umsätze.");
         } else if (Offline.is(context.connection())) {
@@ -368,13 +370,16 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         boolean priced = flow.isEmpty() && quote != null && (product || view != null && !traded);
         quoted.setVisible(priced);
         Optional<VenueNow> venue = priced ? Optional.of(price(now)) : Optional.empty();
-        // Where nobody trades, the way to the share stands in the middle of the window.
-        underlying.offered(traded);
+        // Where nobody trades, the way to the share stands in the middle of the window, below why there is nothing.
+        boolean nothing = view != null && !traded && !stale;
+        List<Node> place = (traded ? words : empty).getChildren();
+        if (!place.contains(underlying)) place.add(underlying);
+        underlying.offered(traded || nothing);
         table.node().setVisible(traded);
         empty.setVisible(!traded);
         if (traded) renderTrades(now);
         else table.clear();
-        if (view != null && !traded && !stale) nothing(venue, now);
+        if (nothing) nothing(venue, now);
         // Where nobody has traded for a week, neither another time nor a filter leads anywhere.
         below.setVisible(traded || view != null && minutes());
         if (view != null) renderPeriod(now);
@@ -426,8 +431,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         empty.show(Icons.CLOCK, direct ? TradeText.unpublished(product, listing.venue())
                 : TradeText.nothing(settings.window(), last.map(MarketDataSnapshot.Quote::time).orElse(null), now));
         empty.reason(direct ? null : last.map(trade -> TradeText.lastTrade(trade.price(), currency(), trade.time(), now, zone)).orElse(null));
-        if (underlying.words().isPresent()) empty.action(underlying.words().get(), underlying::open);
-        else if (!venueChoice.isDisabled()) empty.action("Anderen Handelsplatz wählen", venueChoice::show);
+        if (underlying.words().isEmpty() && !venueChoice.isDisabled()) empty.action("Anderen Handelsplatz wählen", venueChoice::show);
         else empty.action(null, null);
     }
 

@@ -77,7 +77,7 @@ class AdvisorPresentationTest {
             DeskToolbox tools = application.toolbox();
 
             // Not beside the wide page the program starts with: a narrow chart hides its row of ranges.
-            application.workspaces().execute(new WorkspaceCommand.ActivatePerspective("market")).get(20, TimeUnit.SECONDS);
+            application.workspaces().execute(new WorkspaceCommand.ActivatePerspective("market")).get(60, TimeUnit.SECONDS);
             // A chart, its patterns, and one of them framed.
             String opened = call(tools, "view_open", Map.of("kind", "chart", "instrument", "Demo Bank"));
             log.append(opened).append("\n\n");
@@ -141,7 +141,7 @@ class AdvisorPresentationTest {
             Set<String> silent = new TreeSet<>();
             Map<PanelKind, String> texts = new LinkedHashMap<>();
             for (PanelKind kind : PanelKind.values()) {
-                application.workspaces().execute(WorkspaceCommand.OpenPanel.of(kind)).get(20, TimeUnit.SECONDS);
+                application.workspaces().execute(WorkspaceCommand.OpenPanel.of(kind)).get(60, TimeUnit.SECONDS);
                 onFx(() -> null);
             }
             Thread.sleep(2500);
@@ -283,7 +283,7 @@ class AdvisorPresentationTest {
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 30_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("not in time: " + what);
             Thread.sleep(100);

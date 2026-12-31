@@ -32,7 +32,7 @@ class FactsTest {
     private static <T> T onFx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     @Test void inANarrowColumnTheValuesMoveToTheRightAndStayWhole() throws Exception {

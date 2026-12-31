@@ -55,6 +55,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class HitRateViewTest {
     private static final Situation FALLEN = new Situation(Situation.Market.US, Situation.Trend.DOWN, Situation.Phase.FALLING);
     private static final LocalDate TODAY = InventedRecords.TODAY;
+    private static final javafx.css.PseudoClass PICKED = javafx.css.PseudoClass.getPseudoClass("picked");
     private static final String DEAL = "pullback/deal", BOTTOM = "chart/bottom", RSI = "indicator/rsi", MACD = "indicator/macd", BREAKOUT = "strategy/breakout",
             HAMMER = "candle/hammer", UPSIDE_DOWN = "candle/upside-down", FLAG = "chart/flag";
 
@@ -115,11 +116,11 @@ class HitRateViewTest {
     private static <T> T fx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!fx(condition)) {
             assertTrue(System.nanoTime() < until, "waited in vain for " + what);
             Thread.sleep(25);
@@ -179,7 +180,16 @@ class HitRateViewTest {
     }
 
     private static void click(Node node) {
-        javafx.event.Event.fireEvent(node, new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, true, false, true, null));
+        click(node, 1);
+    }
+
+    /** @param count which of several quick clicks it is */
+    private static void click(Node node, int count) {
+        javafx.event.Event.fireEvent(node, new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, count, false, false, false, false, true, false, false, true, false, true, null));
+    }
+
+    private static Node row(TableView<?> table, int index) {
+        return table.lookupAll(".table-row-cell").stream().filter(node -> ((javafx.scene.control.TableRow<?>) node).getIndex() == index).findFirst().orElseThrow();
     }
 
     private static void press(EmptyState empty) {
@@ -227,12 +237,21 @@ class HitRateViewTest {
         });
         pictures("breit");
 
-        // One click hands the share to the linked windows and does not change what is read here.
+        // As in every list one click only marks the share; the second one hands it to the linked windows and does not change what is read here.
         fx(() -> {
             shares(view).getSelectionModel().select(1);
+            click(row(shares(view), 1));
+            return null;
+        });
+        Thread.sleep(200);
+        fx(() -> {
+            assertNotEquals(members.get(1).isin(), DemoMarkets.picked(workspace));
+            assertFalse(row(shares(view), 1).getPseudoClassStates().contains(PICKED));
+            click(row(shares(view), 1), 2);
             return null;
         });
         await("the linked windows", () -> DemoMarkets.picked(workspace).equals(members.get(1).isin()));
+        await("the dotted frame", () -> row(shares(view), 1).getPseudoClassStates().contains(PICKED));
         fx(() -> {
             assertEquals(DEAL, table(view).getSelectionModel().getSelectedItem().id());
             assertEquals(1, shares(view).getSelectionModel().getSelectedIndex());

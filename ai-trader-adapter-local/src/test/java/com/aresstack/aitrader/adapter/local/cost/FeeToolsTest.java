@@ -3,6 +3,7 @@ package com.aresstack.aitrader.adapter.local.cost;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.trading.cost.CostModule;
+import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.cost.FeeTools;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -29,8 +30,8 @@ class FeeToolsTest {
     private final DeskToolbox toolbox = new DeskToolbox();
 
     @BeforeEach void register() {
-        FeeTools.register(toolbox, CostModule.create(TradingEnvironment.forTest(TradingMode.LIVE, CLOCK), new JsonFeeTariffSource(directory)),
-                () -> Money.eur("2000"), CLOCK);
+        CostPlanning costs = CostModule.create(TradingEnvironment.forTest(TradingMode.LIVE, CLOCK), new JsonFeeTariffSource(directory));
+        FeeTools.register(toolbox, () -> costs, () -> Money.eur("2000"), CLOCK);
     }
 
     private String ask(Map<String, Object> arguments) throws Exception {

@@ -45,8 +45,9 @@ import java.util.function.Supplier;
  * there too, at the price of the underlying that brings the product there today; moved in this chart, it moves for
  * the product.
  *
- * <p>Shown are the products the user holds, the one looked at last, and those switched on by hand. The charts ask
- * on the user interface and very often, so prices are worked out in the background and hold for a minute.
+ * <p>The window of a product shows the marks of this one alone, a window of the underlying those of every product the
+ * user holds and of the one he came from last. What was switched on or off by hand comes on top. The charts ask on the
+ * user interface and very often, so prices are worked out in the background and hold for a minute.
  */
 public final class ProductLines implements PriceLines.Source, AutoCloseable {
     private static final System.Logger LOG = System.getLogger(ProductLines.class.getName());
@@ -54,6 +55,8 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
     private static final Duration LASTS = Duration.ofMinutes(1);
     private static final Set<Kind> CARRIED = EnumSet.of(Kind.ALARM, Kind.ORDER, Kind.ENTRY, Kind.STOP, Kind.TARGET);
     private static final int REMEMBERED = 50;
+    /** Behind the identifier of a product: what was chosen in its own window. */
+    private static final String OWN = "/own";
     private static final ExchangeRate AS_IT_IS = CurrencyRates.none().rate("EUR", "EUR").orElseThrow();
 
     /** A price of the underlying in the currency of the strike. */
@@ -77,7 +80,7 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
         }
     }
 
-    /** The products drawn into the charts of one underlying, as long as nothing has changed since; with a day a product may end. */
+    /** The products drawn into the chart of one underlying in one window, as long as nothing has changed since; with a day a product may end. */
     private record Drawn(long version, LocalDate day, List<ProductLink> products) {
     }
 
@@ -95,6 +98,8 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
     private final AtomicLong version = new AtomicLong();
     /** The products looked at, the last one at the end. */
     private final List<String> looked = new CopyOnWriteArrayList<>();
+    /** The products in whose windows a chart has asked. */
+    private final Set<String> windows = ConcurrentHashMap.newKeySet();
     private final List<Subscription> watches = new ArrayList<>();
     /** The lines of a product are asked from every source, this one too; it has none for itself. */
     private final ThreadLocal<Boolean> asking = ThreadLocal.withInitial(() -> false);
@@ -117,7 +122,8 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
             version.incrementAndGet();
             // A search makes hundreds of products known; only one that may be drawn concerns the charts.
             String key = key(link.instrument());
-            if (link.known() && (memory.current().marks().containsKey(key) || looked.contains(key) || holdings.of(link.instrument()).isPresent())) lines.changed();
+            if (link.known() && (memory.current().marks().containsKey(key) || looked.contains(key) || windows.contains(key)
+                    || holdings.of(link.instrument()).isPresent())) lines.changed();
         }));
         watches.add(rates.onChange(lines::changed));
         watches.add(holdings.onChange(this::held));
@@ -137,7 +143,10 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
 
     // ── What is shown ───────────────────────────────────────────
 
-    /** The user looks at this product: its marks are in the chart of its underlying until another one is looked at. */
+    /**
+     * The user goes from this product to its underlying, or asks how it stands: its marks are in every chart of the
+     * underlying until another one takes this place. The window of a product shows them without that.
+     */
     public void look(Instrument product) {
         if (!links.focus(product).product()) return;
         String key = key(product);
@@ -148,41 +157,69 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
         changed();
     }
 
-    /** Switches the marks of a product on or off by hand; remembered. */
-    public void show(ProductLink product, boolean on) {
-        memory.change(state -> state.marking(key(product.instrument()), on));
+    /**
+     * Switches the marks of a product on or off by hand; remembered.
+     *
+     * @param window whose window it was done in. For a product in its own window it counts there, otherwise in all other
+     *               charts of the underlying
+     */
+    public void show(ProductLink product, boolean on, Instrument window) {
+        boolean usual = usual(product.subject(), window).test(product);
+        memory.change(state -> state.marking(choice(product, window), on == usual ? null : on));
         changed();
     }
 
-    /** The products whose marks are in the charts of this underlying. */
-    public List<ProductLink> shown(Instrument underlying) {
+    /**
+     * The products whose marks are in the chart of this underlying.
+     *
+     * @param window whose window it is: the underlying itself, or one of the products on it
+     */
+    public List<ProductLink> shown(Instrument underlying, Instrument window) {
         long now = version.get();
         LocalDate today = today();
-        String key = key(underlying);
-        Drawn before = drawn.get(key);
+        String place = key(underlying) + " " + key(window);
+        Drawn before = drawn.get(place);
         if (before != null && before.version() == now && before.day().equals(today)) return before.products();
-        List<ProductLink> all = running(underlying);
         Map<String, Boolean> chosen = memory.current().marks();
-        Predicate<ProductLink> own = own(all);
-        List<ProductLink> products = all.stream().filter(link -> chosen.getOrDefault(key(link.instrument()), own.test(link))).toList();
-        drawn.put(key, new Drawn(now, today, products));
+        Predicate<ProductLink> usual = usual(underlying, window);
+        List<ProductLink> products = running(underlying).stream().filter(link -> chosen.getOrDefault(choice(link, window), usual.test(link))).toList();
+        products.stream().filter(link -> same(link, window)).forEach(link -> windows.add(key(link.instrument())));
+        drawn.put(place, new Drawn(now, today, products));
         return products;
     }
 
-    /** The user's products on this underlying, drawn or not: held, on a watchlist, looked at last or switched by hand. */
-    public List<ProductLink> own(Instrument underlying) {
+    /**
+     * The user's products on this underlying, drawn or not: held, on a watchlist, switched by hand, or the one he came from last.
+     *
+     * @param window whose window it is; a product in its own window belongs to them, too
+     */
+    public List<ProductLink> own(Instrument underlying, Instrument window) {
         List<ProductLink> all = running(underlying);
         if (all.isEmpty()) return all;
         Map<String, Boolean> chosen = memory.current().marks();
         List<InstrumentRef> listed = watched.get();
         Predicate<ProductLink> own = own(all);
-        return all.stream().filter(link -> own.test(link) || chosen.containsKey(key(link.instrument()))
+        return all.stream().filter(link -> own.test(link) || same(link, window) || chosen.containsKey(key(link.instrument()))
                 || listed.stream().anyMatch(InstrumentRef.of(link.instrument())::sameInstrument)).toList();
     }
 
     private List<ProductLink> running(Instrument underlying) {
         LocalDate today = today();
         return links.on(underlying).stream().filter(link -> !link.ended(today)).toList();
+    }
+
+    /** What is drawn without a word from the user: a product in its own window, and in every other one what he holds or came from last. */
+    private Predicate<ProductLink> usual(Instrument underlying, Instrument window) {
+        boolean product = links.on(underlying).stream().anyMatch(link -> same(link, window));
+        return product ? link -> same(link, window) : own(running(underlying));
+    }
+
+    private static String choice(ProductLink product, Instrument window) {
+        return key(product.instrument()) + (same(product, window) ? OWN : "");
+    }
+
+    private static boolean same(ProductLink product, Instrument instrument) {
+        return InstrumentRef.of(product.instrument()).sameInstrument(InstrumentRef.of(instrument));
     }
 
     /** Whether one of these products is held, or the one of them that was looked at last. */
@@ -204,8 +241,12 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
     // ── Lines ───────────────────────────────────────────────────
 
     @Override public List<Line> lines(Instrument instrument, Listing listing) {
+        return lines(instrument, listing, instrument);
+    }
+
+    @Override public List<Line> lines(Instrument instrument, Listing listing, Instrument window) {
         if (asking.get()) return List.of();
-        List<ProductLink> products = shown(instrument);
+        List<ProductLink> products = shown(instrument, window);
         List<Line> all = new ArrayList<>();
         for (ProductLink product : products) {
             Marks marks = marks(product);
@@ -229,7 +270,8 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
 
     /** The product follows: whoever has the line hears of the price the product has there today. */
     @Override public void moved(Line line, Instrument instrument, Listing listing, BigDecimal price) {
-        for (ProductLink product : shown(instrument)) {
+        // It may have been moved in any window, so every product on the share counts.
+        for (ProductLink product : links.on(instrument)) {
             Marks marks = known.get(key(product.instrument()));
             if (marks == null || !line.id().startsWith(key(product.instrument()) + "/")) continue;
             Optional<BigDecimal> wanted = rate(marks.situation(), listing).map(rate -> rate.inverse().convert(price))
@@ -341,8 +383,10 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
         situation.strike().map(Level::price).filter(price -> barrier.isEmpty() || barrier.get().compareTo(price) != 0)
                 .ifPresent(price -> marks.add(new Mark(Kind.STRIKE, price, "Basispreis")));
         situation.cap().ifPresent(level -> marks.add(new Mark(Kind.STRIKE, level.price(), "Höchstbetrag")));
+        // Without a holding it can only be that of a purchase now. Whoever holds the product takes it for his own.
+        boolean strange = situation.holding().isPresent() && situation.holding().flatMap(Holding::cost).isEmpty();
         situation.breakEven().ifPresent(level -> marks.add(new Mark(Kind.BREAK_EVEN, level.price(), "Gewinnschwelle"
-                + link.lastDay().map(day -> " am " + DAY.format(day)).orElse("") + (situation.holding().flatMap(Holding::cost).isEmpty() ? " bei Kauf jetzt" : ""))));
+                + link.lastDay().map(day -> " am " + DAY.format(day)).orElse("") + (strange ? " bei Kauf jetzt" : ""))));
         return List.copyOf(marks);
     }
 

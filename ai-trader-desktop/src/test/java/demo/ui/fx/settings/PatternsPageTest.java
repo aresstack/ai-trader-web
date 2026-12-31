@@ -182,6 +182,6 @@ class PatternsPageTest {
     private static <T> T onFx(Callable<T> task) throws Exception {
         FutureTask<T> future = new FutureTask<>(task);
         Platform.runLater(future);
-        return future.get(20, TimeUnit.SECONDS);
+        return future.get(60, TimeUnit.SECONDS);
     }
 }

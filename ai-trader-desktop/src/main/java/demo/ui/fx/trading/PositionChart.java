@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.workspace.DesktopContext;
@@ -43,6 +44,7 @@ final class PositionChart extends StackPane implements AutoCloseable {
     private static final Duration FRESH = Duration.ofMinutes(20);
     /** Prices further away than this part of the present one would press the candles flat. */
     private static final double FAR = 0.6;
+    private static final String NO_PRICES = "Für diesen Wert gibt es keine Tageskurse.";
     private static final String ENTRY = "position-entry", STOP = "position-stop", TARGET = "position-target";
 
     private record Course(List<Candle> days, Instant read) {
@@ -56,6 +58,7 @@ final class PositionChart extends StackPane implements AutoCloseable {
     private final Map<String, Course> known = new HashMap<>();
     private final Subscription changes;
     private final Subscription theme;
+    private final Subscription login;
     private final Marks marks = new Marks();
     private WatchedPosition held;
     private Instrument about;
@@ -82,6 +85,10 @@ final class PositionChart extends StackPane implements AutoCloseable {
         });
         theme = ThemeManager.get().onChange(changed -> chart.setDark(changed.dark()));
         changes = lines == null ? () -> { } : lines.listen(() -> Async.onFx(this::mark));
+        // Nothing was known only because nobody was logged in.
+        login = Offline.follow(context.connection(), () -> {
+            if (known.values().removeIf(course -> course.days().isEmpty()) && held != null) show(held);
+        });
         getChildren().add(chart);
         setMinSize(0, 190);
         setPrefHeight(210);
@@ -108,7 +115,7 @@ final class PositionChart extends StackPane implements AutoCloseable {
         }
         Course course = where == null ? null : known.get(where.id().value());
         if (course != null) fill(course, other);
-        if (where == null) chart.setPlaceholder("Für diesen Wert gibt es keine Tageskurse.");
+        if (where == null) chart.setPlaceholder(NO_PRICES);
         else if (course == null || course.read().plus(FRESH).isBefore(now())) read(where, other || course == null);
     }
 
@@ -126,12 +133,16 @@ final class PositionChart extends StackPane implements AutoCloseable {
             boolean empty = chart.candles().isEmpty();
             Course course = new Course(days, now());
             known.put(where.id().value(), course);
-            chart.setPlaceholder("Für diesen Wert gibt es keine Tageskurse.");
+            chart.setPlaceholder(noPrices());
             fill(course, empty);
         }, failure -> {
             loading = false;
-            chart.setPlaceholder("Für diesen Wert gibt es keine Tageskurse.");
+            chart.setPlaceholder(noPrices());
         });
+    }
+
+    private String noPrices() {
+        return Offline.is(context.connection()) ? Offline.after("Tageskurse") : NO_PRICES;
     }
 
     private void fill(Course course, boolean frame) {
@@ -250,5 +261,6 @@ final class PositionChart extends StackPane implements AutoCloseable {
         reading.close();
         changes.close();
         theme.close();
+        login.close();
     }
 }

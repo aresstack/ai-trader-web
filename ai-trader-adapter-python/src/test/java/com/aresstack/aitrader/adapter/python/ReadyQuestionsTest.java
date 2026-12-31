@@ -286,6 +286,33 @@ class ReadyQuestionsTest {
         assertTrue(text(report).contains(" berührt, das sind 5,0 % weniger als jetzt."), text(report));
     }
 
+    /** Of some knock-outs something is left, and the fees may eat up what was never knocked out. */
+    @Test void aKnockOutIsNoMatterOfWhatIsLeft() {
+        double touched = number(TestRoom.table(ask(ReadyQuestion.PRODUCT, "Muster Turbo")), "ausgeknockt von 100", 2);
+        for (String product : List.of("Muster Mini", "Muster Mini teuer")) {
+            PythonReport report = ask(ReadyQuestion.PRODUCT, product);
+            assertEquals(touched, number(TestRoom.table(report), "ausgeknockt von 100", 2), "the barrier is the same");
+            assertEquals(touched, Integer.parseInt(found("in (\\d+) von 100 ein Knock-out", text(report)).getFirst()), text(report));
+        }
+    }
+
+    /** The table ends at three times the price. What pays only beyond it can still pay. */
+    @Test void aWarrantFarAwayPaysBeyondTheTable() {
+        String call = answer(ReadyQuestion.PRODUCT, "Muster weit weg");
+        assertTrue(call.startsWith("In 0 von 100 "), call);
+        assertTrue(call.contains("Dafür müsste Muster AG bis dahin um mehr als 200 % steigen, auf über "), call);
+        String put = answer(ReadyQuestion.PRODUCT, "Muster Put weit weg");
+        assertTrue(put.contains("Dafür müsste Muster AG bis dahin um mehr als 80 % fallen, auf unter "), put);
+        assertFalse((call + put).contains("Selbst im besten Fall"), call + put);
+    }
+
+    /** Whatever multiplies within a year is not cut off where the table ends: a certificate that is its share stays its share. */
+    @Test void aShareThatMultipliesIsFollowedBeyondTheTable() {
+        String text = answer(ReadyQuestion.PRODUCT, "Rakete AG");
+        assertEquals(found("^In (\\d+) von 100 .*? Im Schnitt wäre es (.*?) gewesen", text),
+                found("Mit Rakete AG selbst hätte es sich in (\\d+) von 100 gelohnt, im Schnitt wäre es (.*?) gewesen", text), text);
+    }
+
     @Test void aCertificateLosesItsBonusAtTheBarrier() {
         String text = answer(ReadyQuestion.PRODUCT, "Muster Bonus");
         assertTrue(text.contains("hätte sich dieses Bonus-Zertifikat auf Muster AG gelohnt"), text);
@@ -326,12 +353,14 @@ class ReadyQuestionsTest {
             Map.entry("EUR/USD", new Share("USD", "", 1.06, 0.003, 0, 2600)),
             Map.entry("Zacken AG", new Share("EUR", "MDAX", 100, 0, 0, 2600)),
             Map.entry("Treppe AG", new Share("EUR", "MDAX", 200, 0, 0, 2600)),
+            Map.entry("Rakete AG", new Share("EUR", "MDAX", 20, 0, 0, 2600)),
             Map.entry("Neuling AG", new Share("EUR", "MDAX", 20, 0.02, 1, 40)));
 
     /** Where the price turned, every 40 sessions; the last one is today's. */
     private static final Map<String, List<Integer>> WAYS = Map.of(
             "Zacken AG", List.of(100, 87, 110, 95, 120, 104, 130, 112, 140, 121, 150, 130, 160, 138, 170, 147, 180, 156, 190, 130, 200, 170),
-            "Treppe AG", List.of(200, 170, 185, 150, 165, 130, 145, 115, 130, 100, 112, 88, 99, 78, 88, 68, 77, 60, 68, 52, 60, 47, 54));
+            "Treppe AG", List.of(200, 170, 185, 150, 165, 130, 145, 115, 130, 100, 112, 88, 99, 78, 88, 68, 77, 60, 68, 52, 60, 47, 54),
+            "Rakete AG", List.of(20, 18, 22, 30, 55, 90, 120, 130, 125, 140, 150, 145, 155, 150, 160));
 
     private static PythonFrame data(String source, Map<String, Object> question) {
         String name = String.valueOf(question.get("name"));
@@ -357,20 +386,25 @@ class ReadyQuestionsTest {
     private record Product(String kind, boolean rises, Integer days, Double barrier, Double factor, Payout payout) {
     }
 
-    private static final Map<String, Product> PRODUCTS = Map.of(
-            "Muster Put", new Product("Put", false, 120, null, null, (share, left, touched) -> Math.max(0, 1 - share) + 0.06 * left),
-            "Muster Turbo", new Product("Turbo Long", true, null, 0.95, null, (share, left, touched) -> touched || share <= 0.95 ? 0 : share - 0.95),
-            "Muster Index", new Product("Index-Zertifikat", true, null, null, null, (share, left, touched) -> share),
-            "Muster teuer", new Product("Index-Zertifikat", true, 120, null, null, (share, left, touched) -> share),
-            "Muster am Deckel", new Product("Discount-Zertifikat", true, 120, null, null, (share, left, touched) -> Math.min(share, 0.9) - 0.005 * left),
-            "Muster Faktor 1", new Product("Faktor Long", true, null, null, 1.0, (share, left, touched) -> share),
-            "Muster Bonus", new Product("Bonus-Zertifikat", true, 300, 0.8, null, (share, left, touched) -> touched || share <= 0.8 ? share : Math.max(share, 1.1 - 0.1 * left)),
-            "Muster Express", new Product("Express-Zertifikat", true, 300, null, null, (share, left, touched) -> share),
-            "Muster am Ende", new Product("Call", true, 0, null, null, (share, left, touched) -> share));
+    private static final Map<String, Product> PRODUCTS = Map.ofEntries(
+            Map.entry("Muster Put", new Product("Put", false, 120, null, null, (share, left, touched) -> Math.max(0, 1 - share) + 0.06 * left)),
+            Map.entry("Muster Turbo", new Product("Turbo Long", true, null, 0.95, null, (share, left, touched) -> touched || share <= 0.95 ? 0 : share - 0.95)),
+            Map.entry("Muster Index", new Product("Index-Zertifikat", true, null, null, null, (share, left, touched) -> share)),
+            Map.entry("Muster teuer", new Product("Index-Zertifikat", true, 120, null, null, (share, left, touched) -> share)),
+            Map.entry("Muster am Deckel", new Product("Discount-Zertifikat", true, 120, null, null, (share, left, touched) -> Math.min(share, 0.9) - 0.005 * left)),
+            Map.entry("Muster Faktor 1", new Product("Faktor Long", true, null, null, 1.0, (share, left, touched) -> share)),
+            Map.entry("Muster Bonus", new Product("Bonus-Zertifikat", true, 300, 0.8, null, (share, left, touched) -> touched || share <= 0.8 ? share : Math.max(share, 1.1 - 0.1 * left))),
+            Map.entry("Muster Express", new Product("Express-Zertifikat", true, 300, null, null, (share, left, touched) -> share)),
+            Map.entry("Muster am Ende", new Product("Call", true, 0, null, null, (share, left, touched) -> share)),
+            Map.entry("Muster weit weg", new Product("Call", true, 120, null, null, (share, left, touched) -> Math.max(0, share - 3.5) + 0.02 * left)),
+            Map.entry("Muster Put weit weg", new Product("Put", false, 120, null, null, (share, left, touched) -> Math.max(0, 0.15 - share) + 0.02 * left)),
+            Map.entry("Muster Mini", new Product("Turbo Long", true, null, 0.95, null, (share, left, touched) -> touched || share <= 0.95 ? 0.03 : share - 0.9)),
+            Map.entry("Muster Mini teuer", new Product("Turbo Long", true, null, 0.95, null, (share, left, touched) -> touched || share <= 0.95 ? 0.03 : share - 0.9)),
+            Map.entry("Rakete AG", new Product("Index-Zertifikat", true, 365, null, null, (share, left, touched) -> share)));
 
     /** The stake and what an order of this size costs: buying, selling, an order of the share. The others are asked without. */
     private static final Map<String, List<Double>> FEES = Map.of("Muster teuer", List.of(1000.0, 10.0, 20.0, 10.0), "Muster am Deckel", List.of(1000.0, 10.0, 10.0, 10.0),
-            "Muster Turbo", List.of(2000.0, 0.0, 0.0, 10.0), "Muster Faktor 1", List.of(2000.0, 10.0, 10.0, 10.0));
+            "Muster Turbo", List.of(2000.0, 0.0, 0.0, 10.0), "Muster Faktor 1", List.of(2000.0, 10.0, 10.0, 10.0), "Muster Mini teuer", List.of(20.0, 0.0, 12.0, 0.0));
 
     /** Whoever asks for a share gets a call on it, but for the American one. */
     private static PythonFrame product(String name, List<?> days, boolean touched) {

@@ -93,6 +93,15 @@ class QuoteColumnTest {
         assertEquals(List.of(), changed.withGroupCollapsed("US", false).collapsedGroups());
     }
 
+    @Test void whatTheUserWritesHimselfHasAColumnOnceThereIsSomethingInIt() {
+        WatchlistSettings defaults = WatchlistSettings.defaults();
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT, QuoteColumn.NOTE),
+                defaults.visibleColumns(column -> column == QuoteColumn.NOTE));
+        assertFalse(defaults.withColumnVisible(QuoteColumn.NOTE, false).visibleColumns(column -> true).contains(QuoteColumn.NOTE), "nobody brings back what he has switched off");
+        List<ColumnLayout> earlier = List.of(new ColumnLayout("name", true, 104), new ColumnLayout("line", true, 72), new ColumnLayout("last", true, 80));
+        assertTrue(new WatchlistSettings("w", earlier, "name", true, List.of()).visibleColumns(column -> true).contains(QuoteColumn.WISH), "also in a layout that did not know it");
+    }
+
     @Test void somethingAlwaysTellsWhichValueARowIsAbout() {
         WatchlistSettings defaults = WatchlistSettings.defaults();
         assertTrue(defaults.withColumnVisible(QuoteColumn.NAME, false).visibleColumns().contains(QuoteColumn.NAME), "nothing else would say it");

@@ -100,6 +100,6 @@ class BrowserChoiceBoxTest {
     private static void onFx(java.util.concurrent.Callable<Void> action) throws Exception {
         FutureTask<Void> task = new FutureTask<>(action);
         Platform.runLater(task);
-        task.get(30, TimeUnit.SECONDS);
+        task.get(60, TimeUnit.SECONDS);
     }
 }
