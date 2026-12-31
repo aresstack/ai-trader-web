@@ -51,7 +51,7 @@ public final class TradingPanels {
             case EVALUATION -> {
                 EvaluationView view = new EvaluationView(context, workspace, chosen(state, workspace));
                 yield panel(view, new ReadOnlyStringWrapper(state.kind().label()), view, selection -> view.showInstrument(
-                        selection == null ? null : selection.instrument(), selection == null ? null : selection.listing()), view::options, view.presentable());
+                        selection == null ? null : selection.instrument(), selection == null ? null : selection.listing()), view::options, view.presentable(), true);
             }
             default -> placeholder(state.kind().label(), state.kind().label() + " wird gerade angebunden.");
         };
@@ -72,24 +72,28 @@ public final class TradingPanels {
         };
     }
 
+    /** A view that has something to show, or says itself what it is about, while no security is chosen. */
+    private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
+                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options, Presentable painted) {
+        return panel(node, title, closeable, onSelection, options, painted, false);
+    }
+
     /**
      * A trading view as a workspace panel. The view starts with the instrument in focus on its own; the one of
      * its group, or the one that was put into this window, reaches it from the workspace.
+     *
+     * @param painted what the view paints rather than writes, for an advisor; {@code null} when it paints nothing
+     * @param asks    see {@link WorkspacePanel#asksForInstrument}
      */
     private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
-                                        Consumer<Selection> onSelection) {
-        return panel(node, title, closeable, onSelection, List::of, null);
-    }
-
-    /** @param painted what the view paints rather than writes, for an advisor; {@code null} when it paints nothing */
-    private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
-                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options, Presentable painted) {
+                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options, Presentable painted, boolean asks) {
         return new WorkspacePanel() {
             @Override public Presentable presentable() { return painted; }
             @Override public Node node() { return node; }
             @Override public ObservableValue<String> title() { return title; }
             @Override public List<MenuItem> options() { return options.get(); }
             @Override public boolean needsInstrument() { return false; }
+            @Override public boolean asksForInstrument() { return asks; }
             @Override public void apply(PanelState state) { }
             @Override public void selectionChanged(Selection selection) { onSelection.accept(selection); }
             @Override public void close() {

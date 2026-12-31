@@ -1,5 +1,6 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.adapter.demo.trading.history.HistoryFixtures;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -8,8 +9,10 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.ui.ChoiceMenu;
+import demo.ui.fx.ui.EmptyState;
 import javafx.event.ActionEvent;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
@@ -23,6 +26,7 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -143,6 +147,42 @@ class EvaluationInProgramTest {
         }
     }
 
+    /** Without a login the window says what it waits for instead of asking for a share, and afterwards the result comes by itself. */
+    @Test void whatIsMissingWithoutALoginComesByItselfAfterIt() throws Exception {
+        try (DemoDesk desk = DemoDesk.signedOut(home)) {
+            String window = desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.EVALUATION)), waiting = "instrument-empty-" + window;
+            await("it waits for the share it knows already", () -> onFx(() -> control(waiting, Node.class).isPresent()));
+            assertEquals(List.of(DemoMarket.UNDERLYING.name(), "Wird geladen, sobald du angemeldet bist."), onFx(() -> control(waiting, VBox.class).orElseThrow().getChildren().stream()
+                    .filter(node -> node instanceof Label && node.isVisible()).map(node -> ((Label) node).getText()).toList()));
+            desk.login();
+            await("the result comes by itself", EvaluationInProgramTest::ready);
+
+            // Opened without the connection it takes the prices the program has collected, and all the others after the login.
+            signOut(desk);
+            assertTrue(ready(), "what was there stays");
+            window = again(desk, window);
+            await("a result from the year at hand", () -> ready() && meaning().endsWith("in einem Jahr"));
+            desk.login();
+            await("all five years by themselves", () -> ready() && meaning().endsWith("in 5 Jahren"));
+
+            // Nothing was collected for this one, so it says what is missing.
+            pick(desk, DemoMarket.TWIN_A);
+            String other = window;
+            await("the other share", () -> ready() && heading(other).contains(DemoMarket.TWIN_A.name()));
+            signOut(desk);
+            again(desk, window);
+            await("nothing to calculate with", () -> onFx(() -> empty().isVisible() && empty().text().equals("Tageskurse gibt es, sobald du angemeldet bist.")));
+            desk.shot("evaluation-signed-out.png");
+            onFx(() -> {
+                Button login = (Button) empty().lookup(".empty-action");
+                assertEquals("Anmelden", login.getText());
+                login.fire();
+                return null;
+            });
+            await("the result comes by itself again", EvaluationInProgramTest::ready);
+        }
+    }
+
     /** Every booking and the replays with all their settings are one entry of the menu away, beside the desk. */
     @Test void bookingsAndExactReplaysOpenFromTheMenu() throws Exception {
         try (DemoDesk desk = DemoDesk.open(home)) {
@@ -223,6 +263,24 @@ class EvaluationInProgramTest {
         });
     }
 
+    private static String again(DemoDesk desk, String window) throws Exception {
+        desk.run(new WorkspaceCommand.ClosePanel(window));
+        return desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.EVALUATION));
+    }
+
+    /** What stands below the large result. */
+    private static String meaning() throws Exception {
+        return onFx(() -> control("evaluation-result", Node.class).map(value -> ((Label) value.getParent().lookup(".caption")).getText()).orElse("")).replace('\u00a0', ' ');
+    }
+
+    private static void signOut(DemoDesk desk) throws Exception {
+        onFx(() -> {
+            desk.context().connection().disconnect();
+            return null;
+        });
+        await("signed out", () -> onFx(() -> desk.context().connection().state() == ConnectionController.State.DISCONNECTED));
+    }
+
     private static void pick(DemoDesk desk, Instrument instrument) throws Exception {
         desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, null));
     }
@@ -243,6 +301,10 @@ class EvaluationInProgramTest {
 
     private static double number(String id) throws Exception {
         return TradingText.parse(text(id)).orElseThrow().doubleValue();
+    }
+
+    private static EmptyState empty() {
+        return (EmptyState) control("evaluation-view", EvaluationView.class).orElseThrow().lookup("#evaluation-empty");
     }
 
     private static MoneyChart money() {

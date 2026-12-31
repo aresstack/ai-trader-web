@@ -21,6 +21,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import com.aresstack.aitrader.domain.trading.strategy.TryOut;
 import com.aresstack.aitrader.domain.trading.strategy.TryOutFigures;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
@@ -70,6 +71,7 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
     private static final String STRATEGY = "evaluation.strategy", YEARS = "evaluation.years", PAPER = "evaluation.paper", RULES = "evaluation.rules",
             PURCHASES = "evaluation.purchases", FIGURES = "evaluation.figures";
     private static final String PAPER_MEANS = "Womit gekauft wird";
+    private static final String NO_PRICES = "Dazu gibt es keine Tageskurse.";
     private static final int DEFAULT_YEARS = 5;
 
     private final DesktopContext context;
@@ -109,6 +111,8 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
     private PastOfSecurity past;
     private TryOut shown;
     private SellRules rules;
+    /** Why there is nothing to see, in the words of what went wrong; empty while nothing did. */
+    private String trouble = "";
     private boolean closed;
 
     private record Loaded(PastOfSecurity past, String strategy, TryOut tryOut) {
@@ -143,6 +147,7 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
         subscriptions.add(settings.onChange(this::calculate)::run);
         // Strategies on patterns look for them like the chart does, so its strictness changes what they find.
         subscriptions.add(PatternRules.observe(() -> Platform.runLater(this::calculate))::run);
+        subscriptions.add(Offline.follow(context.connection(), this::login));
         fill();
     }
 
@@ -287,6 +292,7 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
         Instrument target = instrument;
         Listing venue = listing;
         int back = years.value();
+        trouble = "";
         Money stake = context.research().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard).stakePerTrade();
         DailyHistory kept = context.research().find(DailyHistory.class).orElse(null);
         Map<String, StrategySpec> specs = settings.changed();
@@ -301,6 +307,12 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
             String first = wanted.isEmpty() ? best(read.check(desk, Optional.empty(), specs, SellRules.OWN, false)) : wanted;
             return new Loaded(read, first, read.tryOut(desk, Optional.empty(), specs, first, selling, warrant));
         }, this::show, this::failed);
+    }
+
+    /** What could not be read while nobody was logged in is read as soon as somebody is; a result stays until the new one is there. */
+    private void login() {
+        if (instrument != null && !Offline.is(context.connection())) read();
+        else if (shown == null || !shown.complete()) fill();
     }
 
     /** The strategy the user looked at here last, or else the one chosen in "Strategien"; empty for none of them. */
@@ -327,13 +339,15 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
 
     private void show(TryOut tryOut) {
         busy.setVisible(false);
+        trouble = "";
         shown = tryOut;
         fill();
     }
 
     private void failed(Throwable failure) {
         busy.setVisible(false);
-        if (shown == null) empty.show(Icons.LINE_CHART, failure.getMessage() == null ? "Die Rechnung hat nicht geklappt." : failure.getMessage());
+        trouble = failure.getMessage() == null ? "Die Rechnung hat nicht geklappt." : failure.getMessage();
+        if (shown == null || !shown.complete()) fill();
     }
 
     private void change(SellRules.Limit limit, double value) {
@@ -401,9 +415,7 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
         empty.setVisible(!complete);
         toPlan.setDisable(instrument == null);
         if (!complete) {
-            if (instrument == null) empty.show(Icons.LINE_CHART, "Wähle eine Aktie, dann steht hier, was eine Strategie mit ihr gebracht hätte.");
-            else if (shown == null) empty.loading("Kurse werden geladen");
-            else empty.show(Icons.LINE_CHART, shown.trial().map(StrategyTrial::note).filter(note -> !note.isBlank()).orElse("Dazu gibt es keine Tageskurse."));
+            missing();
             return;
         }
         ZoneId zone = past.calendar() == null ? ZoneId.systemDefault() : past.calendar().zone();
@@ -434,6 +446,16 @@ final class TryOutPage extends BorderPane implements AutoCloseable {
         purchases.show(figures.purchases(), zone, warrant ? of() : "");
         purchasesFold.setText("Käufe (" + figures.purchases().size() + ")");
         details.show(shown, figures);
+    }
+
+    /** Says why there is no result, and offers what helps. */
+    private void missing() {
+        empty.reason("").action(null, null);
+        if (instrument == null) empty.show(Icons.LINE_CHART, "Wähle eine Aktie, dann steht hier, was eine Strategie mit ihr gebracht hätte.");
+        else if (busy.isVisible()) empty.loading("Kurse werden geladen …");
+        else if (Offline.is(context.connection()) && (past == null || past.daily().isEmpty())) Offline.show(empty, context.connection(), "Tageskurse");
+        else if (!trouble.isEmpty()) empty.show(Icons.LINE_CHART, trouble);
+        else empty.show(Icons.LINE_CHART, shown == null ? NO_PRICES : shown.trial().map(StrategyTrial::note).filter(note -> !note.isBlank()).orElse(NO_PRICES));
     }
 
     /** What is behind a warrant, in one word. */
