@@ -37,6 +37,8 @@ public final class ReadingQueue<T> implements AutoCloseable {
     private final Runnable drained;
     private boolean online = true;
     private boolean working;
+    /** What is being read at the moment; null for nothing. */
+    private String current;
     private boolean closed;
 
     /**
@@ -72,7 +74,7 @@ public final class ReadingQueue<T> implements AutoCloseable {
 
     /** Whether the value is on its way, so there is no point in asking again. */
     public synchronized boolean pending(T value) {
-        return waiting.containsKey(key.apply(value));
+        return waiting.containsKey(key.apply(value)) || key.apply(value).equals(current);
     }
 
     /** Whether nothing came of asking about the value, so it is left alone for a while. */
@@ -115,6 +117,7 @@ public final class ReadingQueue<T> implements AutoCloseable {
                 }
                 String first = waiting.keySet().iterator().next();
                 value = waiting.remove(first);
+                current = first;
             }
             boolean done;
             try {
@@ -123,6 +126,7 @@ public final class ReadingQueue<T> implements AutoCloseable {
                 done = false;
             }
             synchronized (this) {
+                current = null;
                 // A connection that broke in the meantime is no fault of the value.
                 if (!done && online) failed.put(key.apply(value), clock.instant());
                 else failed.remove(key.apply(value));

@@ -22,7 +22,11 @@ class ValueTextTest {
     }
 
     private static List<String> read(String text) {
-        return ValueText.read(text).values().stream().map(ValueTextTest::told).toList();
+        return said(ValueText.read(text));
+    }
+
+    private static List<String> said(ValueText.Content content) {
+        return content.values().stream().map(ValueTextTest::told).toList();
     }
 
     @Test void theInventedNumbersAreValid() {
@@ -54,6 +58,11 @@ class ValueTextTest {
         assertEquals(List.of("Demo Chemie||DEMO1A", "Demo Bank||DEMO1B"), read("Demo Chemie, DEMO1A, Demo Bank, DEMO1B"));
         assertEquals(List.of("Demo Chemie||DEMO1A", "Demo Bank||DEMO1B"), read("DEMO1A Demo Chemie, DEMO1B Demo Bank"));
         assertEquals(List.of("Demo Chemie||DEMO1A", "Demo Bank||DEMO1B"), read("DEMO1A; Demo Chemie; DEMO1B; Demo Bank"));
+    }
+
+    @Test void inAListMadeForItEveryPartStandsForItself() {
+        assertEquals(List.of("Demo Chemie", "||DEMO1B", "Demo Bank||DEMO1A", "Demo.com Inc."), said(ValueText.each("Demo Chemie, DEMO1B, Demo Bank (DEMO1A), Demo.com, Inc.")));
+        assertEquals(List.of("Demo Chemie||||Chemie", "||DEMO1B||Banken", "Demo Bank||||Banken"), said(ValueText.each("Chemie:\nDemo Chemie\nBanken:\nDEMO1B, Demo Bank")));
     }
 
     @Test void theLegalFormBehindACommaIsNoValueOfItsOwn() {

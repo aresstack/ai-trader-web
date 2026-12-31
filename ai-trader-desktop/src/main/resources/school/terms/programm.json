@@ -279,7 +279,7 @@
   {
     "term": "Marktübersicht",
     "also": ["Indizes-Übersicht"],
-    "short": "Alle großen Börsen auf einen Blick, sortiert nach Regionen, Ländern und Branchen.",
+    "short": "Die Indizes der Welt auf einen Blick, nach Ländern oder Branchen geordnet, und zu jedem die Gewinner und Verlierer darin.",
     "example": "DAX plus 0,4 %, S&P 500 plus 0,6 %, Nikkei minus 0,2 %: In Asien war es ruhig, der Westen steigt.",
     "watch": "Achte darauf, welche Börse gerade offen ist. Ein Kurs aus Tokio ist am Nachmittag schon Stunden alt.",
     "show": {"window": "indices", "target": "Marktübersicht"},

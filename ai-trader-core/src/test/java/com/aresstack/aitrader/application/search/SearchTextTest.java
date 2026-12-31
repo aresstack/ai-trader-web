@@ -51,6 +51,9 @@ class SearchTextTest {
         assertTrue(SearchText.sameName("Allianz", "ALLIANZ SE NA O.N."));
         assertTrue(SearchText.sameName("Münchener Rück", "MUENCHENER RUECK"));
         assertFalse(SearchText.sameName("DAX", "GERMANY DAX(TR)"));
+        assertTrue(SearchText.related("DAX", "GERMANY DAX(TR)"));
+        assertTrue(SearchText.related("Porsche AG", "Porsche Automobil Holding SE"));
+        assertFalse(SearchText.related("Demo AG", "Muster AG"), "the legal form alone says nothing");
         assertFalse(SearchText.sameName("Porsche AG", "Porsche Automobil Holding SE"));
     }
 

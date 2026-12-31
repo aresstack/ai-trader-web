@@ -108,6 +108,14 @@ public final class FiguresBook implements AutoCloseable {
         queue.want(stale);
     }
 
+    /** Whether something about one of these values is on its way, so that waiting for it makes sense while there is a connection. */
+    public boolean coming(Collection<Listing> listings) {
+        synchronized (this) {
+            if (early != null) return loading;
+        }
+        return listings.stream().anyMatch(queue::pending);
+    }
+
     /** Before the figures of the last run are here nobody can say what is missing; they are read once, by the first question. */
     private boolean waitForTheLastRun(Collection<Listing> listings) {
         synchronized (this) {

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.chart.ShortName;
 import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.FinderForm;
@@ -110,15 +111,26 @@ public final class DerivativeFinder {
 
     /**
      * What the provider calls this security, by ISIN, WKN and at last by name. Of several companies the one that is
-     * called exactly so, never just the first; {@link #underlyings} with the name has them all.
+     * called exactly so, never just the first; {@link #candidates} has them all.
      */
     public Optional<FinderOption> underlying(FinderKind kind, Instrument instrument) {
         for (String id : List.of(instrument.isin(), instrument.wkn())) {
             List<FinderOption> found = underlyings(kind, id);
             if (!found.isEmpty()) return Optional.of(found.getFirst());
         }
+        List<FinderOption> named = candidates(kind, instrument);
+        if (named.size() == 1) return Optional.of(named.getFirst());
+        Optional<FinderOption> same = named.stream().filter(option -> option.label().equalsIgnoreCase(instrument.name().strip())).findFirst();
+        if (same.isPresent()) return same;
+        // "Expand Energy Corporation" is "Expand Energy Corp. Reg. Shares DL -,01" elsewhere; "Siemens" is never "Siemens Energy".
+        List<FinderOption> company = named.stream().filter(option -> ShortName.whole(option.label()).equalsIgnoreCase(ShortName.whole(instrument.name()))).toList();
+        return company.size() == 1 ? Optional.of(company.getFirst()) : Optional.empty();
+    }
+
+    /** Everything the provider knows under the name of this security, written out or without its legal form. */
+    public List<FinderOption> candidates(FinderKind kind, Instrument instrument) {
         List<FinderOption> named = underlyings(kind, instrument.name());
-        return named.size() == 1 ? Optional.of(named.getFirst()) : named.stream().filter(option -> option.label().equalsIgnoreCase(instrument.name().strip())).findFirst();
+        return named.isEmpty() ? underlyings(kind, ShortName.whole(instrument.name())) : named;
     }
 
     private static <K, V> Map<K, V> lastUsed(int most) {

@@ -71,8 +71,8 @@
   },
   {
     "window": "indices",
-    "purpose": "Alle wichtigen Indizes auf einen Blick, und dahinter die Aktien, die in ihnen stecken.",
-    "howto": ["markt-heute", "land-auswaehlen", "index-chart", "index-als-watchlist"],
+    "purpose": "Alle wichtigen Indizes auf einen Blick, und zu jedem die Aktien, die ihn heute ziehen oder bremsen.",
+    "howto": ["markt-heute", "index-gewinner", "land-auswaehlen", "index-chart", "index-als-watchlist"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Index", "S&P 500", "Marktbreite"]
   },
@@ -93,7 +93,7 @@
   {
     "window": "event_calendar",
     "purpose": "Zeigt, wann Quartalszahlen, Dividenden, Wirtschaftsdaten und politische Entscheidungen kommen.",
-    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-geschaetzt", "termin-dividende", "termin-wirtschaftsdaten", "termin-politik", "termin-erinnern"],
+    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-land-branche", "termin-geschaetzt", "termin-dividende", "termin-wirtschaftsdaten", "termin-politik", "termin-erinnern"],
     "lesson": "usa/quartalszahlen",
     "terms": ["Quartalszahlen", "Ex-Tag", "Hauptversammlung", "Notenbank"]
   },
@@ -197,7 +197,7 @@
   },
   {
     "window": "warrants",
-    "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
+    "purpose": "Zeigt alle Optionsscheine zu einer Aktie und schlägt vor, welche zu deiner Erwartung passen.",
     "howto": ["optionsschein-finden", "suche-behalten", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
     "lesson": "derivate/optionsschein-auswaehlen",
     "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spanne", "Implizite Volatilität"]

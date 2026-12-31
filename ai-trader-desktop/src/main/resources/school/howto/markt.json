@@ -49,18 +49,31 @@
     "question": "Wie läuft der Markt heute?",
     "also": ["DAX heute", "Börse heute", "steigen die Kurse", "Indizes ansehen", "wie steht New York"],
     "window": "indices",
-    "answer": "Die Marktübersicht zeigt alle wichtigen Indizes. Ein Klick auf einen Index zeigt die Aktien darin.\nMit „Region“ und „Branche“ grenzt du ein.",
+    "answer": "Die Marktübersicht zeigt die Indizes der Welt, nach Ländern geordnet. Klick einen an, dann siehst du die Aktien darin.\nDer Filter neben der Suche grenzt auf eine Region, ein Land oder eine Branche ein. Mit „Nach Branche“ steht zum Beispiel alles beieinander, was mit Banken zu tun hat.",
     "steps": [
-      {"say": "Hier stehen alle Indizes mit ihrer Veränderung von heute. Mit dieser Auswahl siehst du nur Europa oder nur Amerika.", "do": [{"open": {"window": "indices"}}, {"point": {"window": "indices", "target": "Region"}}]}
+      {"say": "Hier stehen die Indizes der Welt mit ihrer Veränderung von heute. Klick einen an, dann siehst du, welche Aktien ihn ziehen und welche ihn bremsen.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Region"}}, {"point": {"window": "indices", "target": "Heute", "table": "index-catalog"}}]},
+      {"say": "Und hier grenzt du ein, zum Beispiel auf Europa oder auf eine einzige Branche.", "do": [{"point": {"window": "indices", "target": "Region"}}]}
     ],
     "lesson": "programm/seite-heute"
+  },
+  {
+    "id": "index-gewinner",
+    "question": "Welche Aktien im DAX sind heute die Gewinner und Verlierer?",
+    "also": ["Tagesgewinner", "Tagesverlierer", "stärkste Aktie im DAX", "schwächste Aktie im DAX", "welche Firmen sind im DAX", "Aktien in einem Index"],
+    "window": "indices",
+    "answer": "Klick den Index in der Marktübersicht an. Dann stehen seine Aktien da, die größten Gewinner des Tages oben.\nEin Klick auf „Heute“ holt die größten Verlierer nach oben. Mit einem Doppelklick gehst du zum Chart der Aktie.",
+    "steps": [
+      {"say": "Klick einen Index an, zum Beispiel den ersten hier.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Region"}}, {"select": {"window": "indices", "row": "2", "table": "index-catalog"}}]},
+      {"say": "Und schon stehen seine Aktien da, die größten Gewinner des Tages ganz oben. Ein Klick hier, und die Verlierer sind dran.", "do": [{"point": {"window": "indices", "target": "Heute", "table": "index-members"}}]}
+    ],
+    "lesson": "usa/elf-branchen"
   },
   {
     "id": "index-chart",
     "question": "Wie öffne ich den Chart vom DAX?",
     "also": ["S&P 500 Chart", "Index anzeigen", "Nasdaq ansehen", "DAX-Kurs"],
     "window": "indices",
-    "answer": "Tipp „dax“ oben in das Suchfeld und drück Enter. Mit jedem anderen Index geht es genauso.",
+    "answer": "Tipp „dax“ oben in das Suchfeld und drück Enter. Mit jedem anderen Index geht es genauso, und ein Doppelklick in der Marktübersicht tut es auch.",
     "steps": [
       {"say": "Auch Indizes findest du über das Suchfeld.", "do": [{"search": {"instrument": "index"}}]}
     ],
@@ -109,6 +122,18 @@
     "steps": [
       {"say": "Hier wählst du aus, welche Termine du sehen willst.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Quartalszahlen"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
       {"say": "Klick eine Firma an, dann steht daneben, was erwartet wird und welche Bewegung nach Zahlen üblich ist."}
+    ],
+    "lesson": "usa/quartalszahlen"
+  },
+  {
+    "id": "termin-land-branche",
+    "question": "Wie sehe ich nur Termine aus einem Land oder einer Branche?",
+    "also": ["Termine aus Deutschland", "nur deutsche Firmen im Kalender", "welche Autofirmen berichten", "Termine nach Land", "Termine nach Branche", "Kalender filtern"],
+    "window": "event_calendar",
+    "answer": "Öffne im Ereigniskalender die Auswahl der Termine. Ganz unten stehen „Land“ und „Branche“, dahinter jeweils, wie viele Termine es gerade gibt.\nMarktübersicht, Weltlage und Nachrichten gehen mit, wenn sie verknüpft sind. Ein Klick auf das Kreuz oben im Titel zeigt wieder alles.",
+    "steps": [
+      {"say": "Hier wählst du das Land. Gleich darunter stehen die Branchen.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Welche Termine > Land"}}]},
+      {"say": "Danach steht oben im Titel, was gerade gilt. Mit dem Kreuz daneben siehst du wieder alles."}
     ],
     "lesson": "usa/quartalszahlen"
   },

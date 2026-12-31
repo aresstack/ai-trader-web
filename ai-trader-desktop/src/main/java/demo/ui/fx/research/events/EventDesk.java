@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
 import com.aresstack.aitrader.application.events.CalendarReader;
+import com.aresstack.aitrader.application.events.CalendarScope;
 import com.aresstack.aitrader.application.events.CalendarUpcomingEvents;
 import com.aresstack.aitrader.application.events.CalendarUpkeep;
 import com.aresstack.aitrader.application.events.EarningsHistory;
@@ -18,11 +19,13 @@ import com.aresstack.aitrader.application.events.OwnValue;
 import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.events.ReportForecast;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSubject;
@@ -41,6 +44,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -48,6 +52,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -72,9 +77,16 @@ final class EventDesk implements CalendarReader {
      * @param figures      expectation and result of former quarters; the same
      * @param history      daily prices; the same
      * @param leading      daily prices of indexes and currency pairs
+     * @param companies    the company behind an ISIN with the country it is run from
      */
     record Sources(Function<Instrument, Set<String>> tickers, Function<String, String> isinOfTicker, Supplier<ReportDays> reportDays,
-                   Supplier<PastFigures> figures, Supplier<DailyHistory> history, LeadingMarkets.Bars leading) {
+                   Supplier<PastFigures> figures, Supplier<DailyHistory> history, LeadingMarkets.Bars leading, Function<String, Optional<Company>> companies) {
+        /** With the companies the program ships with. */
+        Sources(Function<Instrument, Set<String>> tickers, Function<String, String> isinOfTicker, Supplier<ReportDays> reportDays,
+                Supplier<PastFigures> figures, Supplier<DailyHistory> history, LeadingMarkets.Bars leading) {
+            this(tickers, isinOfTicker, reportDays, figures, history, leading, CalendarScope::shipped);
+        }
+
         static Sources none() {
             return new Sources(instrument -> Set.of(), ticker -> "", () -> null, () -> null, () -> null, (isin, name, sessions) -> List.of());
         }
@@ -104,6 +116,9 @@ final class EventDesk implements CalendarReader {
     private final CalendarUpcomingEvents upcoming;
     private final LeadingMarkets markets;
     private final CalendarUpkeep upkeep;
+    private final CalendarScope scope;
+    /** Indexes somebody asked the members of; the answer may come later than the question. */
+    private final Set<String> indexes = ConcurrentHashMap.newKeySet();
     /** The sources have had their turn: a report nobody names by now has to be estimated. */
     private volatile boolean asked;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>(), connectionListeners = new CopyOnWriteArrayList<>();
@@ -132,6 +147,8 @@ final class EventDesk implements CalendarReader {
         forecast = new ReportForecast(calendar, sources.reportDays(), reportDays, worker);
         history = new EarningsHistory(calendar, () -> forecast, sources.figures(), this::bars, worker, calendar.clock());
         upcoming = new CalendarUpcomingEvents(calendar, links, history, forecast);
+        scope = new CalendarScope(new CalendarScope.Knowledge(sources.isinOfTicker(), isin -> context.research().find(StockSectors.class).flatMap(sectors -> sectors.find(isin)),
+                sources.companies(), this::members, links));
         markets = new LeadingMarkets(sources.leading(), calendar.clock());
         upkeep = new CalendarUpkeep(calendar, worker,
                 (delay, task) -> CompletableFuture.delayedExecutor(delay.toMillis(), TimeUnit.MILLISECONDS, Runnable::run).execute(task));
@@ -152,7 +169,9 @@ final class EventDesk implements CalendarReader {
         if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener((observable, before, now) -> lookAtOwn());
         if (context.indices() != null) {
             context.indices().observe(event -> {
-                if (event instanceof IndexDirectory.Event.CompositionUpdated) later(() -> leading = leadingNow());
+                if (!(event instanceof IndexDirectory.Event.CompositionUpdated updated)) return;
+                later(() -> leading = leadingNow());
+                if (indexes.contains(updated.composition().indexIsin().toUpperCase(Locale.ROOT))) listeners.forEach(Runnable::run);
             });
         }
         if (context.connection() != null) {
@@ -256,6 +275,18 @@ final class EventDesk implements CalendarReader {
                     composition.members().forEach(member -> members.putIfAbsent(member.isin().toUpperCase(Locale.ROOT), member.name())));
         }
         return Collections.unmodifiableMap(members);
+    }
+
+    /** ISINs of the companies in an index; empty while only a few of many are known, which would say less than the countries they come from. */
+    private Set<String> members(String index) {
+        indexes.add(index);
+        return context.indices() == null ? Set.of() : context.indices().composition(index).filter(composition -> !composition.fragment()).stream()
+                .flatMap(composition -> composition.members().stream()).map(member -> member.isin().toUpperCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** Where each date belongs; the first question reads the lists of companies, so it belongs on a worker. */
+    @Override public CalendarScope scope() {
+        return scope;
     }
 
     /** ISIN and name of the members of leading indexes, in the order of the index lists; never blocks. */
@@ -365,7 +396,7 @@ final class EventDesk implements CalendarReader {
         return LocalDate.now(calendar.clock().withZone(GermanMoment.ZONE));
     }
 
-    /** Called on any thread when the own values changed or more is known about their next reports. */
+    /** Called on any thread when the own values changed, more is known about their next reports, or the members of an index came in. */
     AutoCloseable onOwnChange(Runnable listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);

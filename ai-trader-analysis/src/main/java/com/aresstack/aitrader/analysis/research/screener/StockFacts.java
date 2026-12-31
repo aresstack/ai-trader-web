@@ -242,6 +242,11 @@ public final class StockFacts {
         return base > 0 ? (close(back) / base - 1) * 100 : Double.NaN;
     }
 
+    /** How far the newest price is below the highest one of the last twelve months, in percent; NaN with too short a history. */
+    public double belowYearHigh() {
+        return value(Measure.FROM_YEAR_HIGH, 0);
+    }
+
     /** What this share alone can answer; comparisons and dates belong to {@link MarketFacts#value}. */
     double value(Measure measure, int back) {
         return switch (measure) {

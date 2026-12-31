@@ -1,5 +1,6 @@
 package demo.ui.fx.research.finder;
 
+import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
@@ -28,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** "Alle Kriterien" in the running program: the provider's own form, whose list is there without anybody asking for it. */
+/** The whole list in the running program: the provider's own form, whose list is there without anybody asking for it. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class CriteriaWindowTest extends FinderProgram {
     private Runnable back;
@@ -327,5 +328,100 @@ class CriteriaWindowTest extends FinderProgram {
         });
         await("the order window", () -> onFx(() -> labels(desk.stage().getScene().getRoot()).stream().anyMatch(label -> label.contains(hit.wkn()))));
         desk.shot("criteria-order.png");
+    }
+
+    // ── Every product can be found (ticket 631) ─────────────────
+
+    @Test void aNewWindowBeginsWithTheWholeListAndKeepsTheViewTheUserTurnsTo() throws Exception {
+        back.run();
+        try {
+            onFx(() -> {
+                assertFalse(shared().rehearsed());
+                return null;
+            });
+            suggestions(false);
+            String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
+            assertFalse(hits().isEmpty(), "every warrant on the share, whatever is expected of it");
+            // Whoever shows how the suggestions work finds them in front, and the user's own view is back afterwards.
+            Runnable lesson = onFx(() -> shared().rehearse(false));
+            await("the suggestions", () -> onFx(() -> view(panel) != null && criteria() == null));
+            onFx(() -> {
+                lesson.run();
+                return null;
+            });
+            await("the list", () -> onFx(() -> criteria() != null && view(panel) == null));
+        } finally {
+            suggestions(true);
+            back = onFx(() -> shared().rehearse(true));
+        }
+    }
+
+    /** A call of an issuer that runs for almost two years: no expectation of some weeks ever leads to it. */
+    private static DerivativeHit longRunning(Instrument share) throws Exception {
+        FittingProducts products = onFx(() -> shared().products());
+        for (char quarter : "FEDCBA98".toCharArray()) for (char level : "GHJKLM".toCharArray()) {
+            for (String issuer : List.of("MO", "MI")) for (char letter : "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray()) {
+                var found = products.numbered(com.aresstack.aitrader.domain.trading.InstrumentRef.ofWkn(issuer + letter + "C" + level + quarter, ""));
+                if (found.hit() != null && found.underlying() != null && found.underlying().wkn().equals(share.wkn())) return found.hit();
+            }
+        }
+        throw new AssertionError("no such call");
+    }
+
+    @Test void aProductIsFoundByItsNumberWhateverElseIsSet() throws Exception {
+        Instrument share = desk.instrument("DEMO-ARVX");
+        DerivativeHit wanted = longRunning(share);
+        openEverything(PanelKind.WARRANTS, "DEMO-ARVX");
+        List<DerivativeHit> all = hits();
+        choose("Vorauswahl", "Put");
+        await("only puts", () -> now(view -> view.shown() != null && !view.isBusy() && view.shown().query().values().getOrDefault("PRESELECTION", "").equals("PUT")));
+
+        write("WKN, ISIN", wanted.wkn().toLowerCase(java.util.Locale.ROOT));
+        await("the call", () -> now(view -> !view.isBusy() && view.shown() != null && view.shown().hits().size() == 1));
+        assertEquals(wanted.isin(), hits().getFirst().isin());
+        assertEquals(wanted.wkn(), set("WKN, ISIN"));
+        assertTrue(onFx(() -> field("Vorauswahl").getStyleClass().contains("aside")), "what does not count now steps back");
+        assertEquals(wanted, onFx(() -> criteria().hits().selected().orElseThrow()), "it can be opened and bought at once");
+        desk.shot("criteria-number.png");
+
+        write("WKN, ISIN", "abc");
+        assertTrue(onFx(() -> field("WKN, ISIN").getStyleClass().contains("refused")));
+        write("WKN, ISIN", "ZZZZZZ");
+        await("nothing", () -> now(view -> !view.isBusy() && labels(view).stream().anyMatch(text -> text.contains("„ZZZZZZ“ wurde nicht gefunden"))));
+        write("WKN, ISIN", "");
+        await("the puts again", () -> now(view -> !view.isBusy() && view.shown() != null && view.shown().hits().size() > 1));
+        assertEquals("PUT", sent("PRESELECTION"));
+        pressIn("criteria-reset");
+        await("everything", () -> now(view -> view.shown() != null && !view.isBusy() && view.shown().hits().equals(all)));
+    }
+
+    @Test void aStrikeBelongsToOneShareAndIsBackWithIt() throws Exception {
+        openEverything(PanelKind.WARRANTS, "DEMO-LMOD");
+        hits();
+        write("Basispreis", "100000");
+        await("nothing that dear", () -> now(view -> !view.isBusy() && view.shown() != null && view.shown().hits().isEmpty()));
+        assertTrue(such(view -> labels(view).stream().anyMatch(text -> text.contains("Basispreis ab 100000"))), "it says what limits the list: " + now(FinderProgram::labels));
+        desk.shot("criteria-nothing.png");
+
+        Instrument first = desk.instrument("DEMO-LMOD"), other = desk.instrument("DEMO-VTRY");
+        now(view -> {
+            view.follow(other);
+            return null;
+        });
+        await("the other share", () -> now(view -> !view.isBusy() && view.shown() != null && view.shown().query().values().get("UNDERLYING_NAME_SEARCH").equals(other.name())));
+        assertEquals("", set("Basispreis"));
+        assertFalse(hits().isEmpty());
+        now(view -> {
+            view.follow(first);
+            return null;
+        });
+        assertEquals("100000", set("Basispreis"));
+        await("still nothing", () -> now(view -> !view.isBusy() && view.shown() != null && view.shown().hits().isEmpty()));
+        onFx(() -> {
+            criteria().lookupAll(".button").stream().map(ButtonBase.class::cast).filter(button -> "Zurücksetzen".equals(button.getText())).findFirst().orElseThrow().fire();
+            return null;
+        });
+        await("everything", () -> now(view -> !view.isBusy() && view.shown() != null && !view.shown().hits().isEmpty()));
+        assertEquals("", set("Basispreis"));
     }
 }

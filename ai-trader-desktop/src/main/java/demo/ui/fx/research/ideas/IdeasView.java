@@ -436,8 +436,8 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     }
 
     /**
-     * Chooses an idea by its id, a position by its name, or whatever is about a share by its ISIN; an idea that is no longer on the
-     * board is found in the book. {@link IdeaTools#DEPOT} and an advisor choose the practice depot of that one.
+     * Chooses an idea by its id, a position by its name, or whatever is about a share by its ISIN, one without by the broker's id; an
+     * idea that is no longer on the board is found in the book. {@link IdeaTools#DEPOT} and an advisor choose the practice depot of that one.
      */
     private void choose(String idOrIsin) {
         if (idOrIsin.startsWith(IdeaTools.DEPOT)) {
@@ -448,7 +448,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         }
         looking = Optional.of(line -> line.key().equals("idea:" + idOrIsin) || line.key().equals("past:" + idOrIsin)
                 || line instanceof BoardLine.Held held && held.advice().position().label().equalsIgnoreCase(idOrIsin)
-                || line.security() != null && !line.security().isin().isEmpty() && line.security().isin().equalsIgnoreCase(idOrIsin));
+                || line.security() != null && line.security().key().equalsIgnoreCase(idOrIsin));
         mode.setWanted(Mode.IDEAS);
         read();
         if (ideas.board().idea(idOrIsin).isPresent()) return;

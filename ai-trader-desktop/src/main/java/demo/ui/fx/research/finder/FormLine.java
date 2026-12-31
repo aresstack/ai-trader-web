@@ -61,6 +61,20 @@ record FormLine(String name, List<FinderField> fields, boolean more) {
         return form.field(base + FinderField.TO + end).filter(other -> other.type() == field.type());
     }
 
+    /** Strikes, barriers and caps in the currency of the share; what is said in percent holds for every share. */
+    private static final Pattern LEVEL = Pattern.compile(".*(_ABS|LEVEL)(" + FinderField.FROM + "|" + FinderField.TO + ")?");
+
+    /** The values that hold for every share. */
+    static Map<String, String> withoutLevels(Map<String, String> values) {
+        Map<String, String> others = new LinkedHashMap<>(values);
+        others.keySet().removeIf(name -> LEVEL.matcher(name).matches());
+        return others;
+    }
+
+    boolean isLevel() {
+        return LEVEL.matcher(fields.getFirst().name()).matches();
+    }
+
     // ── What belongs together ───────────────────────────────────
 
     /** The choice a date stands beside: "3 Monate", "1 Jahr" or the date; empty when the date stands for itself. */

@@ -12,8 +12,10 @@ import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
+import java.util.ArrayDeque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
 
 /**
@@ -51,6 +53,8 @@ final class WatchArrivals {
     private final FxWorkspace workspace;
     private final Stars stars;
     private final Owner owner;
+    /** What was typed and is not on its list yet; the broker is asked about the first one. */
+    private final Queue<Runnable> typed = new ArrayDeque<>();
 
     WatchArrivals(FxWorkspace workspace, Stars stars, Owner owner) {
         this.workspace = workspace;
@@ -78,18 +82,26 @@ final class WatchArrivals {
     }
 
     /**
-     * What was typed joins the list.
+     * What was typed joins the list that was on screen then, behind everything that was typed before it, however long the broker
+     * takes for each.
      *
      * @param group the group it was typed for; null for behind everything else
      * @param done  told when it stands there or did not work
      */
     void typed(InstrumentTransfer value, String group, Runnable done) {
         String to = owner.list().id();
-        List<WatchlistEntry> there = there(value);
+        typed.add(() -> typed(value, to, group, done));
+        if (typed.size() == 1) typed.element().run();
+    }
+
+    private void typed(InstrumentTransfer value, String to, String group, Runnable done) {
+        List<WatchlistEntry> there = shows(to) ? there(value) : List.of();
         boolean known = group == null ? !there.isEmpty() : there.stream().anyMatch(entry -> entry.group().equals(group));
         add(List.of(value).iterator(), to, group == null || known ? null : WatchlistPlace.in(group), () -> {
             arrived(to, List.of(value), known);
             done.run();
+            typed.remove();
+            if (!typed.isEmpty()) typed.element().run();
         });
     }
 

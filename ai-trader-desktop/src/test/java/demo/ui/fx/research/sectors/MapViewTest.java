@@ -252,11 +252,19 @@ class MapViewTest {
         MapView view = view(folder);
         fx(() -> {
             view.look(new SectorDesk.Request(DemoMarkets.US, "ENERGY"));
-            assertEquals("ENERGY", view.zoom());
+            return null;
+        });
+        // The map may not hold every company yet; the wish is kept until its sector is there.
+        await("the sector that was asked for", () -> "ENERGY".equals(view.zoom()));
+        await("another sector", () -> view.map().tree().find("FINANCIALS").filter(row -> !row.stocks().isEmpty()).isPresent());
+        fx(() -> {
             // A share is shown within its sector.
             String share = view.map().tree().find("FINANCIALS").orElseThrow().stocks().getFirst().isin();
             view.look(new SectorDesk.Request(DemoMarkets.US, share));
-            assertEquals("FINANCIALS", view.zoom());
+            return null;
+        });
+        await("the sector of the share", () -> "FINANCIALS".equals(view.zoom()));
+        fx(() -> {
             view.look(new SectorDesk.Request(DemoMarkets.US, ""));
             assertNull(view.zoom());
             return null;

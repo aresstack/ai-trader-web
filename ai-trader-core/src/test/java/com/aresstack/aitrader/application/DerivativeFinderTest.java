@@ -82,7 +82,8 @@ class DerivativeFinderTest {
     @Test void findsAShareByItsNumbersAndOfSeveralCompaniesOnlyTheOneThatIsCalledExactlySo() {
         Map<String, List<FinderOption>> known = Map.of("DE000DEMOA10", List.of(new FinderOption("1", "Demo Industrie")),
                 "ARVENIX", List.of(new FinderOption("2", "Arvenix Holding"), new FinderOption("3", "Arvenix")),
-                "VELTRA", List.of(new FinderOption("4", "Veltra Energy"), new FinderOption("5", "Veltra Foods")));
+                "VELTRA", List.of(new FinderOption("4", "Veltra Energy"), new FinderOption("5", "Veltra Foods")),
+                "WIDEN POWER", List.of(new FinderOption("6", "Widen Power Corp. Registered Shares DL -,01"), new FinderOption("7", "Widen Power Partners")));
         DerivativeFinderPort port = new DerivativeFinderPort() {
             @Override public FinderForm form(FinderKind kind, String productType) {
                 throw new IllegalStateException("not asked");
@@ -102,6 +103,9 @@ class DerivativeFinderTest {
         assertTrue(finder.underlying(FinderKind.WARRANTS, share("US0000DEMO02", "DEMO02", "Veltra")).isEmpty(), "either of the two may be meant");
         assertEquals(2, finder.underlyings(FinderKind.WARRANTS, "Veltra").size(), "the user can choose");
         assertTrue(finder.underlying(FinderKind.WARRANTS, share("", "", "")).isEmpty());
+        // Without its numbers a company is known by its name, however its legal form is written.
+        assertEquals("6", finder.underlying(FinderKind.WARRANTS, share("US0000DEMO03", "DEMO03", "Widen Power Corporation")).orElseThrow().value());
+        assertEquals(2, finder.candidates(FinderKind.WARRANTS, share("", "", "Widen Power Corporation")).size());
     }
 
     private static Instrument share(String isin, String wkn, String name) {

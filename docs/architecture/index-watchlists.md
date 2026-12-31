@@ -17,7 +17,7 @@ Der Marktüberblick ist ohne manuelles Eintippen von Werten nutzbar: DAX, MDAX, 
 
 - Watchlist-Menü (…): "Index-Watchlist hinzufügen" mit DAX, MDAX, SDAX, TecDAX (erfasst die Mitglieder frisch beim Informer und legt die Liste an bzw. gleicht sie ab) und "Index-Watchlist aktualisieren" für die gewählte Index-Watchlist.
 - Statuszeile einer Index-Watchlist: Index und Stand der Mitgliederliste. Tooltip je Zeile: Indexmitgliedschaften des Werts.
-- Panel "Indizes": der Stern legt die Index-Watchlist an oder gleicht sie ab (gleiche Fachlogik).
+- [Marktübersicht](../oberflaeche/marktuebersicht.md): Der Stern am gewählten Index legt die Index-Watchlist an oder gleicht sie ab (gleiche Fachlogik).
 - `IndexWatchlistSupport.follow` gleicht Index-Watchlists nach jedem neuen Schnappschuss automatisch ab und holt nach dem Verbinden nach, was offline erhoben wurde.
 - Persistenz: `watchlists.xml` um optionale Schlüssel `list.N.index.*` und `list.N.entry.M.isin` erweitert; ältere Dateien werden unverändert gelesen.
 

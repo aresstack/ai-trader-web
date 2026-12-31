@@ -13,6 +13,7 @@ import javafx.util.Duration;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
@@ -28,6 +29,7 @@ final class CriteriaField extends TextField {
     private static final String REFUSED = "refused";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final Pattern WHOLE_DAY = Pattern.compile("(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4}|\\d{2})");
+    private static final Pattern CODE = Pattern.compile("[A-Z0-9]{6}|[A-Z]{2}[A-Z0-9]{9}\\d");
 
     private final UnaryOperator<String> reader;
     private final PauseTransition pause = new PauseTransition(DONE);
@@ -74,6 +76,15 @@ final class CriteriaField extends TextField {
 
     static CriteriaField word(String name) {
         return new CriteriaField(name, "", typed -> typed);
+    }
+
+    /** The WKN or ISIN of a product. */
+    static CriteriaField number(String name) {
+        return new CriteriaField(name, "", typed -> {
+            String code = typed.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+            if (!CODE.matcher(code).matches()) throw new IllegalArgumentException("Eine WKN hat 6 Zeichen, eine ISIN 12.");
+            return code;
+        });
     }
 
     private static LocalDate day(String typed, LocalDate today) {

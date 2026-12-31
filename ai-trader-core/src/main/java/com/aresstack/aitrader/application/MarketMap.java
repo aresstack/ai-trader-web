@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
@@ -29,10 +30,10 @@ import java.util.function.Function;
  *
  * <p>Where the data comes from: an index's regions, countries and sectors are the overview filters
  * Comdirect listed it under. Comdirect tags sector indexes (DAXsector, Dow Jones U.S. …) with no
- * region, so when at least {@value #DERIVED_SHARE_PERCENT} % of an index's collected members share
- * one country (or region), that country is added and the entry says it was derived. A company's
- * country is its ISIN country, its sectors are those of the sector indexes it belongs to; a company
- * in no sector index has no sector rather than a guessed one.
+ * region; where they are at home the {@link IndexGuide} says. For one it does not know, that country
+ * (or region) is added which at least {@value #DERIVED_SHARE_PERCENT} % of its collected members share,
+ * and the entry says it was derived. A company's country is its ISIN country, its sectors are those of
+ * the sector indexes it belongs to; a company in no sector index has no sector rather than a guessed one.
  */
 public final class MarketMap {
     static final int DERIVED_SHARE_PERCENT = 80;
@@ -116,6 +117,11 @@ public final class MarketMap {
             return Optional.ofNullable(composition);
         }
 
+        /** The name people know it by: "DAX" rather than "DAX Performance-Index". */
+        public String name() {
+            return IndexGuide.bundled().name(index);
+        }
+
         /** Countries if known, otherwise regions, for a compact column. */
         public String geography() {
             return String.join(", ", countries.isEmpty() ? regions : countries);
@@ -124,17 +130,15 @@ public final class MarketMap {
         /**
          * The index as a place other windows can be narrowed to: its country, else the countries its companies come
          * from, else those of its region; none for one of the whole world whose companies nobody lists.
-         *
-         * @param name the name people know it by, "DAX" rather than "DAX Performance-Index"
          */
-        public MarketScope.Place place(String name) {
+        public MarketScope.Place place() {
             Set<String> codes = new TreeSet<>();
             countries.forEach(country -> MarketGeography.countryNamed(country).ifPresent(known -> codes.add(known.code())));
             if (codes.isEmpty() && composition != null) {
                 composition.members().forEach(member -> MarketGeography.countryOfIsin(member.isin()).ifPresent(known -> codes.add(known.code())));
             }
             if (codes.isEmpty()) regions.forEach(region -> codes.addAll(MarketGeography.codes(region)));
-            return MarketScope.Place.index(index.isin(), name, codes);
+            return MarketScope.Place.index(index.isin(), name(), codes);
         }
     }
 
@@ -157,11 +161,13 @@ public final class MarketMap {
     private final IndexCatalog catalog;
     private final List<IndexEntry> entries;
     private final List<Company> companies;
+    private final Map<String, Company> byIsin = new HashMap<>();
 
     private MarketMap(IndexCatalog catalog, List<IndexEntry> entries, List<Company> companies) {
         this.catalog = catalog;
         this.entries = entries;
         this.companies = companies;
+        companies.forEach(company -> byIsin.put(company.isin(), company));
     }
 
     public static MarketMap empty() {
@@ -191,11 +197,16 @@ public final class MarketMap {
         List<Company> companies = new ArrayList<>();
         for (Map.Entry<String, String> name : names.entrySet()) {
             String isin = name.getKey();
-            companies.add(new Company(isin, name.getValue(), MarketGeography.countryOfIsin(isin).orElse(null),
+            companies.add(new Company(isin, name.getValue(), MarketGeography.countryOfIsin(isin).or(() -> home(memberships.get(isin))).orElse(null),
                     List.copyOf(sectors.get(isin)), List.copyOf(memberships.get(isin))));
         }
         companies.sort(Comparator.comparing(Company::name, GERMAN));
         return new MarketMap(catalog, List.copyOf(entries), List.copyOf(companies));
+    }
+
+    /** For a company whose ISIN names no country anybody knows: that of an index of a single country it is in. */
+    private static Optional<MarketGeography.Country> home(List<IndexEntry> memberships) {
+        return memberships.stream().filter(entry -> entry.countries().size() == 1).map(entry -> MarketGeography.countryNamed(entry.countries().getFirst())).flatMap(Optional::stream).findFirst();
     }
 
     private static IndexEntry entry(MarketIndex index, IndexComposition composition) {
@@ -203,6 +214,9 @@ public final class MarketMap {
         Set<String> countries = new LinkedHashSet<>();
         if (index.region() != null) classify(index.region(), regions, countries);
         for (String region : index.regions()) classify(region, regions, countries);
+        if (regions.isEmpty()) {
+            IndexGuide.bundled().about(index.isin()).flatMap(about -> about.heading().home()).ifPresent(home -> classify(home, regions, countries));
+        }
         boolean derived = false;
         if (countries.isEmpty() && composition != null && composition.members().size() >= DERIVED_MIN_MEMBERS) {
             List<MarketGeography.Country> memberCountries = composition.members().stream()
@@ -261,12 +275,19 @@ public final class MarketMap {
         return entries.stream().filter(entry -> entry.index().isin().equalsIgnoreCase(isin)).findFirst();
     }
 
+    /** A text looks for names, places and lines of business first; only when none has it, for what an index is about. */
     public List<IndexEntry> indexes(Filter filter) {
-        return entries.stream().filter(entry -> matches(entry, filter)).toList();
+        List<IndexEntry> found = entries.stream().filter(entry -> matches(entry, filter)).toList();
+        return !found.isEmpty() || filter.text() == null ? found : entries.stream().filter(entry -> allowed(entry, filter)
+                && containsAll(IndexGuide.bundled().meaning(entry.index().isin()), filter.text())).toList();
     }
 
     public List<Company> companies() {
         return companies;
+    }
+
+    public Optional<Company> company(String isin) {
+        return isin == null ? Optional.empty() : Optional.ofNullable(byIsin.get(isin.toUpperCase(Locale.ROOT)));
     }
 
     public List<Company> companies(Filter filter) {
@@ -371,12 +392,16 @@ public final class MarketMap {
         return groups;
     }
 
-    private static boolean matches(IndexEntry entry, Filter filter) {
+    /** Whether everything but the text of the filter allows the index. */
+    private static boolean allowed(IndexEntry entry, Filter filter) {
         // The index whose companies are meant stays in the list, among all the others.
-        boolean chosen = filter.index().filter(place -> place.index().equalsIgnoreCase(entry.index().isin())).isPresent();
-        if (!chosen && !matchesChoice(entry, filter)) return false;
+        return filter.index().filter(place -> place.index().equalsIgnoreCase(entry.index().isin())).isPresent() || matchesChoice(entry, filter);
+    }
+
+    private static boolean matches(IndexEntry entry, Filter filter) {
+        if (!allowed(entry, filter)) return false;
         if (filter.text() == null) return true;
-        StringBuilder haystack = new StringBuilder(entry.index().name()).append(' ').append(entry.index().isin());
+        StringBuilder haystack = new StringBuilder(entry.index().name()).append(' ').append(entry.name()).append(' ').append(entry.index().isin());
         entry.regions().forEach(value -> haystack.append(' ').append(value));
         entry.countries().forEach(value -> haystack.append(' ').append(value));
         entry.sectors().forEach(value -> haystack.append(' ').append(value));

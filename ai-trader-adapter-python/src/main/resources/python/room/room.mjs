@@ -33,7 +33,10 @@ function receive(message) {
     if (message.kind === 'ready') {
         state = 'ready';
     } else if (message.kind === 'began') {
-        if (current && current.id === message.id) current.running = true;
+        if (current && current.id === message.id) {
+            current.running = true;
+            if (current.asked) interrupt[0] = 2;
+        }
     } else if (message.kind === 'done') {
         if (current && current.id === message.id) finish(message.result);
     } else if (message.kind === 'broken') {
@@ -62,12 +65,15 @@ function finish(result) {
     current = null;
 }
 
-/** Ends the running script on the user's wish, as gently as the time limit does. */
+/**
+ * Ends the script on the user's wish, as gently as the time limit does. While it still waits for a package, the wish
+ * waits with it: it would only hit the fetching of the package, and the script would run on.
+ */
 function stop() {
     if (current && !current.asked) {
         current.asked = true;
         current.limit = current.spent;
-        interrupt[0] = 2;
+        if (current.running) interrupt[0] = 2;
     }
 }
 

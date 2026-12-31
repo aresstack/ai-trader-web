@@ -18,28 +18,28 @@ import java.util.List;
 import java.util.Optional;
 
 /** Invented values for the tests of this package. */
-final class Watching {
-    static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+public final class Watching {
+    public static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     /** Wednesday evening in Berlin, New York trades. */
-    static final ZonedDateTime EVENING = ZonedDateTime.of(2026, 12, 16, 18, 30, 0, 0, BERLIN);
-    static final LocalDate TODAY = EVENING.toLocalDate();
-    static final String ISIN = "US0000DEMO10";
-    static final Listing NEW_YORK = new Listing(new ListingId("DEMO.NNM"), "DEMO", "NNM", "Nasdaq", "USD", null);
-    static final WatchlistEntry ENTRY = new WatchlistEntry("Demo Corp", NEW_YORK, "", ISIN, "DEMO10");
+    public static final ZonedDateTime EVENING = ZonedDateTime.of(2026, 12, 16, 18, 30, 0, 0, BERLIN);
+    public static final LocalDate TODAY = EVENING.toLocalDate();
+    public static final String ISIN = "US0000DEMO10";
+    public static final Listing NEW_YORK = new Listing(new ListingId("DEMO.NNM"), "DEMO", "NNM", "Nasdaq", "USD", null);
+    public static final WatchlistEntry ENTRY = new WatchlistEntry("Demo Corp", NEW_YORK, "", ISIN, "DEMO10");
 
     private Watching() {
     }
 
-    static BigDecimal d(String value) {
+    public static BigDecimal d(String value) {
         return new BigDecimal(value);
     }
 
     /** A price of the running session. */
-    static MarketDataSnapshot price(String last, String before) {
+    public static MarketDataSnapshot price(String last, String before) {
         return price(last, before, last, last, null, EVENING.toInstant());
     }
 
-    static MarketDataSnapshot price(String last, String before, String low, String high, String volume, Instant time) {
+    public static MarketDataSnapshot price(String last, String before, String low, String high, String volume, Instant time) {
         return new MarketDataSnapshot(NEW_YORK, "realtime", Optional.of(new Quote(d(last), null, time)), null, null,
                 Optional.of(d(before)), null, Optional.of(d(high)), Optional.of(d(low)),
                 volume == null ? Optional.empty() : Optional.of(d(volume)), time);
@@ -62,11 +62,11 @@ final class Watching {
         return bars;
     }
 
-    static WatchFigures figures(LocalDate last) {
+    public static WatchFigures figures(LocalDate last) {
         return WatchFigures.of(bars(last), List.of(), EVENING.toInstant()).orElseThrow();
     }
 
-    static Watched watched(MarketDataSnapshot price) {
+    public static Watched watched(MarketDataSnapshot price) {
         return new Watched(ENTRY, price, figures(TODAY.minusDays(1)), null, List.of(), EVENING);
     }
 

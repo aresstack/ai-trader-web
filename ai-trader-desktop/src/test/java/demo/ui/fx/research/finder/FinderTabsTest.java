@@ -98,7 +98,7 @@ class FinderTabsTest extends FinderProgram {
     @Test void everyTabHasCriteriaOfItsOwn() throws Exception {
         String panel = open(PanelKind.CERTIFICATES, desk.instrument(SHARE));
         found(panel);
-        everything(panel);
+        turnTo(ViewBox.View.LIST);
         await("the form", () -> onFx(() -> filled(panel)));
         CriteriaView first = onFx(() -> criteria(panel));
         String kind = onFx(() -> type(panel).getValue().label());
@@ -115,11 +115,11 @@ class FinderTabsTest extends FinderProgram {
         assertEquals(kind, onFx(() -> type(panel).getValue().label()));
 
         // The one behind may show the search while this one shows the form.
-        everything(panel);
+        turnTo(ViewBox.View.SUGGESTIONS);
         await("the search", () -> onFx(() -> view(panel) != null && view(panel).getScene() != null));
         click(panel, "#tab-" + shown(panel).tabs().getLast().id());
         await("still the form there", () -> onFx(() -> criteria(panel) != null));
-        everything(panel);
+        turnTo(ViewBox.View.SUGGESTIONS);
         await("the search again", () -> onFx(() -> view(panel) != null));
     }
 
@@ -181,7 +181,7 @@ class FinderTabsTest extends FinderProgram {
     }
 
     private static CriteriaView criteria(String panel) {
-        return (CriteriaView) tabs(panel).getParent().lookup(".criteria");
+        return (CriteriaView) tabs(panel).getParent().getParent().lookup(".criteria");
     }
 
     /** Whether the tab in front shows the form with the hits below it. */
@@ -229,9 +229,9 @@ class FinderTabsTest extends FinderProgram {
         });
     }
 
-    private static void everything(String panel) throws Exception {
+    private static void turnTo(ViewBox.View view) throws Exception {
         onFx(() -> {
-            ((ButtonBase) desk.stage().getScene().getRoot().lookup("#finder-all-criteria")).fire();
+            ((ViewBox) desk.stage().getScene().getRoot().lookup("#finder-shows")).setValue(view);
             return null;
         });
     }
