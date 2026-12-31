@@ -153,6 +153,7 @@ final class LessonStage {
         borrow();
         own = perspective;
         comeBack();
+        back();
     }
 
     /** What is said in the product search belongs to the whole program. A lesson begins it anew and leaves the user's own alone. */
