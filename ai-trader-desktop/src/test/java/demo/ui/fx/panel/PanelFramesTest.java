@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PanelFramesTest {
     @Test void nothingAWindowSaysIsLostInItsFrame() {
         assertEquals(Set.of(), missing(ListPanelFrame.class, List.of()));
-        // Whether the last state may stay on screen and whether the window asks for a security, only the frame itself wants to know: it covers the window otherwise.
-        assertEquals(Set.of(), missing(InstrumentPanelFrame.class, List.of("asksForInstrument", "showsLastState")));
+        // Only the frame itself asks whether the last state may stay on screen and who asks for a security: it covers the window otherwise.
+        assertEquals(Set.of(), missing(InstrumentPanelFrame.class, List.of("showsLastState", "asksForInstrument")));
     }
 
     private static Set<String> missing(Class<?> frame, List<String> withoutUse) {

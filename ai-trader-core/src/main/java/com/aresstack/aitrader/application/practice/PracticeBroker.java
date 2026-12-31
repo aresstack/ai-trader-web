@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.practice;
 import com.aresstack.aitrader.application.port.AccountDataPort;
 import com.aresstack.aitrader.application.port.OrderTradingPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.trading.cost.OrderOutlook;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
@@ -26,6 +27,7 @@ import com.aresstack.aitrader.domain.practice.PracticeInstrument;
 import com.aresstack.aitrader.domain.practice.PracticeLedger;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import com.aresstack.aitrader.domain.practice.PracticeSettings;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
@@ -593,12 +595,12 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
             BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
             List<PracticeCheck.Replaced> replaced = book.givingUp(PracticeOrder.Terms.of(draft));
             if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced,
-                    refusal);
+                    refusal, OrderOutlook.UNKNOWN);
             Optional<PracticeCheck.Costs> costs = book.most(PracticeOrder.Terms.of(draft), instrument, expected.price(), priceOf(now), clock.instant(), pricing)
                     .map(charge -> new PracticeCheck.Costs(charge.value(), charge.fee(), charge.assumed(), expected.price(), instrument.currency(),
                             expected.basis()));
             return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.",
-                    replaced, refusal);
+                    replaced, refusal, book.outlook(draft, exit, instrument, priceOf(now), clock.instant(), pricing));
         }
     }
 
@@ -619,6 +621,30 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         synchronized (this) {
             return book(account).affordable(PracticeOrder.Terms.of(order), instrument, expected.price(), priceOf(present(quote, order.side())), amount,
                     clock.instant(), pricing);
+        }
+    }
+
+    /**
+     * How many pieces of a purchase suit the user: sold at the stop they lose no more than one trade may lose, they tie up no
+     * more than one trade may tie up, and the free money is enough for them. Asks the market, so it is not for the UI thread.
+     *
+     * @param purchase the order as it stands, over any number of pieces
+     * @return empty without a price or an exchange rate
+     * @throws OrderRejectedException when the stop does not lie below the price of the purchase
+     */
+    public Optional<PracticeSize> suiting(AccountId account, OrderDraft purchase, BigDecimal stop, TraderProfile limits) {
+        PracticeMarket source = ready(account);
+        Listing listing = purchase.listing();
+        PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
+        readRate(source, instrument.currency(), clock.instant());
+        QuoteSnapshot quote = quote(source, listing);
+        BigDecimal market = priceOf(present(quote, purchase.side())), price = priceOf(expected(quote, purchase));
+        PracticeOrder.Terms terms = PracticeOrder.Terms.of(purchase);
+        new PracticeExit(stop, null).around(terms, market);
+        if (price == null) return Optional.empty();
+        synchronized (this) {
+            return book(account).suiting(terms, instrument, price, terms.conditions().entry(market), market, stop, limits.lossPerTrade().amount(),
+                    limits.stakePerTrade().amount(), clock.instant(), pricing);
         }
     }
 

@@ -14,7 +14,7 @@
     {"say": "Nach einem langen Fall ist ein Tag mit riesigem Volumen besonders spannend. Dann geben oft die Letzten auf, und jemand anderes nimmt ihnen die Stücke ab.", "picture": "volumen.svg"},
     {"say": "Das kann der Boden sein, muss es aber nicht. Der Kurs muss danach auch wirklich aufhören zu fallen."},
     {"ask": "Riesiges Volumen, der Kurs schließt am Tageshoch, vorher ging es wochenlang bergab. Was denkst du?", "choices": ["Interessant, ich beobachte die nächsten Tage", "Sofort alles kaufen", "Uninteressant, die Aktie ist ja gefallen"], "right": 0, "because": ["Sehr gut. Erst wenn das Tief hält, wird aus dem Hinweis eine Idee.", "Vielleicht klappt es. Vielleicht war es auch nur eine Pause auf dem Weg nach unten.", "Gerade nach einem Fall lohnt sich der Blick aufs Volumen."]},
-    {"say": "Es gibt auch Tage mit viel Umsatz ohne jede Nachricht. An den großen Verfallstagen im März, Juni, September und Dezember zum Beispiel, da laufen Optionen und Terminkontrakte aus."},
+    {"say": "Es gibt auch Tage mit viel Volumen ohne jede Nachricht. An den großen Verfallstagen im März, Juni, September und Dezember zum Beispiel, da laufen Optionen und Terminkontrakte aus."},
     {"say": "Hier siehst du jeden einzelnen Umsatz mit Uhrzeit und Stückzahl. Unten kannst du nur die großen stehen lassen.", "do": [{"open": {"window": "time_and_sales"}}, {"point": {"window": "time_and_sales", "target": "Welche Umsätze"}}]},
     {"task": "Jetzt du: Blende das Volumen in einem Chart ein. Such danach den höchsten Balken und die Nachricht zu diesem Tag.", "until": {"indicator": {"name": "volume"}}, "hint": "Oben rechts im Chart sind drei kleine Zeichen, das rechte öffnet die Indikatoren. Dort steht auch das Volumen."}
   ],
