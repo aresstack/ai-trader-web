@@ -72,14 +72,21 @@ final class NamedLists {
         return exact.isPresent() || plain.isEmpty() ? exact : all.stream().filter(list -> plain(list.name()).equals(plain)).findFirst();
     }
 
-    /** Lists whose names have something in common with the words. */
+    /** The lists whose names have most in common with the words; empty when none has anything. */
     List<NamedList> like(String words) {
-        String plain = plain(words);
-        if (plain.length() < TELLING) return List.of();
-        return all.stream().filter(list -> {
-            String name = plain(list.name());
-            return name.length() >= TELLING && (name.contains(plain) || plain.contains(name));
-        }).toList();
+        List<String> asked = telling(words);
+        int most = all.stream().mapToInt(list -> common(asked, telling(list.name()))).max().orElse(0);
+        return most == 0 ? List.of() : all.stream().filter(list -> common(asked, telling(list.name())) == most).toList();
+    }
+
+    /** A word both have counts double, one that is a part of the other's once: "Techwerte" and "Tech". */
+    private static int common(List<String> asked, List<String> name) {
+        int common = 0;
+        for (String word : name) {
+            if (asked.contains(word)) common += 2;
+            else if (word.length() >= TELLING && asked.stream().anyMatch(other -> other.length() >= TELLING && (other.contains(word) || word.contains(other)))) common++;
+        }
+        return common;
     }
 
     /** @throws IllegalArgumentException in words for the advisor when there is none or several fit */

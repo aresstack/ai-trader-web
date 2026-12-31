@@ -121,7 +121,8 @@ public final class WatchTools {
                         + "schickst du gleich noch einmal mit der ISIN des richtigen. Was er dir zu einem Wert sagt, schreibst du mit watchlist_note in seinen Worten auf, mit "
                         + "dictated=true. Eigene Gedanken lässt du ohne dictated, dann stehen sie unter deinem Namen. Einen Wunschkurs trägst du nur ein, wenn er ihn nennt.",
                 "watchlist", "merkliste", "beobachtungsliste", "=beobachte", "=beobachten", "meine werte", "meinen werten", "meiner werte", "wunschkurs", "notier", "notiz",
-                "neue liste", "eine liste", "liste mit", "die liste", "der liste", "meine liste", "meiner liste", "günstig geworden", "billig geworden"));
+                "neue liste", "eine liste", "liste mit", "die liste", "der liste", "meine liste", "meiner liste", "günstig geworden", "günstiger geworden", "billig geworden",
+                "billiger geworden"));
         toolbox.register(new DeskTool("watchlist_read",
                 "What is on the user's watchlists and what is going on there: price and change, why a value deserves a look today, the last four weeks, high and low of the year, "
                         + "next report, the user's notes and wish prices. Use it for 'what is going on with my values?', 'which of them has become cheap?' and before you say "
@@ -136,7 +137,8 @@ public final class WatchTools {
                 "Put values on a watchlist, one or many, and make a new list for them where the name is new. When the user asks for a list of something, e.g. the ten largest chip "
                         + "makers, name the companies yourself. The answer says what stands there now, what stood there before and what was in doubt or not found; only say what it "
                         + "says. The user can take it back with one click.",
-                List.of(text("values", "Names, WKN, ISIN or US symbols, separated by commas or line breaks, at most " + ADDED + ". Left out only for a new, empty list.", false),
+                List.of(text("values", "Names, WKN, ISIN or US symbols, separated by commas or line breaks, at most " + ADDED + ". The name is enough; give a number only when you have "
+                                + "read it here, never from memory. A line that ends with a colon names the group of the lines below it. Left out only for a new, empty list.", false),
                         text("list", "Name of the list. A name there is none with makes a new list. The list the user's star means when left out.", false),
                         text("group", "A group on the list they go into, made when it is new.", false),
                         flag("new_list", "true makes a new list even though another one is called something similar.")),
@@ -326,7 +328,7 @@ public final class WatchTools {
 
     /** What an advisor has named; some write a list the way programs do. */
     private static List<WrittenValue> values(String text, int most) {
-        List<WrittenValue> values = ValueText.read(text.replaceAll("^\\s*\\[|]\\s*$", "").replace("\"", "")).values();
+        List<WrittenValue> values = ValueText.each(text.replaceAll("^\\s*\\[|]\\s*$", "").replace("\"", "")).values();
         if (values.isEmpty()) throw new IllegalArgumentException("In „" + text + "“ steht kein Wertpapier. Nenn Namen, WKN oder ISIN, durch Kommas getrennt.");
         if (values.size() > most) throw new IllegalArgumentException("Mehr als " + most + " auf einmal gehen nicht, das sind " + values.size() + ". Ruf das Werkzeug mehrmals auf.");
         return values;
@@ -351,7 +353,7 @@ public final class WatchTools {
             many.read(new ValueText.Content(values, 0));
             await(many, turns);
             // Whoever adds a value for somebody else has to be sure which one it is.
-            for (ManyValues.Value value : many.values()) if (value.state() == ManyValues.State.DOUBTFUL) many.want(value, false);
+            for (ManyValues.Value value : many.values()) if (doubtful(value)) many.want(value, false);
             List<WatchlistEntry> joining = many.joining(arguments.has("group") ? arguments.text("group") : null);
             if (!joining.isEmpty()) {
                 if (target == null) make(name, joining);
@@ -359,6 +361,15 @@ public final class WatchTools {
             }
             return result(many, target == null ? "„" + name + "“" : target.quoted(), target == null, joining);
         }
+    }
+
+    /** Models remember names better than numbers: a number that belongs to somebody else than the name beside it may be made up. */
+    private static boolean doubtful(ManyValues.Value value) {
+        WrittenValue written = value.written();
+        boolean both = !written.name().isEmpty() && !(written.isin().isEmpty() && written.wkn().isEmpty());
+        return value.state() == ManyValues.State.DOUBTFUL || both && value.state() == ManyValues.State.FOUND
+                && value.chosen().stream().noneMatch(found -> SearchText.related(written.name(), found.name()))
+                && value.entry().stream().noneMatch(entry -> SearchText.related(written.name(), entry.instrumentName()));
     }
 
     private void make(String name, List<WatchlistEntry> entries) {
@@ -412,7 +423,7 @@ public final class WatchTools {
                 : "Neu auf " + list + ": ") + names(joined.stream().map(WatchReport::name).toList()) + ". Der Nutzer kann das mit „Rückgängig“ zurücknehmen.");
         List<ManyValues.Value> there = of(many, value -> value.standing() == ManyValues.Standing.ON_THE_LIST);
         if (!there.isEmpty()) lines.add((there.size() == 1 ? "Stand schon darauf: " : "Standen schon darauf: ") + names(there.stream().map(value -> WatchReport.name(value.entry().orElseThrow())).toList()) + ".");
-        List<ManyValues.Value> doubtful = of(many, value -> value.state() == ManyValues.State.DOUBTFUL && value.standing() == ManyValues.Standing.NEW);
+        List<ManyValues.Value> doubtful = of(many, value -> doubtful(value) && value.standing() == ManyValues.Standing.NEW);
         if (!doubtful.isEmpty()) {
             lines.add("Nicht eindeutig und deshalb nicht aufgenommen:");
             for (ManyValues.Value value : doubtful) lines.add("- „" + value.written().text() + "“: " + candidates(value.hits()));
@@ -489,22 +500,30 @@ public final class WatchTools {
         WatchlistEntry entry = meant.entry();
         Watched value = world.look(List.of(entry)).getFirst();
         List<String> said = new ArrayList<>();
+        List<Written> written = new ArrayList<>();
         // The price first: it is the part that can be refused.
-        if (wished || alarmed) said.add(wish(value, arguments));
-        if (noted) said.add(note(value, arguments.text("note"), arguments.flag("dictated")));
+        if (wished || alarmed) said.add(wish(value, arguments, written));
+        if (noted) said.add(note(value, arguments.text("note"), arguments.flag("dictated"), written));
+        if (!written.isEmpty()) {
+            world.offerBack(value, written.size() == 1 ? written.getFirst().done() : "Notiz und Wunschkurs eingetragen", () -> written.forEach(each -> each.back().run()));
+        }
         if (lists.own().stream().noneMatch(list -> list.holds(entry))) said.add("Der Wert steht auf keiner Liste des Nutzers. Was notiert ist, steht im Aktienüberblick; beobachten lässt er sich mit watchlist_add.");
         return String.join("\n", said);
     }
 
-    private String note(Watched value, String text, boolean dictated) {
+    /** Something the user can take back, and what it is called on the card that offers it. */
+    private record Written(String done, Runnable back) {
+    }
+
+    private String note(Watched value, String text, boolean dictated, List<Written> written) {
         String author = dictated ? SecurityNote.USER : AdvisorTelling.speaker();
         SecurityNotes notes = world.notes();
         SecurityNote note = notes.add(value.key(), value.entry().instrumentName(), author, text).orElseThrow(() -> new IllegalArgumentException("Eine leere Notiz lässt sich nicht aufschreiben."));
-        world.offerBack(value, dictated ? "Notiz eingetragen" : "Notiz von " + author, () -> notes.delete(note.id()));
+        written.add(new Written(dictated ? "Notiz eingetragen" : "Notiz von " + author, () -> notes.delete(note.id())));
         return "Aufgeschrieben bei " + WatchReport.name(value.entry()) + (dictated ? " als Notiz des Nutzers" : " als Notiz von " + author) + ": „" + note.text() + "“";
     }
 
-    private String wish(Watched value, ToolArguments arguments) {
+    private String wish(Watched value, ToolArguments arguments, List<Written> written) {
         PersonalBook book = world.book();
         Personal before = book.of(value.entry());
         String who = WatchReport.name(value.entry());
@@ -517,13 +536,13 @@ public final class WatchTools {
         if (alarm && !book.alarming()) throw new IllegalArgumentException("Alarme gibt es in diesem Programm gerade nicht.");
         WishPrice wish = price == null ? before.wish() : price.signum() == 0 ? null : book.wish(value, price);
         if (wish == null && before.wish() == null) return "Bei " + who + " stand kein Wunschkurs.";
-        Runnable back = book.write(value, before.note(), wish, alarm);
+        Runnable back = book.writeWish(value, wish, alarm);
         if (wish == null) {
-            world.offerBack(value, "Wunschkurs gelöscht", back);
+            written.add(new Written("Wunschkurs gelöscht", back));
             return "Der Wunschkurs von " + before.wish().text() + " bei " + who + " ist gelöscht.";
         }
         // An alarm that was set tells the user itself, with a way back.
-        if (!alarm || before.alarm()) world.offerBack(value, "Wunschkurs " + wish.text(), back);
+        if (!alarm || before.alarm()) written.add(new Written("Wunschkurs " + wish.text(), back));
         WishWay way = value.noted(book.of(value.entry())).wish().orElseThrow();
         boolean changed = !wish.equals(before.wish());
         List<String> said = new ArrayList<>();

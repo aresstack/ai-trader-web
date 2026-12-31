@@ -89,18 +89,27 @@ public final class PersonalBook {
     public Runnable write(Watched value, String note, WishPrice wish, boolean alarm) {
         String key = value.key();
         SecurityNote noted = own(key).orElse(null);
-        WishPrice wished = wishes.of(key).orElse(null);
-        boolean rang = alarms != null && alarms.on(key);
-
         if (noted != null) notes.change(noted.id(), note);
         else notes.add(key, value.entry().instrumentName(), SecurityNote.USER, note);
-        keep(value, wish, alarm);
+        Runnable wished = writeWish(value, wish, alarm);
         return () -> {
             if (noted == null) own(key).ifPresent(written -> notes.delete(written.id()));
             else if (notes.of(key).stream().anyMatch(left -> left.id().equals(noted.id()))) notes.change(noted.id(), noted.text());
             else notes.restore(noted);
-            keep(value, wished, rang);
+            wished.run();
         };
+    }
+
+    /**
+     * Writes down only the price the user waits for; the notes stay as they are.
+     *
+     * @return takes it back, whatever was noted down meanwhile
+     */
+    public Runnable writeWish(Watched value, WishPrice wish, boolean alarm) {
+        WishPrice before = wishes.of(value.key()).orElse(null);
+        boolean rang = alarms != null && alarms.on(value.key());
+        keep(value, wish, alarm);
+        return () -> keep(value, before, rang);
     }
 
     private void keep(Watched value, WishPrice wish, boolean alarm) {
