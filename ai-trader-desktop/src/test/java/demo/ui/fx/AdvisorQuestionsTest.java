@@ -84,6 +84,12 @@ class AdvisorQuestionsTest {
             Was ist der Unterschied zwischen den beiden ETFs? → etf
             Ich möchte jeden Monat etwas in einen Fonds stecken, welcher passt? → etf
             Wie kann ich mein Geld anlegen, ohne ständig hinzuschauen? → etf
+            Was steht auf meiner Watchlist? → watchlist
+            Was ist bei meinen Werten los? → watchlist
+            Welcher davon ist günstig geworden? → watchlist, pullback
+            Nimm SAP in meine Watchlist auf. → watchlist
+            Leg eine Liste mit den zehn größten Chipherstellern an. → watchlist
+            Notier dir bei SAP, dass ich die Zahlen abwarte. → watchlist
             Halt mich über Siemens auf dem Laufenden. → news
             Wer beliefert Apple? → insight
             Kann ich das mit Spielgeld ausprobieren? → practice

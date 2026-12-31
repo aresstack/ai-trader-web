@@ -1,6 +1,5 @@
 package demo.ui.fx.watchlist;
 
-import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.watchlist.Personal;
 import com.aresstack.aitrader.application.watchlist.PersonalBook;
 import com.aresstack.aitrader.application.watchlist.Watched;
@@ -8,7 +7,6 @@ import com.aresstack.aitrader.application.watchlist.WishPrice;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import demo.ui.fx.dnd.InstrumentTransfer;
-import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -163,7 +161,10 @@ final class WatchNotes {
         write(() -> {
             Runnable back = book().write(value, now.note(), now.wish(), now.alarm());
             boolean noted = !before.note().isEmpty() && now.note().isEmpty(), wished = before.wish() != null && now.wish() == null;
-            if (noted || wished) offerBack(value, noted && wished ? "Notiz und Wunschkurs gelöscht" : noted ? "Notiz gelöscht" : "Wunschkurs gelöscht", back);
+            if (noted || wished) {
+                desk.offerBack(value, noted && wished ? "Notiz und Wunschkurs gelöscht" : noted ? "Notiz gelöscht" : "Wunschkurs gelöscht",
+                        () -> Platform.runLater(() -> write(back)));
+            }
         });
     }
 
@@ -175,11 +176,5 @@ final class WatchNotes {
                 Platform.runLater(() -> notice.accept(Objects.requireNonNullElse(failure.getMessage(), "Die Notiz ließ sich nicht speichern.")));
             }
         }, context.worker());
-    }
-
-    private void offerBack(Watched value, String gone, Runnable back) {
-        context.research().find(NoticeCenter.class).ifPresent(cards -> cards.mention(new Notice("watch-note-" + value.key(), Notice.Kind.INFO, gone,
-                value.entry().instrumentName(), value.instrument(), desk.now().toInstant(), null)
-                .offering(Notice.Action.of("Rückgängig", () -> Platform.runLater(() -> write(back)))), false));
     }
 }
