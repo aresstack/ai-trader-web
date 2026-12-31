@@ -143,7 +143,10 @@ context.research().find(FinderDesk.class).ifPresent(desk -> desk.open(
 
 `open(request)` sucht nach dieser Aktie, Erwartung, Produktart und in diesen Grenzen: endet nach diesem Tag, höchstens dieser
 Hebel, mindestens so weit weg von der Schwelle. Ist das Fenster offen, bekommt die Suche dort einen eigenen Reiter, sonst geht
-es auf. `open(request, schein)` sucht Nachfolger für einen Schein. Die
+es auf. `open(request, schein)` sucht Nachfolger für einen Schein: Er
+steht als erste Zeile in der Liste („Bisher: Call 70 bis 20.03.26“), gerechnet mit
+derselben Erwartung und demselben Einsatz wie die anderen, und bleibt dort, wie
+auch immer sortiert ist. Solange sein Kurs unterwegs ist, ist die Zeile leer. Die
 Grenzen stehen als kleine Marke in der Leiste; ein Klick darauf zeigt wieder alles. Auf dem JavaFX-Thread aufrufen.
 
 Wer nur die Papiere braucht und kein Fenster, fragt den Dienst dahinter: `context.research().find(FittingProducts.class)`,
