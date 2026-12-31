@@ -214,7 +214,9 @@ public final class AiTraderApplication extends Application {
         String formerVenue = SelectionDefaults.formerPreferredExchange();
         var defaults = new com.aresstack.aitrader.application.defaults.Defaults(
                 new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json"), formerVenue),
-                com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults("FRA").withPreferredExchange(formerVenue));
+                com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults("FRA").withPreferredExchange(formerVenue),
+                new com.aresstack.aitrader.application.venue.LiquidVenues((listing, request) -> overview.history(listing, request).candles(),
+                        overview::marketData, practiceClock));
         ListingPreference preference = defaults;
         // The former indicator profiles are read once and go on as templates that hold the indicators alone.
         var chartTemplates = new com.aresstack.aitrader.application.chart.template.ChartTemplates(

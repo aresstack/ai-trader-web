@@ -271,7 +271,7 @@ Nullen und Prüfziffer. Der Platz ist immer 6 Zeichen breit, damit sich dahinter
 Kopieren zählt die volle ISIN. Ruht die Maus auf dem Kürzel, zeigt `InstrumentCard` Name, Art, WKN und ISIN, bei einem Schein auch
 Basiswert, Basispreis und Laufzeit (`ProductText`).
 
-**Schein und Aktie.** Ist ein Schein gewählt, zeigen Fenster über das Unternehmen und der Chart die Aktie dahinter. Das Instrument des
+**Schein und Aktie.** Ist ein Schein gewählt, zeigen Fenster über das Unternehmen die Aktie dahinter; der Chart zeigt den Schein und auf Knopfdruck die Aktie. Das Instrument des
 Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fensters steht, was es zeigt. Siehe
 [Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
 

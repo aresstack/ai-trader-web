@@ -87,8 +87,10 @@ class ShownInstrumentTest {
         return new Instrument(id, name, "", "EUR", "", "", null, List.of("X"), "", type, "");
     }
 
+    /** A chart that the user has changed to the share. */
     private static PanelState window(PanelKind kind) {
-        return new PanelState("w", kind, null, null, 0, 0, false);
+        PanelState state = new PanelState("w", kind, null, null, 0, 0, false);
+        return kind == PanelKind.CHART ? state.withSettings(ChartSettings.defaults().withProductPrices(false)) : state;
     }
 
     private static Selection chosen(Instrument instrument) {
@@ -203,6 +205,19 @@ class ShownInstrumentTest {
             return null;
         });
         assertEquals(List.of("-", "S"), given);
+        chart.close();
+    }
+
+    @Test void aNewChartShowsTheProductThatWasChosen() throws Exception {
+        links.known.put("C", on(CALL, SHARE));
+        ShownInstrument chart = new ShownInstrument(new PanelState("w", PanelKind.CHART, null, null, 0, 0, false), links,
+                content -> given.add(content.instrument().id() + "@" + content.listing().exchangeId()), () -> { });
+        onFx(() -> {
+            chart.choose(chosen(CALL));
+            assertTrue(chart.product(), "the button leads to the share");
+            return null;
+        });
+        assertEquals(List.of("C@X"), given);
         chart.close();
     }
 

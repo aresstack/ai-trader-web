@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.chart.CandleChart;
@@ -98,6 +99,40 @@ class ProductChartTest {
             item.fire();
             return null;
         });
+    }
+
+    private static HistoricalChartView view(Node node) {
+        for (Node parent = chart(node); parent != null; parent = parent.getParent()) if (parent instanceof HistoricalChartView view) return view;
+        return null;
+    }
+
+    private List<String> venues() throws Exception {
+        return onFx(() -> view(panel()).venueItems().stream().map(MenuItem::getText).toList());
+    }
+
+    /** What was chosen is what the chart shows, with the venues of the warrant and its issuer among them; those of the share only after a click. */
+    @Test void aChartBeginsWithTheWarrantAtItsIssuer() throws Exception {
+        desk = DemoDesk.open(home);
+        try {
+            Instrument held = desk.context().trading().data().instrument(new InstrumentRef("DEMO-DC1", "", "", "")).orElseThrow();
+            window = workspace().execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, held, null)).get(60, TimeUnit.SECONDS).reference();
+            await("the venues of the warrant", () -> onFx(() -> panel() != null && chart(panel()) != null && view(panel()).listing() != null) && venues().size() > 1);
+            assertEquals("DEMO-DC1", onFx(() -> view(panel()).listing().instrumentId()));
+            assertEquals("DEMO-LT", onFx(() -> view(panel()).listing().exchangeId()), "the issuer quotes it");
+            List<String> own = venues();
+            assertTrue(own.stream().anyMatch(line -> line.contains("DEMO-LT")), own.toString());
+            assertTrue(own.stream().noneMatch(line -> line.startsWith("Börsen von")), own.toString());
+
+            onFx(() -> {
+                ((javafx.scene.control.Button) desk.stage().getScene().lookup("#product-swap-" + window)).fire();
+                return null;
+            });
+            await("the share", () -> onFx(() -> view(panel()).listing() != null && view(panel()).listing().instrumentId().equals("DEMO-A")) && venues().size() > 2);
+            assertEquals("Börsen von Demo Industrie AG", venues().getFirst());
+            assertTrue(onFx(() -> view(panel()).venueItems().getFirst().isDisable()));
+        } finally {
+            desk.close();
+        }
     }
 
     @Test void theProductStandsInTheChartOfItsShare() throws Exception {

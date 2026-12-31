@@ -44,7 +44,7 @@ public record ChartTemplate(String id, String name, Set<Part> parts, ChartSettin
         if (parts == null || parts.isEmpty()) throw new IllegalArgumentException("Eine Vorlage braucht mindestens einen Teil.");
         parts = Set.copyOf(parts);
         // Which view a window shows and whether a warrant shows its own price belong to the window.
-        settings = settings.withAnalysis(false).withProductPrices(false);
+        settings = settings.withAnalysis(false).withProductPrices(true);
     }
 
     public ChartTemplate withName(String value) {

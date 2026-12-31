@@ -85,7 +85,10 @@ class AlertCardTest {
         BigDecimal price = program.price(security);
         Alert alert = desk().add(AlertRequest.below(security, null, price.multiply(new BigDecimal("0.995")).setScale(2, RoundingMode.HALF_UP)));
         await("the price is followed", () -> desk().view(alert.id()).orElseThrow().spot() != null);
-        program.price(security, price.multiply(new BigDecimal(to)).setScale(2, RoundingMode.HALF_UP).toPlainString());
+        // On the venue the alarm watches, for a warrant its issuer.
+        String fallen = price.multiply(new BigDecimal(to)).setScale(2, RoundingMode.HALF_UP).toPlainString();
+        program.price(security, fallen);
+        program.quote(desk().view(alert.id()).orElseThrow().follows(), fallen, fallen);
         cards.saying(security.name() + " unter ");
     }
 
