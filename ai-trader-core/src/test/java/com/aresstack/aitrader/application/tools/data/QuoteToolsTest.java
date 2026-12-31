@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.tools.data;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.port.NotConnected;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
@@ -142,6 +143,16 @@ class QuoteToolsTest {
         assertTrue(text.startsWith("Demo Auto AG (WKN DEMO85, ISIN DE0000000085)"), text);
         assertTrue(text.contains("Kein laufender Kurs: Nicht angemeldet."), text);
         assertTrue(text.contains("Letzter gespeicherter Schlusskurs: 53,90 € am 03.03.26"), text);
+    }
+
+    @Test
+    void withoutAConnectionAnIndexIsStillTheIndex() {
+        market.offline = new NotConnected();
+        NamedSecurities.Found dax = market.securities().find("DAX");
+        assertTrue(dax.known(), dax.problem());
+        assertEquals("DE0008469008", dax.instrument().isin());
+        assertTrue(dax.instrument().isIndex());
+        assertEquals("Die Suche geht gerade nicht: Keine Verbindung zu comdirect: nicht angemeldet oder unterbrochen.", market.securities().find("Unbekannte Prüf AG").problem());
     }
 
     @Test

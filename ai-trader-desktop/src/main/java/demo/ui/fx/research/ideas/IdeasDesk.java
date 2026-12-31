@@ -75,6 +75,7 @@ public final class IdeasDesk implements AutoCloseable {
     private final MarketShares shares;
     private final MarketFacts facts;
     private final HeldPositions held;
+    private final InFront front;
     private final Clock clock;
     private final Pace pace;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(work -> {
@@ -93,17 +94,17 @@ public final class IdeasDesk implements AutoCloseable {
     /** Prices or measurements arrived since the last run looked at them. */
     private volatile boolean stale;
     private volatile ResearchServices services;
-    private volatile String viewed = "";
     private BooleanSupplier before = () -> true;
 
-    IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, Clock clock,
-              Pace pace) {
+    IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, InFront front,
+              Clock clock, Pace pace) {
         this.ideas = ideas;
         this.store = store;
         this.instruments = instruments;
         this.shares = shares;
         this.facts = facts;
         this.held = held;
+        this.front = front;
         this.clock = clock;
         this.pace = pace;
     }
@@ -153,13 +154,9 @@ public final class IdeasDesk implements AutoCloseable {
         if (workspace != null) workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.IDEAS));
     }
 
-    /** What the window has in front: the id of an idea, the name of a position, else the ISIN of the share it is about; empty for nothing. */
-    String viewed() {
-        return viewed;
-    }
-
-    void viewed(String name) {
-        viewed = name == null ? "" : name;
+    /** What the window has in front, for the advisors and for the charts. */
+    InFront front() {
+        return front;
     }
 
     /** What {@link #show} asked for last. */
@@ -350,6 +347,7 @@ public final class IdeasDesk implements AutoCloseable {
 
     @Override public void close() {
         subscriptions.forEach(Subscription::close);
+        front.close();
         // The book first: a run that is still at it then writes nothing any more, and nobody is interrupted in the middle of writing.
         if (store instanceof AutoCloseable open) {
             try {

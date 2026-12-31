@@ -21,10 +21,14 @@ class SchoolQuestionsTest {
             Zeig mir, wie ich eine Order aufgebe. → order-aufgeben
             Wie kaufe ich Aktien? → order-aufgeben
             Wie kann ich ein Limit setzen? → limit-setzen
+            Wie kaufe ich erst, wenn der Widerstand durchbrochen ist? → kauf-ueber-marke
+            Wie gebe ich eine Stop-Buy-Order auf? → kauf-ueber-marke
             Wie wähle ich einen guten Optionsschein aus? → optionsschein-finden
             Wie wählt man den richtigen Optionsschein aus? → optionsschein-finden
             Wie finde ich einen Call auf SAP? → optionsschein-finden
             Nach welchen Kriterien filtere ich Optionsscheine? → selbst-filtern
+            Wie halte ich einen Reiter bei den Optionsscheinen fest? → suche-behalten
+            Wie kann ich einen Tab anpinnen? → suche-behalten
             Welcher Schein ist besser? → produkte-vergleichen
             Wie oft hätte sich mein Schein gelohnt? → schein-gelohnt
             Wie groß ist die Chance, dass sich der Schein lohnt? → schein-gelohnt
@@ -41,6 +45,8 @@ class SchoolQuestionsTest {
             Wie zeichne ich eine Trendlinie ein? → linie-zeichnen
             Wie blende ich den RSI ein? → indikator-einblenden
             Wie füge ich einen Indikator hinzu? → indikator-einblenden
+            Wie speichere ich das Aussehen von meinem Chart? → indikatoren-speichern
+            Kann jeder neue Chart gleich mit meinen Indikatoren starten? → indikatoren-speichern
             Wie stelle ich den Zeitraum im Chart ein? → zeitraum-aendern
             Wie mache ich den Chart von SAP auf? → chart-oeffnen
             Wie sehe ich den Chart meines Scheins? → schein-im-chart
@@ -101,6 +107,31 @@ class SchoolQuestionsTest {
             Welcher Handelsstil passt zu mir? → handelsstil-finden
             Lohnt sich Daytrading? → handelsstil-finden
             Wie melde ich einen Fehler? → fehler-melden
+            Wie schalte ich den Alarmton aus? → alarm-ton
+            Wie mache ich einen Handelsplan? → handelsplan-anlegen
+            Was passiert, wenn mein Schein ausläuft? → schein-laeuft-aus
+            Wo sehe ich meine Verluste? → echtes-ergebnis
+            Wie setze ich Kursziel und Stopp auf einmal? → ziel-und-stopp
+            Welche Aktie soll ich kaufen? → was-koennte-ich-kaufen
+            Sind die Vorschläge gut? → ideen-bilanz
+            Wie bekomme ich eine Nachricht, wenn der Kurs fällt? → alarm-setzen
+            Wo ist die Suche? → alles-suchen
+            Wie finde ich die WKN von einer Aktie? → isin-herausfinden
+            Wie bekomme ich eine Liste nach Excel? → tabelle-speichern
+            Wie nehme ich eine Order zurück? → order-streichen
+            Bin ich zu stark in einer Branche? → zu-viel-auf-einmal
+            Wie erfahre ich Neues zu einer Aktie? → thema-verfolgen
+            Wie hole ich ein Fenster wieder nach vorne? → fenster-weg
+            Wie schalte ich zwischen den Perspektiven um? → perspektive-anlegen
+            Welcher Berater ist für Politik da? → berater-wechseln
+            Wie teste ich eine Idee an alten Daten? → idee-nachrechnen
+            Wie viel Geld soll ich in eine Aktie stecken? → stueckzahl-berechnen
+            Wie schließe ich ein Fenster? → fenster-schliessen
+            Wie mache ich ein Fenster zu? → fenster-schliessen
+            Wie finde ich Aktien mit hoher Dividende? → dividende-suchen
+            Welche Aktien zahlen viel Dividende? → dividende-suchen
+            Was ist gerade in China los? → land-auswaehlen
+            Warum zeigt die Marktübersicht nur noch ein Land? → land-auswaehlen
             """;
 
     @Test void whatTheUserAsksFindsItsInstruction() {

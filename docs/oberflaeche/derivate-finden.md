@@ -8,6 +8,7 @@ Bank braucht er dafür nicht; sie stehen hinter dem Trichter „Alle Kriterien�
 
 | Teil | Inhalt |
 | --- | --- |
+| Reiter | je Reiter eine Suche; davor die Kette, dahinter das Plus für die nächste |
 | Leiste | der Satz: steigt, fällt oder bleibt gleich, auf welchen Kurs, bis wann, mit welchem Stopp; dazu Einsatz und Risiko aus „Mein Handel“, Produktart, Emittent |
 | Liste | je Zeile ein Papier: was herauskommt, wenn das Ziel erreicht wird, im schlechten Fall und wenn nichts passiert, und ab welchem Kurs man im Plus ist |
 | Chart | die Aktie bis heute, der übliche Schwankungsraum, Ziel und Stopp zum Ziehen, die Marken des gewählten Papiers |
@@ -31,6 +32,20 @@ Bank braucht er dafür nicht; sie stehen hinter dem Trichter „Alle Kriterien�
 - **Schmal und niedrig.** Der Chart steht ab 760 Pixel Breite neben der Liste, sonst ab 520 Pixel Höhe darüber, sonst öffnet
   ihn der Knopf neben dem Kursziel. Auszahlungsbild und Kennzahlen stehen im Fenster, wo Platz ist, sonst auf einer Karte
   daneben, die beim Blättern in der Liste offen bleibt. In einem niedrigen Fenster bleibt unten eine Zeile.
+
+## Reiter: mehrere Suchen in einem Fenster
+
+Die Kette vor dem Namen sagt, ob der Reiter mitgeht (`WindowTabs`, Regeln in
+[Arbeitsflächen und Befehle](../architecture/workspace-and-commands.md)):
+
+- **Verknüpft** (Vorgabe): Der Reiter zeigt die Aktie des Fensters, das vorn ist, oder die in der Watchlist gewählte.
+- **Durchgestrichen** (ein Klick auf die Kette): Der Reiter bleibt bei seiner Aktie. Von selbst geht kein neuer auf; das Plus öffnet
+  den nächsten, wieder verknüpft. Die Kette im Titel des Fensters ist die des vorderen Reiters.
+- **Jeder Reiter ist eine eigene Suche.** Er behält Aktie, Satz, Produktart, gewähltes Papier und „Alle Kriterien“ mit allen Feldern.
+  Zurückschalten zeigt alles sofort wieder, ohne neue Frage. Ein neuer Reiter beginnt mit dem, was im vorderen steht.
+- **Was ein anderes Fenster sucht**, bekommt einen eigenen Reiter im offenen Fenster, damit die Suche des Nutzers stehen bleibt. Dieselbe
+  Frage noch einmal bringt denselben Reiter nach vorn.
+- **Nach einem Neustart** sind die Reiter mit ihren Aktien wieder da; der Satz beginnt mit den Vorgaben.
 
 ## Was wäre, wenn
 
@@ -106,8 +121,9 @@ context.research().find(FinderDesk.class).ifPresent(desk -> desk.open(
                 .within(new FittingProducts.Limits(LocalDate.of(2026, 9, 18), null, 0.15))));
 ```
 
-`open(request)` öffnet ein neues Fenster mit dieser Aktie, Erwartung, Produktart und diesen Grenzen: endet nach diesem Tag,
-höchstens dieser Hebel, mindestens so weit weg von der Schwelle. `open(request, schein)` sucht Nachfolger für einen Schein. Die
+`open(request)` sucht nach dieser Aktie, Erwartung, Produktart und in diesen Grenzen: endet nach diesem Tag, höchstens dieser
+Hebel, mindestens so weit weg von der Schwelle. Ist das Fenster offen, bekommt die Suche dort einen eigenen Reiter, sonst geht
+es auf. `open(request, schein)` sucht Nachfolger für einen Schein. Die
 Grenzen stehen als kleine Marke in der Leiste; ein Klick darauf zeigt wieder alles. Auf dem JavaFX-Thread aufrufen.
 
 Wer nur die Papiere braucht und kein Fenster, fragt den Dienst dahinter: `context.research().find(FittingProducts.class)`,
@@ -118,8 +134,9 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 | Klasse (`demo.ui.fx.research.finder`) | Aufgabe |
 | --- | --- |
 | `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle drei Fenster gemeinsam; öffnet das Fenster von außen |
-| `ProductFinderView` | das Fenster: folgt der Aktie, fragt die Suche, legt Liste, Chart und Text an ihren Platz |
-| `ExpectationBar`, `SayField`, `KindBox` | die Leiste; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
+| `ProductFinderView` | die Suche nach der Erwartung: folgt der Aktie, fragt den Dienst, legt Liste, Chart und Text an ihren Platz |
+| `panel.DerivativeFinderPanel` | das Fenster mit seinen Reitern: welche Suche vorn ist und was die anderen behalten (`ProductFinderView.Stand`) |
+| `ExpectationBar`, `SentencePane`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
 | `ProductTable`, `ProductRow` | die Liste |
 | `TargetChart` | der Chart mit Ziel und Stopp |
 | `ProductPane`, `HandOver` | das gewählte Papier in Worten und die Wege zu Order, Übungskonto, Alarm, Watchlist, Chart |

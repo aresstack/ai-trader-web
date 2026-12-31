@@ -52,6 +52,8 @@ public final class BriefingFacts {
     public static final Part<List<CalendarEntry>> CALENDAR = new Part<>("Termine");
     /** The former reports of the company and what they did to its price, from every source the program has. */
     public static final Part<EarningsRecord> REPORTS = new Part<>("Frühere Berichte");
+    /** What goes on in the world and reaches the company. */
+    public static final Part<WorldAround> WORLD = new Part<>("Weltlage");
     /** An index: its members and how each of them moved. */
     public static final Part<IndexPulse> MEMBERS = new Part<>("Zusammensetzung");
     /** A fund: what it holds and costs. */

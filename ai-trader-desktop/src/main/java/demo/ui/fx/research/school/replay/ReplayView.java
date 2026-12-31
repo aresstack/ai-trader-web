@@ -160,7 +160,7 @@ final class ReplayView implements SchoolReplay.View {
         });
 
         popup.setAvailable(type -> !type.fundamental() && !type.needsDailyCandles());
-        popup.setProfiles(context == null ? null : context.indicatorProfiles());
+        popup.setTemplates(context == null ? null : context.chartTemplates());
         popup.setOnChange(chosen -> exercises.look(exercises.look().withIndicators(chosen)));
         looking = exercises.watch(this::look);
         look(exercises.look());

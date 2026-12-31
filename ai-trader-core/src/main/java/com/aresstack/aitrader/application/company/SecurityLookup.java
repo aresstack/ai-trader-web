@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.company;
 
+import com.aresstack.aitrader.application.search.InstrumentDirectory;
+import com.aresstack.aitrader.application.search.KnownInstrument;
 import com.aresstack.aitrader.domain.Isin;
 
 import java.text.Normalizer;
@@ -10,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -21,12 +24,14 @@ import java.util.regex.Pattern;
  * Finds the security somebody names in words: by ISIN, WKN, US ticker symbol or company name. First in what the
  * application already knows (watchlists, collected index members, the companies of the SEC), which needs no
  * connection, and only then with the broker's search. A name that fits several companies is answered with the list of
- * them instead of a guess.
+ * them instead of a guess, and one that everybody uses for an index, a commodity or a fund is no company at all.
  */
 public final class SecurityLookup {
     private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.application.company");
     private static final long KEEP_MILLIS = 600_000;
     private static final int OTHERS = 8;
+    /** From this rank on an index or a commodity goes before a share with the same symbol: WTI is the oil, but DJT is Trump Media. */
+    private static final int BETTER_KNOWN = 70;
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{Nd}]+");
     /** Legal forms and share descriptions say nothing about which company is meant. */
     private static final Set<String> NOISE = Set.of("ag", "se", "sa", "nv", "ab", "asa", "oyj", "spa", "plc", "inc", "incorporated", "corp",
@@ -80,10 +85,15 @@ public final class SecurityLookup {
     /**
      * @param security the one meant; null when none or several fit
      * @param others   further ones the words could mean, best first
+     * @param noShare  what the words name instead of a company, e.g. the index DAX; null otherwise
      */
-    public record Answer(Security security, List<Security> others) {
+    public record Answer(Security security, List<Security> others, KnownInstrument noShare) {
         public Answer {
             others = List.copyOf(others);
+        }
+
+        public Answer(Security security, List<Security> others) {
+            this(security, others, null);
         }
 
         public boolean found() {
@@ -109,16 +119,19 @@ public final class SecurityLookup {
         String asked = text == null ? "" : text.strip();
         if (asked.isEmpty()) return new Answer(null, List.of());
         List<Security> all = known();
+        String symbol = asked.toUpperCase(Locale.ROOT).replace('.', '-');
+        Predicate<Security> hasSymbol = security -> !security.symbol().isEmpty() && security.symbol().replace('.', '-').equals(symbol);
+        // Written in capitals it may be a symbol; "Ford" is the car maker and not whoever trades as FORD.
+        List<Security> bySymbol = asked.equals(asked.toUpperCase(Locale.ROOT)) ? all.stream().filter(hasSymbol).toList() : List.of();
+        // Before any guess by a name: "DAX" also begins Daxor, and "Gold" is what remains of New Gold.
+        Optional<KnownInstrument> noShare = InstrumentDirectory.bundled().noShare(asked).filter(known -> bySymbol.isEmpty() || known.rank() >= BETTER_KNOWN);
+        if (noShare.isPresent()) return new Answer(null, limited(distinct(bySymbol)), noShare.get());
         if (Isin.valid(asked)) {
             Security named = new Security(asked, "", "", "");
             return new Answer(all.stream().filter(security -> security.isin().equals(named.isin())).findFirst().orElse(named), List.of());
         }
         List<Security> byWkn = all.stream().filter(security -> security.wkn().equalsIgnoreCase(asked)).toList();
         if (!byWkn.isEmpty()) return chosen(byWkn, List.of());
-        String symbol = asked.toUpperCase(Locale.ROOT).replace('.', '-');
-        Predicate<Security> hasSymbol = security -> !security.symbol().isEmpty() && security.symbol().replace('.', '-').equals(symbol);
-        // Written in capitals it may be a symbol; "Ford" is the car maker and not whoever trades as FORD.
-        List<Security> bySymbol = asked.equals(asked.toUpperCase(Locale.ROOT)) ? all.stream().filter(hasSymbol).toList() : List.of();
 
         List<String> words = words(COMMON.getOrDefault(asked.toLowerCase(Locale.ROOT), asked));
         if (words.isEmpty()) return bySymbol.isEmpty() ? searched(asked, words) : chosen(bySymbol, List.of());
@@ -154,7 +167,8 @@ public final class SecurityLookup {
     /** All of one name, e.g. two share classes: the first stands for the company. Several names: the asker has to choose. */
     private static Answer oneName(List<Security> close) {
         List<Security> distinct = distinct(close);
-        List<List<String>> names = distinct.stream().map(security -> words(security.name())).distinct().sorted(Comparator.comparingInt(List::size)).toList();
+        List<List<String>> names = distinct.stream().map(security -> words(security.name())).distinct()
+                .sorted(Comparator.comparingInt((List<String> name) -> name.size()).thenComparingInt(name -> String.join("", name).length())).toList();
         // "Taiwan Semiconductor Man.." is the same name cut off.
         boolean one = names.stream().allMatch(name -> begins(names.get(0), name)) && (names.size() == 1 || names.get(0).size() > 1);
         return one ? chosen(distinct, List.of()) : new Answer(null, limited(distinct));

@@ -92,7 +92,7 @@ class AdvisorPresentationTest {
             }
             String chart = call(tools, "view_read", Map.of("panel", chartId));
             log.append(chart).append("\n\n");
-            assertTrue(chart.contains("Trend, erkannte Muster, Ereignisse und Zeichnungen im Chart"), chart);
+            assertTrue(chart.contains("Trend, Zeichnungen, erkannte Muster und Ereignisse im Chart"), chart);
             List<String> painted = chart.lines().filter(line -> line.contains(" — ") && !line.contains("Trend · ")).toList();
             String pattern = painted.stream().filter(line -> !line.contains("Kerzenmuster")).findFirst().orElse(painted.getFirst());
             String patternId = pattern.strip().split(" — ")[0];

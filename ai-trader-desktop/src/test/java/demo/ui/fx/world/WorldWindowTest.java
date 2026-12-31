@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 import com.aresstack.aitrader.domain.world.WorldCase;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.ui.SearchField;
 import javafx.event.Event;
@@ -298,9 +299,39 @@ class WorldWindowTest {
         assertTrue(lines.contains("US-Zölle auf Halbleiter"), lines.toString());
         assertEquals("Betrifft: Lumoptic Devices", onFx(() -> node("#world-subject", Button.class).getText()));
 
+        // On the globe stands where it is at home, and what it sells and buys in the world.
+        GlobeArcs.Company drawn = onFx(() -> panel.globe().globe().arcs().shown());
+        assertEquals("Lumoptic Devices", drawn.name());
+        assertEquals(List.of("Taiwan: Einkauf 48 %", "China 22 %", "Taiwan 14 %"), drawn.ways().stream().map(way -> way.text().replace('\u00a0', ' ')).toList());
+        assertEquals("Umsatz- und Lieferländer (2)", onFx(() -> panel.list().rows().get(0).lines().get(0)), "Taiwan counts once");
+
         // From there to one of the events: its page starts with this share.
         click("US-Zölle auf Halbleiter");
         assertEquals("Lumoptic Devices", onFx(() -> panel.caseView().table().selected().orElseThrow().name()));
+
+        fx(() -> panel.filters().subjectChip().items().stream().filter(item -> String.valueOf(item.getText()).startsWith("Alle Vorgänge")).findFirst().orElseThrow().fire());
+        assertEquals(GlobeArcs.Company.NONE, onFx(() -> panel.globe().globe().arcs().shown()), "about all events again there is no company on the globe");
+    }
+
+    /** From the menu of any security, and from an event another window has named. */
+    @Test void everyShareAndEveryWarrantLeadsToTheWorldAroundIt() throws Exception {
+        InstrumentActions menus = desk.services().find(InstrumentActions.class).orElseThrow();
+        WorldOfShare around = desk.services().find(WorldOfShare.class).orElseThrow();
+        assertFalse(around.knows(desk.instrument("DEMO-IX")), "an index is no company");
+        assertTrue(onFx(() -> menus.items(new InstrumentActions.Target(desk.instrument("DEMO-IX"), null, null, PanelKind.WATCHLIST, null))).stream()
+                .noneMatch(item -> "Weltlage zur Aktie".equals(item.getText())));
+
+        fx(() -> menus.items(new InstrumentActions.Target(desk.instrument("DEMO-DC1"), null, null, PanelKind.WATCHLIST, null)).stream()
+                .filter(item -> "Weltlage zur Aktie".equals(item.getText())).findFirst().orElseThrow().fire());
+        await("the share behind the warrant", () -> onFx(() -> panel.shareView().isVisible()) && "Demo Industrie AG".equals(titles().get(0)));
+
+        String event = onFx(() -> panel.view().entries().stream().filter(entry -> entry.worldCase().title().equals("Seltene Erden und kritische Rohstoffe")).findFirst().orElseThrow()
+                .worldCase().id());
+        fx(() -> around.show(desk.instrument("DEMO-LMOD"), event));
+        await("the page of the event", () -> onFx(() -> panel.caseView().isVisible() && "Seltene Erden und kritische Rohstoffe".equals(node("#world-title", Label.class).getText())));
+        assertEquals("Lumoptic Devices", onFx(() -> panel.caseView().table().selected().orElseThrow().name()));
+        assertEquals("Betrifft: Lumoptic Devices", onFx(() -> node("#world-subject", Button.class).getText()));
+        await("its line in the list from top to bottom", () -> onFx(() -> panel.list().revealed()));
     }
 
     @Test void theGlobeCanHaveTheWindowToItselfAndTheCardLeadsToTheEvents() throws Exception {

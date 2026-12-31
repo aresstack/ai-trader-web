@@ -24,7 +24,7 @@
   {
     "id": "isin-herausfinden",
     "question": "Wo finde ich die ISIN oder die WKN?",
-    "also": ["Kennnummer der Aktie", "WKN anzeigen", "Nummer eines Wertpapiers"],
+    "also": ["Kennnummer der Aktie", "WKN von einer Aktie", "WKN anzeigen", "Nummer eines Wertpapiers"],
     "window": "search",
     "answer": "Such den Namen, dann steht die WKN neben dem Treffer. In der Watchlist kannst du WKN und ISIN als Spalten einblenden.\nMit einem Rechtsklick auf einen Wert im Depot kopierst du die Kennung.",
     "steps": [
@@ -88,6 +88,18 @@
       {"say": "Hinter diesem Trichter stehen alle Kriterien der Bank.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Alle Kriterien"}}]}
     ],
     "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "id": "suche-behalten",
+    "question": "Wie behalte ich eine Suche, während ich mir andere Aktien ansehe?",
+    "also": ["Reiter festhalten", "Tab anpinnen", "Basiswert festhalten", "mehrere Suchen gleichzeitig", "Optionsscheine wechseln mit der Watchlist", "Kette vor dem Reiter"],
+    "window": "warrants",
+    "answer": "Vor dem Namen jedes Reiters steht eine Kette. Klick darauf, dann ist sie durchgestrichen, und der Reiter behält seine Aktie und alles, was du eingestellt hast. Noch ein Klick, und er geht wieder mit.\nMit dem Plus daneben öffnest du die nächste Suche. Die zeigt wieder die Aktie, die du gerade ansiehst.",
+    "steps": [
+      {"say": "Diese Kette gehört zum Reiter, der vorn ist. Ein Klick hält ihn bei seiner Aktie fest.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Verknüpfung"}}]},
+      {"say": "Und das Plus öffnet daneben die nächste Suche.", "do": [{"point": {"window": "warrants", "target": "Neuer Reiter"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
   },
   {
     "id": "schein-rechnen",
@@ -212,7 +224,7 @@
   {
     "id": "schein-laeuft-aus",
     "question": "Mein Schein läuft bald aus, was mache ich?",
-    "also": ["Schein tauschen", "Nachfolger finden", "in einen längeren Schein wechseln", "rollen", "letzter Handelstag", "Zeitwert schmilzt"],
+    "also": ["was passiert, wenn mein Schein ausläuft", "Schein tauschen", "Nachfolger finden", "in einen längeren Schein wechseln", "rollen", "letzter Handelstag", "Zeitwert schmilzt"],
     "window": "portfolio",
     "answer": "Öffne mit einem Rechtsklick die „Lage des Scheins …“. Wird die Zeit knapp, stehen dort unter „Nachfolger“ bis zu drei passende Scheine mit mehr Laufzeit.\nDaneben steht, was der Wechsel kostet und ab welchem Kurs der Aktie das Halten mehr bringt. „Verkaufen“ und „Kaufen“ füllen nur die Order aus, gesendet wird dabei nichts.",
     "steps": [
@@ -274,6 +286,18 @@
       {"say": "Hier wählst du den Markt, zum Beispiel die fünfhundert größten US-Firmen.", "do": [{"open": {"window": "screener"}}, {"point": {"window": "screener", "target": "Markt"}}]}
     ],
     "lesson": "usa/us-werte-finden"
+  },
+  {
+    "id": "dividende-suchen",
+    "question": "Wie finde ich Aktien mit hoher Dividende?",
+    "also": ["Dividendenaktien", "welche Aktien zahlen viel Dividende", "nach Dividende suchen", "gute Dividendenzahler"],
+    "window": "screener",
+    "answer": "Öffne den „Screener“ und nimm die Suche „Hohe Dividende“. Sie zeigt alle Aktien, die im letzten Jahr mindestens vier Prozent ihres Kurses ausgeschüttet haben, die höchste Dividende zuerst.\nDie obersten sind selten die besten: Oft ist nur der Kurs eingebrochen, und die Dividende wird bald gekürzt. Schau deshalb nach, ob der Gewinn sie noch trägt.",
+    "steps": [
+      {"say": "„Hohe Dividende“ steht schon bei den fertigen Suchen.", "do": [{"open": {"window": "screener"}}, {"point": {"window": "screener", "target": "Hohe Dividende"}}]},
+      {"say": "Und hier siehst du, wie sie sich über die Jahre entwickelt hat. Eine Treppe nach oben ist besser als ein einzelnes großes Jahr.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Dividende"}}, {"point": {"window": "company", "target": "Dividenden der letzten Jahre"}}]}
+    ],
+    "lesson": "unternehmen/wachstum-oder-dividende"
   },
   {
     "id": "eigene-suche",
@@ -444,7 +468,7 @@
   {
     "id": "idee-nachrechnen",
     "question": "Wie lasse ich eine Vermutung nachrechnen?",
-    "also": ["stimmt eine Börsenregel", "Statistik rechnen lassen", "Forschungsberater fragen", "Idee überprüfen"],
+    "also": ["stimmt eine Börsenregel", "Idee an alten Daten testen", "Statistik rechnen lassen", "Forschungsberater fragen", "Idee überprüfen"],
     "window": "lab",
     "answer": "Frag den Forschungsberater in einem ganzen Satz, zum Beispiel: „Steigen Chipwerte öfter in der Woche vor ihren Zahlen?“\nEr rechnet es mit echten Kursen nach. Das Ergebnis steht danach im „Forschungslabor“.",
     "steps": [

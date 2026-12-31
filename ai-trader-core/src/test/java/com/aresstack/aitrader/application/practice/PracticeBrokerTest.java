@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.practice;
 
 import com.aresstack.aitrader.application.port.OrderTradingPort.OrderRejectedException;
+import com.aresstack.aitrader.application.trading.cost.OrderOutlook;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Candle;
@@ -13,6 +14,7 @@ import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import com.aresstack.aitrader.domain.TrailingOffset;
 import com.aresstack.aitrader.domain.practice.PracticeBooking;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -542,6 +544,53 @@ class PracticeBrokerTest {
         broker.place(account, "above", above.build());
         same("9.90", broker.bookings(account).getLast().fee());
         same("8998.25", cash());
+    }
+
+    /** The ticket says what comes of an order before it is sent, and that is what the account books in the end. */
+    @Test void whatComesOfAnOrderIsWhatIsBookedLater() {
+        OrderDraft buy = draft(BUY, OrderDraft.Type.MARKET, "10").build();
+        OrderOutlook outlook = broker.check(account, buy, new PracticeExit(d("90"), d("120"))).outlook();
+        same("180", outlook.atTarget());
+        same("-120", outlook.atStop());
+        same("102", outlook.even());
+        // A follow-up order says the same as an exit.
+        same("-120", broker.check(account, draft(BUY, OrderDraft.Type.MARKET, "10").followUp(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("90")).build()).build())
+                .outlook().atStop());
+        // Below the present price a limit is what the pieces cost, above it the present price is.
+        same("230", broker.check(account, draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("95")).build(), new PracticeExit(null, d("120"))).outlook().atTarget());
+        same("180", broker.check(account, draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("105")).build(), new PracticeExit(null, d("120"))).outlook().atTarget());
+
+        broker.place(account, "first", buy);
+        market.quote(XETRA, "79", "80");
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        market.quote(XETRA, "119", "120");
+        // The oldest pieces go first: 1,190 - 10 against 1,010, and with all of them another 810.
+        same("170", broker.check(account, draft(SELL, OrderDraft.Type.MARKET, "10").build()).outlook().sold());
+        same("550", broker.check(account, draft(SELL, OrderDraft.Type.MARKET, "20").build()).outlook().sold());
+        assertEquals(OrderOutlook.UNKNOWN, broker.check(account, draft(SELL, OrderDraft.Type.MARKET, "21").build()).outlook());
+        place(draft(SELL, OrderDraft.Type.MARKET, "10"));
+        same("170", broker.resultOf(account, broker.bookings(account).getLast().id()).orElseThrow());
+
+        market.quotes.clear();
+        assertEquals(OrderOutlook.UNKNOWN, broker.check(account, buy, new PracticeExit(d("90"), d("120"))).outlook());
+    }
+
+    /** 100 euros a piece and 10 for each order: down to a stop at 95 every piece costs five. */
+    @Test void thePiecesFollowFromWhatATradeMayLoseAndTieUp() {
+        TraderProfile limits = TraderProfile.standard().withLossPerTrade(Money.eur("100")).withStakePerTrade(Money.eur("2000"));
+        OrderDraft piece = draft(BUY, OrderDraft.Type.MARKET, "1").build();
+        assertEquals(new PracticeSize(d("16"), PracticeSize.Limit.LOSS), broker.suiting(account, piece, d("95"), limits).orElseThrow());
+        assertEquals(new PracticeSize(d("20"), PracticeSize.Limit.STAKE), broker.suiting(account, piece, d("99"), limits).orElseThrow());
+        assertEquals(new PracticeSize(d("99"), PracticeSize.Limit.MONEY),
+                broker.suiting(account, piece, d("99"), limits.withLossPerTrade(Money.eur("500")).withStakePerTrade(Money.eur("50000"))).orElseThrow());
+        assertEquals(new PracticeSize(d("0"), PracticeSize.Limit.LOSS), broker.suiting(account, piece, d("1"), limits).orElseThrow());
+        assertEquals("Der Stopp muss unter dem Einstieg liegen.",
+                assertThrows(OrderRejectedException.class, () -> broker.suiting(account, piece, d("100"), limits)).getMessage());
+        // The same number loses no more than allowed when it is entered.
+        assertTrue(broker.check(account, draft(BUY, OrderDraft.Type.MARKET, "16").build(), new PracticeExit(d("95"), null)).outlook().atStop().compareTo(d("-100")) >= 0);
+        assertTrue(broker.check(account, draft(BUY, OrderDraft.Type.MARKET, "17").build(), new PracticeExit(d("95"), null)).outlook().atStop().compareTo(d("-100")) < 0);
+        market.quotes.clear();
+        assertTrue(broker.suiting(account, piece, d("95"), limits).isEmpty());
     }
 
     /** A purchase that waits for a higher price has to have the money for that one, not for the present one. */

@@ -107,7 +107,7 @@ final class ShareView extends BorderPane {
         if (!share.home().isEmpty()) text.append(text.isEmpty() ? "" : " · ").append("Sitz: ").append(countries.brief(share.home()));
         if (!where.isEmpty()) text.append(" · ").append(where);
         about.setText(text.toString());
-        List<Place> next = exposures.stream().map(exposure -> place(exposure, events, countries)).toList();
+        List<Place> next = places(exposures, events, countries);
         if (!next.equals(places.getItems())) places.getItems().setAll(next);
         empty.show(Icons.GLOBE, "Umsatzländer von " + share.name() + " sind noch nicht hinterlegt.")
                 .reason("Die Zahlen stammen aus Geschäftsberichten. Der Berater für Unternehmen kann sie nachlesen und eintragen.");
@@ -117,10 +117,14 @@ final class ShareView extends BorderPane {
         return List.copyOf(places.getItems());
     }
 
+    /** The countries of a share in words, the largest first. */
+    static List<Place> places(List<Exposure> exposures, Map<String, Integer> events, WorldCountries countries) {
+        return exposures.stream().map(exposure -> place(exposure, events, countries)).toList();
+    }
+
     private static Place place(Exposure exposure, Map<String, Integer> events, WorldCountries countries) {
         String what = exposure.percent() == null ? exposure.supply() ? "kauft dort ein" : "verkauft dort"
-                : BriefingText.percent(exposure.percent()) + (exposure.supply() ? " des Einkaufs"
-                : exposure.what().equals(Exposure.SALES) ? " des Umsatzes" : " der " + exposure.what());
+                : BriefingText.percent(exposure.percent()) + " " + exposure.whole();
         Source source = exposure.source();
         String note = exposure.period() + (source == null ? "" : (exposure.period().isEmpty() ? "" : " · ") + "Quelle: " + source.describe());
         return new Place(exposure.country(), countries.brief(exposure.country()), exposure.percent(), what, note,
