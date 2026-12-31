@@ -15,12 +15,14 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.explorer.SuppliedColumn;
+import demo.ui.fx.ui.WhenSeen;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.scene.Node;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
@@ -77,6 +79,7 @@ final class WatchModel implements AutoCloseable {
     private final Map<ListingId, BigDecimal> starts = new HashMap<>();
     private final List<Subscription> watching = new ArrayList<>();
     private final PauseTransition think = new PauseTransition(THINK);
+    private final WhenSeen thinking;
     private final PauseTransition gather = new PauseTransition(GATHER);
     private final PauseTransition begin = new PauseTransition(BEGIN);
     private final Timeline ageing = new Timeline(new KeyFrame(AGE, event -> grownOlder()));
@@ -87,7 +90,8 @@ final class WatchModel implements AutoCloseable {
     private long generation;
     private boolean closed;
 
-    WatchModel(DesktopContext context, WatchDesk desk, List<SuppliedColumn> columns, Listener listener) {
+    WatchModel(DesktopContext context, WatchDesk desk, List<SuppliedColumn> columns, Node window, Listener listener) {
+        thinking = new WhenSeen(window, this::think);
         this.context = context;
         this.desk = desk;
         this.listener = listener;
@@ -95,7 +99,7 @@ final class WatchModel implements AutoCloseable {
             supplied.put(column.column(), column);
             watching.add(column.onChange(() -> Platform.runLater(this::supplyAnew)));
         }
-        think.setOnFinished(event -> think());
+        think.setOnFinished(event -> thinking.run());
         gather.setOnFinished(event -> lookUp());
         begin.setOnFinished(event -> begin());
         watching.add(desk.figures().onChange(id -> Platform.runLater(() -> arrived(id))));
@@ -367,6 +371,7 @@ final class WatchModel implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        thinking.forget();
         think.stop();
         gather.stop();
         ageing.stop();
