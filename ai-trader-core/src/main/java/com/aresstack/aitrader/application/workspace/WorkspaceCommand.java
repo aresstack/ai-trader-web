@@ -16,7 +16,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * UI-independent user intentions. JavaFX, the integrated assistant and MCP issue the same

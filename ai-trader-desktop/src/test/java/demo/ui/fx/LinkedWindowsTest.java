@@ -409,7 +409,6 @@ class LinkedWindowsTest {
         return onFx(() -> state().selectionOf(panelId).map(selection -> selection.instrument().name()).orElse(""));
     }
 
-    /** Whether the title of a window names this security. */
     /** Whether the menu of the hit rates offers those of the share alone, and of no other one. */
     private boolean offersSignalsOf(String name) throws Exception {
         return onFx(() -> node("#hit-rates-place") instanceof ChoiceMenu<?> places

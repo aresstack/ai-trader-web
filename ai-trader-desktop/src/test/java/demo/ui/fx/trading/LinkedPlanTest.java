@@ -1,5 +1,6 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.application.trading.plan.PlanBasis;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -163,8 +164,8 @@ class LinkedPlanTest {
 
     /** The title knows the share from the last time, and the plan comes by itself as soon as there are prices for it. */
     @Test void beforeTheLoginThePlanWaitsForTheShareInItsTitle() throws Exception {
+        Instrument share = DemoMarket.UNDERLYING;
         try (DemoDesk desk = DemoDesk.signedOut(home)) {
-            Instrument share = desk.instrument("DEMO-A");
             String plan = desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.TRADE_PLAN));
             await("it says what is missing", () -> onFx(() -> control("plan-empty", EmptyState.class).map(EmptyState::text).orElse("")).equals("Kurse für den Plan gibt es, sobald du angemeldet bist."));
             assertTrue(heading(plan).contains(share.name()), () -> heading(plan));
