@@ -1,6 +1,7 @@
 package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -9,8 +10,6 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
-import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.OrderDesk;
 import demo.ui.fx.OrderPreparationView;
 import demo.ui.fx.practice.IndexOffer;
@@ -54,7 +53,7 @@ final class OrderPanel implements WorkspacePanel {
                 desk(context).map(OrderDesk::costs).orElse(null), context.orderCapabilities());
         desk(context).ifPresent(view::attachOrderDesk);
         view.setLinked(true);
-        view.setListingPreference(context.listingPreference());
+        view.setListingPreference(context.listingPreference() instanceof Defaults defaults ? defaults::chooseForOrder : context.listingPreference());
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
         if (context.research() != null) context.research().find(CurrencyRates.class).ifPresent(view::attachRates);
@@ -65,7 +64,8 @@ final class OrderPanel implements WorkspacePanel {
         if (context.research() != null) view.attachOffers(new IndexOffer(context, workspace, practice), new ShareOffer(context, workspace, practice));
         if (context.research() != null) context.research().find(EventViews.class).ifPresent(events -> view.attachDates(events.ahead(workspace)));
         UnderlyingPrices.of(context.research()).ifPresent(view::attachUnderlying);
-        view.setOnReturn(this::name);
+        // The windows linked with it go along; a venue picked in the ticket stays local, the chart keeps its own.
+        view.setOnReturn(workspace::turnTo);
         ScrollPane scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -131,8 +131,8 @@ final class OrderPanel implements WorkspacePanel {
 
     /** Picked in a list, perhaps once more and at another venue, or dropped onto this window. */
     private boolean pickedFor(WorkspaceEvent.InstrumentSelected selected) {
-        if (state.followsFocus()) return WorkspaceState.DEFAULT_GROUP.equals(selected.group());
-        return selected.group().equals(state.selectionGroup()) && !selected.selection().venueChosen();
+        // A venue the program found by itself is no wish for the order either.
+        return selected.group().equals(state.followsFocus() ? WorkspaceState.DEFAULT_GROUP : state.selectionGroup()) && !selected.selection().venueChosen();
     }
 
     private void takeVenue(Selection selection) {
@@ -142,16 +142,7 @@ final class OrderPanel implements WorkspacePanel {
     /** An order for practising. The user may have been faster and looked at something else before it came. */
     private void fill(PracticeTicket ticket) {
         view.prepare(ticket);
-        if (workspace.instrument(state.selectionGroup()).filter(ticket.instrument()::sameAs).isEmpty()) name(ticket.instrument(), ticket.listing());
-    }
-
-    /**
-     * The ticket goes to a security by itself, e.g. back to an unfinished order. The windows linked with it go along; a
-     * venue picked in the ticket stays local, the chart keeps its own.
-     */
-    private void name(Instrument instrument, Listing listing) {
-        workspace.execute(state.followsFocus() ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)
-                : WorkspaceCommand.AssignInstrument.of(state.panelId(), instrument, listing));
+        if (workspace.instrument(state.selectionGroup()).filter(ticket.instrument()::sameAs).isEmpty()) workspace.turnTo(ticket.instrument(), ticket.listing());
     }
 
     @Override public void close() {

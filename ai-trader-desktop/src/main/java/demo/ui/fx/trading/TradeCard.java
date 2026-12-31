@@ -655,7 +655,7 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         }
         InstrumentRef bought = editor.named().orElse(product == null ? null : product.product());
         DerivativeTerms terms = product == null || !product.product().sameInstrument(bought) ? null : product.terms();
-        TradingActions.plan(context, workspace, new TradingWorkbench.PlanRequest(basis.share(), basis.listing(), idea(prices()), bought, terms, null));
+        TradingActions.plan(context, workspace, TradingWorkbench.PlanRequest.about(basis.share(), basis.listing()).with(idea(prices())).buying(bought, terms));
     }
 
     private PlanIdea idea(PlanIdea.Prices prices) {
@@ -678,8 +678,8 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
             PlanIdea idea = situation == null ? null : behind(situation, drawn, today, until).map(this::idea).orElse(null);
             ProductLink link = links().find(paper);
             if (idea == null) say("Die Kurse lassen sich gerade nicht auf den Basiswert umrechnen. Der Plan schlägt eigene vor.", true);
-            TradingActions.plan(context, workspace, new TradingWorkbench.PlanRequest(link.subject(), link.listing().orElse(null), idea, InstrumentRef.of(paper),
-                    link.terms().orElse(null), null));
+            TradingActions.plan(context, workspace, TradingWorkbench.PlanRequest.about(link.subject(), link.listing().orElse(null)).with(idea)
+                    .buying(InstrumentRef.of(paper), link.terms().orElse(null)));
         }, failure -> say("Die Kurse lassen sich gerade nicht auf den Basiswert umrechnen.", true));
     }
 

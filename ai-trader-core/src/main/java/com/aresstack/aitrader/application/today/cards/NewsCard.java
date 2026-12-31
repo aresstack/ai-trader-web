@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.today.cards;
 
 import com.aresstack.aitrader.application.briefing.NewsRanking;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.today.DayPhase;
 import com.aresstack.aitrader.application.today.TodayCard;
 import com.aresstack.aitrader.application.today.TodayContent;
@@ -24,16 +25,17 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/** Five headlines in German: first those about what the user holds or watches, then those that move the markets. */
+/**
+ * A few headlines in German: first those about what the user holds or watches, then those that move the markets. The news
+ * of the program need no login, so the card does not either.
+ */
 public final class NewsCard implements TodayCard {
     public static final String KEY = "news";
-    private static final int MOST = 5;
-    /** At least this many places stay for the markets, if there is news about them. */
-    private static final int MARKET_PLACES = 2;
     private static final int PER_COMPANY = 2;
 
     private final Headlines headlines;
     private final OwnValues values;
+    private Subscription watching;
 
     public NewsCard(Headlines headlines, OwnValues values) {
         this.headlines = Objects.requireNonNull(headlines, "headlines");
@@ -44,8 +46,12 @@ public final class NewsCard implements TodayCard {
     @Override public String title() { return "Nachrichten für mich"; }
     @Override public String meaning() { return "Zuerst Meldungen zu deinem Depot und deinen Watchlisten, danach, was die Märkte bewegt."; }
     @Override public TodayTarget target() { return TodayTarget.window(PanelKind.NEWS); }
-    @Override public Duration every(DayPhase phase) { return Duration.ofSeconds(45); }
-    @Override public boolean needsBroker() { return true; }
+    @Override public Duration every(DayPhase phase) { return Duration.ofSeconds(20); }
+
+    @Override public synchronized void watched(boolean open) {
+        if (watching != null) watching.close();
+        watching = open ? headlines.watch() : null;
+    }
 
     @Override public int rank(DayPhase phase) {
         return switch (phase) {
@@ -68,11 +74,13 @@ public final class NewsCard implements TodayCard {
         Instant since = moment.now().minus(moment.weekend() ? Headlines.BACK : Duration.ofHours(40));
         List<NewsEntry> recent = all.stream().filter(entry -> !entry.headline().time().isBefore(since)).filter(Headlines::german).toList();
         List<Picked> mine = mine(recent, own.subjects(), moment.now());
-        List<Picked> market = market(recent, mine, moment.now());
+        // At least so many places stay for the markets, if there is news about them.
+        int places = moment.lines() * 2 / 5;
+        List<Picked> market = market(recent, mine, moment.now(), places);
 
         // The weightiest are chosen, and then read as a list of news is read: the user's own first, each part from the newest down.
-        List<Picked> chosen = new ArrayList<>(newestFirst(mine, MOST - Math.min(MARKET_PLACES, market.size())));
-        chosen.addAll(newestFirst(market, MOST - chosen.size()));
+        List<Picked> chosen = new ArrayList<>(newestFirst(mine, moment.lines() - Math.min(places, market.size())));
+        chosen.addAll(newestFirst(market, moment.lines() - chosen.size()));
         List<TodayLine> lines = chosen.stream().map(picked -> line(picked, moment.today())).toList();
         return TodayContent.of(lines).pending(own.pending());
     }
@@ -99,23 +107,24 @@ public final class NewsCard implements TodayCard {
         return found;
     }
 
-    private static List<Picked> market(List<NewsEntry> recent, List<Picked> mine, Instant now) {
+    /** @param perTopic so many about the same topic at most */
+    private static List<Picked> market(List<NewsEntry> recent, List<Picked> mine, Instant now, int perTopic) {
         Set<String> taken = new HashSet<>();
         mine.forEach(picked -> taken.add(gist(picked.entry())));
         List<Picked> found = new ArrayList<>();
         for (NewsEntry entry : recent) {
             MarketTopic topic = MarketTopic.of(entry.headline().headline());
             // A headline tagged with several companies is a market report; one with a single company is that company's news.
-            if (topic == null || entry.headline().instrumentIds().size() == 1 && topic != MarketTopic.MARKET) continue;
+            if (topic == null || Headlines.single(entry) && topic != MarketTopic.MARKET) continue;
             found.add(new Picked(entry, null, topic.weight + freshness(entry, now)));
         }
         found.sort(Comparator.comparingDouble(Picked::score).reversed());
         List<Picked> varied = new ArrayList<>();
-        Map<MarketTopic, Integer> perTopic = new EnumMap<>(MarketTopic.class);
+        Map<MarketTopic, Integer> told = new EnumMap<>(MarketTopic.class);
         for (Picked picked : found) {
             MarketTopic topic = MarketTopic.of(picked.entry().headline().headline());
-            if (perTopic.getOrDefault(topic, 0) >= 2 || !taken.add(gist(picked.entry()))) continue;
-            perTopic.merge(topic, 1, Integer::sum);
+            if (told.getOrDefault(topic, 0) >= perTopic || !taken.add(gist(picked.entry()))) continue;
+            told.merge(topic, 1, Integer::sum);
             varied.add(picked);
         }
         return varied;

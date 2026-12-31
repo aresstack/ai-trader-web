@@ -56,7 +56,7 @@ public final class ViewTools {
                                         + "indices, sectors; or the name of a perspective.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("instrument", "Name, WKN or ISIN of the security the window shall "
-                                        + "show. Only for kinds that show one security, and for trade_plan, strategies and pullbacks.",
+                                        + "show. Only for kinds that show one security, e.g. strategies or trade_plan, and for evaluation and pullbacks.",
                                         DeskTool.Kind.TEXT, false)),
                         arguments -> DeskToolResult.text(tools.open(text(arguments, "kind"), text(arguments, "instrument")))))
                 .register(new DeskTool("view_window",

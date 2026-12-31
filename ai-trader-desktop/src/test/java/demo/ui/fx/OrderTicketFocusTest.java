@@ -346,14 +346,17 @@ class OrderTicketFocusTest {
                 && onFx(() -> control("order-products", MenuButton.class).isPresent()));
 
         // Where the share is to be sold again says what the warrant has to do.
-        BigDecimal target = onFx(() -> desk.price(share).multiply(new BigDecimal("1.1")).setScale(0, RoundingMode.HALF_UP));
+        // The order begins in euros, the share itself is followed in dollars.
+        BigDecimal dollars = new BigDecimal("1.25");
+        BigDecimal target = onFx(() -> desk.price(share).multiply(new BigDecimal("1.1")).divide(dollars, 0, RoundingMode.HALF_UP));
+        String followed = String.format(java.util.Locale.GERMANY, "%.2f", target.multiply(dollars));
         onFx(() -> {
             control("order-follow-up", CheckBox.class).orElseThrow().fire();
             number("order-follow-up-limit").setText(target.toPlainString());
             return null;
         });
         List<MenuItem> offers = offers();
-        assertTrue(offers.getFirst().getText().matches("Steigt " + share.name() + " bis .* auf " + target + ",00 \\$"), offers.getFirst().getText());
+        assertTrue(offers.getFirst().getText().matches("Steigt " + share.name() + " bis .* auf " + followed + " \\$"), offers.getFirst().getText());
         assertEquals(List.of("Alle Optionsscheine", "Alle Zertifikate"), offers.subList(offers.size() - 2, offers.size()).stream().map(MenuItem::getText).toList());
         MenuItem best = offers.stream().filter(item -> item.getId() != null).findFirst().orElseThrow();
         desk.shot("order-share-to-warrant.png");

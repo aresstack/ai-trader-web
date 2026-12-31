@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.today.DayPhase;
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
 import com.aresstack.aitrader.application.today.TodayMoment;
+import com.aresstack.aitrader.application.today.TodayStore;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.AccountPosition;
@@ -240,6 +241,18 @@ class DepotCardTest {
         TodayLine head = practice(10149).load(market.moment()).head();
         assertEquals("", head.change());
         assertEquals("Seit Beginn +149,00 € (+1,49 %)", head.note());
+    }
+
+    @Test
+    void withoutALoginThePracticeAccountTellsTheDayBeforeInsteadOfAZeroForToday() {
+        TodayStore.Stored kept = practice(10200).offline(market.moment()).orElseThrow();
+        TodayLine head = kept.content().head();
+        assertEquals("10.200,00 €", head.value());
+        assertEquals("", head.change(), "the record begins on Tuesday, so nothing is known of that day's move");
+        assertEquals("Seit Beginn +200,00 € (+2,00 %)", head.note());
+        assertFalse(kept.content().pending());
+        assertEquals("heute", practice(10149).offline(market.moment()).orElseThrow().content().head().lead());
+        assertEquals(Optional.empty(), card(null).offline(market.moment()), "the depot of the bank can only be read there");
     }
 
     @Test

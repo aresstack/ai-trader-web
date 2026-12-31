@@ -72,9 +72,13 @@ final class JsonTodayStore implements TodayStore {
     @Override public void save(Map<String, Stored> newest) {
         ObjectNode data = MAPPER.createObjectNode();
         newest.forEach((key, stored) -> {
-            ObjectNode card = data.putObject(key);
-            card.put("at", stored.at().toString());
-            card.set("content", MAPPER.valueToTree(stored.content()));
+            try {
+                JsonNode content = MAPPER.valueToTree(stored.content());
+                data.putObject(key).put("at", stored.at().toString()).set("content", content);
+            } catch (RuntimeException unwritable) {
+                // One card that cannot be kept takes no other with it.
+                LOG.log(System.Logger.Level.WARNING, "Der letzte Stand der Karte " + key + " wurde nicht gespeichert", unwritable);
+            }
         });
         write(contents, data);
     }

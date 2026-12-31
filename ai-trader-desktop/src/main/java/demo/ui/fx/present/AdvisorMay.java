@@ -37,6 +37,7 @@ public final class AdvisorMay {
     private static final String WORDS = "aitrader.advisor.words";
     private static final String NAME = "aitrader.advisor.name";
     private static final String REFUSAL = "aitrader.advisor.refusal";
+    private static final String WHOLE = "aitrader.advisor.whole";
 
     private AdvisorMay() {
     }
@@ -112,6 +113,19 @@ public final class AdvisorMay {
      */
     public static void refuses(Control field, Supplier<String> reason) {
         field.getProperties().put(REFUSAL, reason);
+    }
+
+    /**
+     * What a field means together with what stands beside it, e.g. "225 $ (+10 %)" for a field with "225" before a choice
+     * between "$" and "%". Without this an advisor and a lesson only read the bare number.
+     */
+    public static void means(Control field, Supplier<String> whole) {
+        field.getProperties().put(WHOLE, whole);
+    }
+
+    /** See {@link #means}; null for a field whose text says it all. */
+    static String meaning(Node field) {
+        return field.hasProperties() && field.getProperties().get(WHOLE) instanceof Supplier<?> whole ? String.valueOf(whole.get()) : null;
     }
 
     /** What a field says of an entry it does not take, blank while it takes it; null when it tells nothing of that kind. */

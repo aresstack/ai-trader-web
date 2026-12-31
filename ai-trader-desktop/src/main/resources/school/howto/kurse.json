@@ -137,10 +137,10 @@
   },
   {
     "id": "schein-im-chart",
-    "question": "Warum zeigt der Chart die Aktie und nicht meinen Schein?",
-    "also": ["Kurs des Scheins im Chart", "zwischen Aktie und Schein wechseln", "Knopf mit zwei Pfeilen", "Chart vom Optionsschein"],
+    "question": "Wie wechsle ich im Chart zwischen Schein und Aktie?",
+    "also": ["Aktie hinter dem Schein im Chart", "Kurs des Scheins im Chart", "zwischen Aktie und Schein wechseln", "Knopf mit zwei Pfeilen", "Chart vom Optionsschein"],
     "window": "chart",
-    "answer": "Weil die Aktie entscheidet, was aus deinem Schein wird. Unterstützungen und Trends siehst du nur bei ihr.\nWillst du den Kurs des Scheins sehen, klick oben im Titel des Charts auf den Knopf mit den zwei Pfeilen. Noch ein Klick, und du bist wieder bei der Aktie.",
+    "answer": "Wählst du einen Schein, zeigt der Chart seinen Kurs. Klick oben im Titel auf den Knopf mit den zwei Pfeilen, dann siehst du die Aktie dahinter. Noch ein Klick, und du bist wieder beim Schein.\nDer Blick auf die Aktie lohnt sich, denn sie entscheidet, was aus deinem Schein wird. Unterstützungen und Trends siehst du nur bei ihr.",
     "steps": [
       {"say": "Bei einem Schein steht der Knopf mit den zwei Pfeilen gleich hinter diesem Kürzel.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Wertpapier"}}]}
     ],
@@ -151,9 +151,9 @@
     "question": "Wo sehe ich Basispreis und Schwelle meines Scheins?",
     "also": ["Basispreis im Chart", "Knock-out-Linie anzeigen", "Gewinnschwelle im Chart", "Linien meines Scheins ausblenden", "Marken im Chart"],
     "window": "chart",
-    "answer": "Im Chart. Bei einem Schein zeigt er die Aktie dahinter, mit Basispreis, Schwelle und Gewinnschwelle dieses Scheins. Bei der Aktie selbst stehen die Linien aller Scheine, die du auf sie hast.\nFehlt dir einer oder wird es zu voll, klick mit der rechten Maustaste in den Chart. Unter „Marken im Chart“ setzt oder entfernst du den Haken bei jedem Schein.",
+    "answer": "Im Chart der Aktie. Hast du einen Schein gewählt, bringt dich der Knopf mit den zwei Pfeilen oben im Titel dorthin, mit Basispreis, Schwelle und Gewinnschwelle dieses Scheins. Im Fenster der Aktie selbst stehen die Linien aller Scheine, die du auf sie hast.\nFehlt dir einer oder wird es zu voll, klick mit der rechten Maustaste in den Chart. Unter „Marken im Chart“ setzt oder entfernst du den Haken bei jedem Schein.",
     "steps": [
-      {"say": "Doppelklick in deiner Watchlist oder im Depot auf einen Schein. Dieser Chart zeigt dann die Aktie dahinter, mit den Linien des Scheins.", "do": [{"open": {"window": "chart"}}]}
+      {"say": "Doppelklick in deiner Watchlist oder im Depot auf einen Schein, dann oben in diesem Chart auf die zwei Pfeile. Er zeigt die Aktie dahinter, mit den Linien des Scheins.", "do": [{"open": {"window": "chart"}}]}
     ],
     "lesson": "derivate/knock-out-auswaehlen"
   },

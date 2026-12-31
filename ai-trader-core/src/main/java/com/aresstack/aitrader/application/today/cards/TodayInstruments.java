@@ -73,6 +73,11 @@ public final class TodayInstruments {
         });
     }
 
+    /** Asks again for what was not found before: without a login the broker knows no security at all. */
+    public void lookAgain() {
+        known.values().stream().filter(found -> !found.known()).forEach(Kept::expire);
+    }
+
     private Kept<Found> kept(String key, Callable<Found> look) {
         return known.computeIfAbsent(key, ignored -> new Kept<>(worker, nanos, KEEP, RETRY, look));
     }

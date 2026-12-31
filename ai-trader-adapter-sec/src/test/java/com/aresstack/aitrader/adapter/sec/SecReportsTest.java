@@ -2,6 +2,7 @@ package com.aresstack.aitrader.adapter.sec;
 
 import com.aresstack.aitrader.application.insider.InsiderLedger;
 import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.insider.InsiderSummary;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
@@ -236,7 +237,7 @@ class SecReportsTest {
         assertEquals(Instant.parse("2026-03-09T21:05:00Z"), items.get(0).publishedAt());
         assertEquals("DEMO", items.get(0).links().get(0).key());
         assertEquals("Demo Test Corp: Quartalsbericht 10-Q", items.get(1).title());
-        assertTrue(news.marketNews(CLOCK.instant()).isEmpty(), "no announcement is about the market as a whole");
+        assertThrows(NotCovered.class, () -> news.marketNews(CLOCK.instant()), "no announcement is about the market as a whole");
         assertThrows(IllegalStateException.class, () -> news.companyNews("NOPE", CLOCK.instant()));
     }
 }

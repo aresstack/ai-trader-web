@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.today.cards;
 
 import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.today.DayPhase;
 import com.aresstack.aitrader.application.today.Kept;
 import com.aresstack.aitrader.application.today.MarketSentence;
@@ -13,6 +14,7 @@ import com.aresstack.aitrader.application.today.TodayLine;
 import com.aresstack.aitrader.application.today.TodayLine.Course;
 import com.aresstack.aitrader.application.today.TodayLine.Trend;
 import com.aresstack.aitrader.application.today.TodayMoment;
+import com.aresstack.aitrader.application.today.TodayStore;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.today.TodayText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -20,12 +22,15 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.context.RateQuote;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -34,12 +39,20 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
-/** Indexes, the dollar, oil, gold and interest rates with their change and the course of the day. */
+/**
+ * Indexes, the dollar, oil, gold and interest rates with their change and the course of the day. Without a login it shows
+ * the last closes kept on this computer, the reference rate of the euro, and the interest rates, which are published for
+ * everybody.
+ */
 public final class MarketsCard implements TodayCard.Selectable {
     public static final String KEY = "markets";
     /** Yields are published once a day; the line shows about a month of them. */
@@ -51,22 +64,31 @@ public final class MarketsCard implements TodayCard.Selectable {
     private final TodayInstruments instruments;
     private final TodayQuotes quotes;
     private final DayCourses courses;
+    private final LastCloses closes;
+    private final CurrencyRates currencies;
     private final Kept<List<RateQuote>> rates;
+    /** The broker could not be asked the last time, so what it does not know is not known either. */
+    private volatile boolean offline;
+    private volatile Set<String> shownOffline = Set.of();
 
     /**
      * @param entries what can be shown
      * @param chosen  the keys the user chose; empty while the standard applies
      * @param choose  keeps a new choice; empty for the standard
+     * @param closes  what is shown of the indexes without a login
      * @param context the publishers of interest rates; may answer null
      */
     public MarketsCard(List<MarketEntry> entries, Supplier<List<String>> chosen, Consumer<List<String>> choose, TodayInstruments instruments,
-                       TodayQuotes quotes, DayCourses courses, Supplier<MarketContext> context, Executor worker, LongSupplier nanos) {
+                       TodayQuotes quotes, DayCourses courses, LastCloses closes, CurrencyRates currencies, Supplier<MarketContext> context,
+                       Executor worker, LongSupplier nanos) {
         this.entries = List.copyOf(entries);
         this.chosen = Objects.requireNonNull(chosen, "chosen");
         this.choose = Objects.requireNonNull(choose, "choose");
         this.instruments = Objects.requireNonNull(instruments, "instruments");
         this.quotes = Objects.requireNonNull(quotes, "quotes");
         this.courses = Objects.requireNonNull(courses, "courses");
+        this.closes = Objects.requireNonNull(closes, "closes");
+        this.currencies = Objects.requireNonNull(currencies, "currencies");
         rates = new Kept<>(worker, nanos, Duration.ofMinutes(30), Duration.ofMinutes(5), () -> read(context.get()));
     }
 
@@ -105,6 +127,7 @@ public final class MarketsCard implements TodayCard.Selectable {
             boolean there = rates.pending() || rates.get().orElse(List.of()).stream().anyMatch(quote -> quote.id().equals(entry.rate()));
             return there ? "" : "Diesen Zinssatz liefert gerade keine Quelle.";
         }
+        if (offline) return shownOffline.contains(entry.key()) ? "" : "Kommt mit der Anmeldung.";
         Kept<TodayInstruments.Found> found = look(entry.ids());
         return found.pending() || found.get().isPresent() ? "" : "Dafür liefert der Broker keinen Kurs.";
     }
@@ -124,6 +147,7 @@ public final class MarketsCard implements TodayCard.Selectable {
     }
 
     @Override public TodayContent load(TodayMoment moment) {
+        offline = false;
         List<MarketEntry> shown = shown(moment.phase());
         // The first pass names every listing, so that all prices start together.
         List<Listing> listings = new ArrayList<>();
@@ -141,10 +165,16 @@ public final class MarketsCard implements TodayCard.Selectable {
         Map<ListingId, MarketDataSnapshot> prices = quotes.want(KEY, listings);
         pending |= quotes.pending(listings);
 
+        TodayContent content = content(shown, moment, entry -> priced(entry, moment, prices));
+        return content.pending(pending || content.pending());
+    }
+
+    private TodayContent content(List<MarketEntry> shown, TodayMoment moment, Function<MarketEntry, Optional<Priced>> prices) {
+        boolean pending = false;
         List<TodayLine> lines = new ArrayList<>();
         List<Move> moves = new ArrayList<>();
         for (MarketEntry entry : shown) {
-            Optional<Priced> priced = entry.rate().isEmpty() ? priced(entry, moment, prices) : rate(entry, moment);
+            Optional<Priced> priced = entry.rate().isEmpty() ? prices.apply(entry) : rate(entry, moment);
             if (!entry.rate().isEmpty()) pending |= rates.pending();
             if (priced.isEmpty()) continue;
             lines.add(priced.get().line());
@@ -153,6 +183,48 @@ public final class MarketsCard implements TodayCard.Selectable {
         }
         return TodayContent.of(lines).titled(moment.weekend() && !lines.isEmpty() ? "Die Woche an den Märkten" : "")
                 .sentence(MarketSentence.of(moves, moment.today(), moment.weekend())).pending(pending);
+    }
+
+    // ── Without a login ────────────────────────────────────────
+
+    @Override public Optional<TodayStore.Stored> offline(TodayMoment moment) {
+        offline = true;
+        AtomicReference<Instant> newest = new AtomicReference<>();
+        TodayContent content = content(shown(moment.phase()), moment, entry -> entry.ids().contains(MarketEntry.EUR_USD) ? euro(entry, moment) : close(entry, moment).map(close -> {
+            newest.accumulateAndGet(close.at(), (known, made) -> known == null || made.isAfter(known) ? made : known);
+            return line(entry, moment, close);
+        }));
+        shownOffline = content.lines().stream().map(TodayLine::key).collect(Collectors.toSet());
+        return Optional.of(new TodayStore.Stored(content, newest.get()));
+    }
+
+    private Optional<LastCloses.Close> close(MarketEntry entry, TodayMoment moment) {
+        return entry.ids().stream().map(id -> closes.index(id, calendar(entry.hours()), moment.now())).flatMap(Optional::stream).findFirst();
+    }
+
+    private static Priced line(MarketEntry entry, TodayMoment moment, LastCloses.Close close) {
+        Double change = close.change(moment.weekend());
+        String detail = entry.meaning() + (close.closed() ? "\nSchlusskurs vom " + TodayText.day(close.day()) : "\nStand " + TodayText.moment(close.at(), moment.today()))
+                + (moment.weekend() || close.before() == null ? "" : ", Vortag " + TodayText.number(close.before().doubleValue(), entry.decimals()) + unit(entry));
+        TodayLine line = TodayLine.of(entry.key(), entry.name()).value(TodayText.number(close.price().doubleValue(), entry.decimals()) + unit(entry))
+                .note(moment.weekend() ? "" : close.when(moment.today())).detail(detail)
+                .to(TodayTarget.chart(TodayInstruments.named(close.listing(), entry.name(), close.isin(), ""), close.listing()));
+        if (change == null) return new Priced(line, null, false);
+        return new Priced(line.change(TodayText.percent(change), Trend.of(change)), new Move(entry.group(), change, entry.tech(), State.CLOSED, close.day()), false);
+    }
+
+    /** The reference rate the European Central Bank publishes for everybody, against the one before. */
+    private Optional<Priced> euro(MarketEntry entry, TodayMoment moment) {
+        ExchangeRate rate = currencies.rate("EUR", "USD").orElse(null);
+        if (rate == null || rate.day() == null) return Optional.empty();
+        TodayLine line = TodayLine.of(entry.key(), entry.name()).value(TodayText.number(rate.value().doubleValue(), entry.decimals()) + unit(entry))
+                .note(moment.weekend() || rate.day().equals(moment.today()) ? "" : TodayText.ago(rate.day(), moment.today()))
+                .detail(entry.meaning() + "\n" + rate.origin());
+        LocalDate from = moment.weekend() ? rate.day().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) : rate.day();
+        ExchangeRate before = currencies.rateOn("EUR", "USD", TodayMoment.previousTradingDay(from)).orElse(null);
+        if (before == null || before.day() == null || !before.day().isBefore(rate.day())) return Optional.of(new Priced(line, null, false));
+        double change = (rate.value().doubleValue() / before.value().doubleValue() - 1) * 100;
+        return Optional.of(new Priced(line.change(TodayText.percent(change), Trend.of(change)), new Move(entry.group(), change, false, State.CLOSED, rate.day()), false));
     }
 
     private Kept<TodayInstruments.Found> look(List<String> ids) {

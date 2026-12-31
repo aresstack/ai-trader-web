@@ -224,7 +224,7 @@ class TradingDeskDemoRunTest {
             });
             FxHarness.awaitTrue(() -> onFx(() -> !plan.lookup("#plan-empty").isVisible() && !text(plan, "#plan-target").isBlank()));
             onFx(() -> {
-                assertEquals(TradingTestDesk.UNDERLYING.name() + " – Handelsplan", plan.titleProperty().getValue());
+                assertEquals("Neuer Plan für " + TradingTestDesk.UNDERLYING.name(), plan.planEntries().getFirst().getText());
                 plan.close();
                 return null;
             });

@@ -9,6 +9,7 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.Theme;
 import demo.ui.fx.present.ChartPresentation;
+import demo.ui.fx.settings.MemoryPreferences;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.geometry.Bounds;
@@ -42,6 +43,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** In the running program: the marks at the time axis say what happened, open it, and leave when the user hides their kind. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class ChartEventsInTheProgramTest {
+    static {
+        // A run that was stopped halfway leaves its choices on the computer; they must not decide here.
+        MemoryPreferences.use();
+    }
+
     @TempDir Path home;
 
     @AfterEach void back() throws Exception {

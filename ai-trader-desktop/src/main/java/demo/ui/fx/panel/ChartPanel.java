@@ -82,6 +82,7 @@ final class ChartPanel implements WorkspacePanel {
         // An instrument that comes along without a venue of its own, e.g. from a linked window, is shown at the most
         // liquid one, if the setting is on; the other windows keep theirs.
         view.setListingPreference(context.listingPreference());
+        view.setVenueOwner(this::owner);
         if (context.listingPreference() instanceof com.aresstack.aitrader.application.defaults.Defaults defaults) {
             view.setVenuePreselection(defaults::preselectChartListing);
         }

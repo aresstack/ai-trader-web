@@ -97,13 +97,32 @@ in `SettingsTopic` (ein Test prüft das), und jedes Feature kann eigene Einträg
 
 Jeder Weg fragt dieselbe Regel (`Defaults`, `SelectionPolicy`, gespeichert in `defaults.json`):
 
-1. der Platz, auf den man bei diesem Wertpapier schon von Hand gewechselt hat (nicht im Chart),
+1. der Platz, auf den man bei diesem Wertpapier schon von Hand gewechselt hat, auch im Chart,
 2. der bevorzugte Handelsplatz aus Einstellungen › Handelsplatz,
-3. „Automatisch“, also die Regeln nach Art: Aktie Frankfurt, Fonds Xetra, Optionsschein Stuttgart,
-4. der erste verfügbare Platz.
+3. „Automatisch“: der Vergleich der Plätze (unten),
+4. wenn der nichts ergibt, die Regeln nach Art: bei einem Schein der Emittent, sonst Stuttgart, Aktie Frankfurt, Fonds Xetra,
+5. der erste verfügbare Platz.
 
-Ein neuer Chart nimmt den bevorzugten Platz und sonst den ersten aus der Reihenfolge für Charts (Xetra, Tradegate). Hat der Nutzer
-den Platz ausdrücklich gewählt, etwa mit einem Doppelklick im Börsenplatz-Vergleich, gilt der, auch nach einem Neustart.
+**Der Vergleich** (`application/venue`) kennt keinen Platz mit Namen. `VenueRanking` ist die Regel allein, ohne Fenster und ohne
+Anbieter; `LiquidVenues` fragt dafür die Plätze:
+
+| Wertpapier | Genommen wird |
+|---|---|
+| Optionsschein, Zertifikat | der Emittent: Er stellt den ganzen Tag Kurse, zählt aber keinen Handel. Stellt er gerade nichts und ein anderer Platz schon, dann der mit der engsten Spanne |
+| alles andere | wo in den letzten 14 Kalendertagen ohne heute die meisten Stücke gehandelt wurden, für alle Plätze dieselben Tage |
+| ohne gezählten Handel | wo Geld und Brief am engsten beieinander liegen |
+
+- Alle Fenster vergleichen dieselben Plätze (`Defaults.chooseOpened`), eine US-Aktie öffnet sich also meist an Nasdaq oder NYSE.
+  Nur eine Order beginnt an einem Platz in Euro (`Defaults.chooseForOrder`), denn dort kauft der Nutzer ohne Währungstausch.
+- Verglichen wird nur, wenn der Nutzer ein Wertpapier öffnet. Das Ergebnis gilt für den Tag; laufende Kurse wechseln keinen Platz.
+  Hat ein Platz nicht geantwortet, wird nach fünf Minuten beim nächsten Öffnen neu verglichen. Länger als 2,5 Sekunden wartet niemand.
+- Ganze Listen (Screener, Depot) fragen nicht jeden Platz, für sie gelten Punkt 1, 2 und ab 4 (`Defaults.choose`).
+- Was die Bank zu einem Platz nicht sagt, steht grau in der Liste („EMI: gerade keine Angaben“, „Emittent: Deine Bank liefert
+  keinen Kurs“, `VenueGaps`). Plätze eines anderen Wertpapiers springen nie ein.
+- Im Protokoll steht zu jedem Vergleich, was zur Wahl stand („Handelsplatz für …“), und zu jedem fehlenden Platz der Grund
+  („Handelsplatz … fehlt: …“).
+
+Hat der Nutzer den Platz ausdrücklich gewählt, etwa mit einem Doppelklick im Börsenplatz-Vergleich, gilt der, auch nach einem Neustart.
 
 `TradingVenue` führt die Kennungen verschiedener Anbieter zusammen: Xetra heißt „ETR“ oder „XTR“, Stuttgart „STU“ oder
 „STG“. Bis dahin passten die Regeln für Fonds und Optionsscheine nie auf die Kennungen von comdirect; diese Werte öffnen

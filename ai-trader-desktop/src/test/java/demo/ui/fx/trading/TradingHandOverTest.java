@@ -133,7 +133,7 @@ class TradingHandOverTest {
                 return null;
             });
             onFx(() -> {
-                assertEquals("Demo Industrie AG – Handelsplan", view.titleProperty().getValue());
+                assertEquals("Demo Industrie AG", view.editor().basis().share().name());
                 assertEquals("Demo-Meldung: Auftragseingang unter Erwartung", text(view, "#plan-idea"));
                 view.details().turnTo(PlanDetails.Page.REASONS);
                 assertEquals("Demo-Agentur", text(view, "#plan-source"));

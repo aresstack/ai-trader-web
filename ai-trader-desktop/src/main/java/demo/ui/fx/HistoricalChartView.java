@@ -101,6 +101,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final javafx.scene.layout.HBox recentTools = new javafx.scene.layout.HBox(2);
     private final demo.ui.fx.ui.ValueChip instrumentChip = new demo.ui.fx.ui.ValueChip("Wertpapier");
     private final demo.ui.fx.ui.ValueChip periodChip = new demo.ui.fx.ui.ValueChip("Intervall");
+    private java.util.function.Supplier<Instrument> venueOwner = () -> null;
     private final demo.ui.fx.ui.ValueChip venueChip = new demo.ui.fx.ui.ValueChip("Handelsplatz");
     private final ToggleGroup rangePills = new ToggleGroup();
     private final javafx.scene.layout.HBox pills = new javafx.scene.layout.HBox(2);
@@ -1402,16 +1403,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (value != null && !value.name().isBlank() && !value.name().equals(search.getText())) search.setText(value.name());
         });
         instrumentChip.setValue("Wertpapier");
-        venueChip.setItems(() -> {
-            List<MenuItem> items = new ArrayList<>();
-            for (Listing candidate : picker.listings()) {
-                RadioMenuItem item = new RadioMenuItem(InstrumentText.listing(candidate));
-                item.setSelected(candidate.equals(picker.listing()));
-                item.setOnAction(event -> picker.chooseListing(candidate));
-                items.add(item);
-            }
-            return items;
-        });
+        venueChip.setItems(this::venueItems);
         picker.listingProperty().addListener((observable, oldValue, value) -> {
             venueChip.setValue(value == null ? "Handelsplatz" : value.venue());
             venueChip.setDisable(value == null);
@@ -1489,18 +1481,44 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         items.add(choice("Zeitraum", ranges, List.of(ChartRange.values())));
         items.add(choice("Intervall", periods, List.of(AggregationPeriod.values())));
         javafx.scene.control.Menu venue = new javafx.scene.control.Menu("Handelsplatz");
-        for (Listing candidate : picker.listings()) {
-            RadioMenuItem item = new RadioMenuItem(InstrumentText.listing(candidate));
-            item.setSelected(candidate.equals(picker.listing()));
-            item.setOnAction(event -> picker.chooseListing(candidate));
-            venue.getItems().add(item);
-        }
+        venue.getItems().addAll(venueItems());
         venue.setDisable(venue.getItems().isEmpty());
         items.add(venue);
         return items;
     }
 
     /** Last price and change against the previous close, from the shared market-data stream. */
+    /**
+     * Every venue of the security on screen, and in grey what the broker does not tell. In the window of a warrant that shows
+     * its share the list says first whose venues these are.
+     */
+    public List<MenuItem> venueItems() {
+        List<MenuItem> items = new ArrayList<>();
+        Instrument shown = picker.instrument(), owner = venueOwner.get();
+        if (picker.listings().isEmpty()) return items;
+        if (shown != null && owner != null && !owner.id().equals(shown.id())) items.add(note("Börsen von " + overview.commonName(shown)));
+        for (Listing candidate : picker.listings()) {
+            RadioMenuItem item = new RadioMenuItem(InstrumentText.listing(candidate));
+            item.setSelected(candidate.equals(picker.listing()));
+            item.setOnAction(event -> picker.chooseListing(candidate));
+            items.add(item);
+        }
+        for (String missing : com.aresstack.aitrader.application.venue.VenueGaps.of(shown, picker.listings())) items.add(note(missing));
+        return items;
+    }
+
+    private static MenuItem note(String text) {
+        MenuItem item = new MenuItem(text);
+        item.setMnemonicParsing(false);
+        item.setDisable(true);
+        return item;
+    }
+
+    /** @param owner the security the window belongs to, which is not always the one its chart shows */
+    public void setVenueOwner(java.util.function.Supplier<Instrument> owner) {
+        venueOwner = owner;
+    }
+
     private void followQuote(Listing listing) {
         followQuote(listing, true);
     }
@@ -1657,7 +1675,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     /** See {@link InstrumentPicker#setVenuePreselection}. */
-    public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
+    public void setVenuePreselection(com.aresstack.aitrader.application.workspace.ListingPreference rule) {
         picker.setVenuePreselection(rule);
     }
 

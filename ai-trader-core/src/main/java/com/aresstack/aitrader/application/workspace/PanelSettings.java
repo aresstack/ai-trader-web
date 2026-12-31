@@ -108,8 +108,8 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
      *
      * @param analysis true while the window shows the multi-timeframe analysis instead of the chart;
      *                 the chart's own settings stay untouched meanwhile
-     * @param productPrices with a warrant or a certificate chosen the window shows its own prices; otherwise those of
-     *                 the share behind it, which are longer and without gaps
+     * @param productPrices with a warrant or a certificate chosen the window shows its own prices, as every chart does at
+     *                 first; otherwise those of the share behind it
      */
     record ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
                          List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
@@ -127,12 +127,12 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             patternLines = Math.max(0, Math.min(100, patternLines));
         }
 
-        /** With the share behind a warrant or a certificate. */
+        /** With the prices of a warrant or a certificate itself. */
         public ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
                              List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
                              boolean contributions, List<String> patterns, boolean patternsHidden, String patternFilter, int patternLines) {
             this(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter,
-                    patternLines, false);
+                    patternLines, true);
         }
 
         /** With the lines of formations left out until the mouse points at them. */

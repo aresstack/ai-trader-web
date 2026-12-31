@@ -1,15 +1,18 @@
 package demo.ui.fx.research.today;
 
+import com.aresstack.aitrader.application.today.TodayMoment;
+
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * Works out where everything on the start page goes, in numbers only.
  *
  * <p>The page fits its window whenever it can: the cards get as many columns as they can still be read in, and what is
- * left over goes to the lines, to the day lines of the markets and at last to the cards. The first cards are never
- * narrower than those behind them. Only a window that is too small for all of it scrolls; it then shows whole rows and
- * the beginning of the next one.
+ * left over goes to the lines, to the day lines of the markets and at last to the cards. A large window has room for
+ * further lines on each card ({@link #lines}). The first cards are never narrower than those behind them. Only a window
+ * that is too small for all of it scrolls; it then shows whole rows and the beginning of the next one.
  */
 final class PageFit {
     static final double GAP = 8;
@@ -27,6 +30,10 @@ final class PageFit {
     private static final double MIN_CARD = 360;
     private static final double MIN_LINE = 36;
     private static final double MAX_LINE = 58;
+    /** On a page whose cards show as many lines as they can, the lines take some of the room that is still left. */
+    private static final double TALL_LINE = 66;
+    /** Cards get further lines only as long as every line keeps this height: otherwise fewer of them read better. */
+    private static final double FURTHER_LINE = 54;
     /** Wide enough for the longest name and its change next to each other. */
     private static final double MIN_TILE_WIDTH = 164;
     private static final double MIN_TILE = 44;
@@ -75,6 +82,20 @@ final class PageFit {
         return fitting != null ? fitting : scrolling(width - SCROLL_BAR, height, top, tiles, lines);
     }
 
+    /**
+     * How many lines each of so many cards may show, so that a large window is filled and none has to scroll for them.
+     *
+     * @return between {@link TodayMoment#FEW}, which is what a page of usual size has room for, and {@link TodayMoment#MANY}
+     */
+    static int lines(double width, double height, double top, int tiles, int cards) {
+        if (cards == 0) return TodayMoment.FEW;
+        for (int most = TodayMoment.MANY; most > TodayMoment.FEW; most--) {
+            Plan plan = fitting(width, height, top, tiles, Collections.nCopies(cards, most));
+            if (plan != null && plan.line() >= FURTHER_LINE) return most;
+        }
+        return TodayMoment.FEW;
+    }
+
     private static Plan fitting(double width, double height, double top, int tiles, List<Integer> lines) {
         double room = height - top - markets(width, tiles, MIN_TILE);
         if (lines.isEmpty()) return room < 0 ? null : place(width, top, tiles, Math.min(MAX_TILE, MIN_TILE + room / Math.max(1, tileRows(width, tiles))),
@@ -101,6 +122,9 @@ final class PageFit {
         int tileRows = tileRows(width, tiles);
         double taller = tileRows == 0 ? 0 : Math.floor(Math.min(MAX_TILE - MIN_TILE, left / tileRows));
         left -= taller * tileRows;
+        double further = Math.floor(Math.min(TALL_LINE - line, left / best.sum()));
+        line += further;
+        left -= further * best.sum();
         // A card may keep some room below its lines, but it does not turn into an empty box.
         double extra = Math.min(left / best.counts().size(), 1.2 * line);
         return place(width, top, tiles, MIN_TILE + taller, best, lines, line, extra, false);

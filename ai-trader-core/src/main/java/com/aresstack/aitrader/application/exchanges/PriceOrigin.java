@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.exchanges;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
+import com.aresstack.aitrader.application.venue.VenueRanking.Choice;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
@@ -57,9 +58,15 @@ public record PriceOrigin(KnownPrice shown, String from, String age, VenueReason
      * @param share    for a product the price of what it follows; null while there is none
      * @param policy   how the program chooses a venue; null when it has no rules
      * @param provider who delivers the prices, e.g. "comdirect"; empty when they are invented
+     * @param compared what the comparison of the venues has brought for the security
      */
     public record Known(ProductLink link, Listing listing, List<VenueQuote> venues, ConsolidatedPrice others, MarketDataSnapshot share, SelectionPolicy policy,
-                        CurrencyRates rates, String provider) {
+                        CurrencyRates rates, String provider, List<Choice> compared) {
+        public Known(ProductLink link, Listing listing, List<VenueQuote> venues, ConsolidatedPrice others, MarketDataSnapshot share, SelectionPolicy policy,
+                     CurrencyRates rates, String provider) {
+            this(link, listing, venues, others, share, policy, rates, provider, List.of());
+        }
+
         private Stream<SourceRating> elsewhere() {
             return others == null ? Stream.empty() : others.ratings().stream().filter(rating -> rating.candidate().kind() != PriceKind.VENUE_QUOTE);
         }
@@ -80,7 +87,7 @@ public record PriceOrigin(KnownPrice shown, String from, String age, VenueReason
         List<KnownPrice> rows = Stream.concat(Stream.of(shown), others.stream()).sorted(KnownPrice.ORDER).map(row -> !row.current() ? row
                 : row.apart() ? row.remarked("weicht ab") : most.isPresent() && row.pieces().equals(most) ? row.remarked("meister Handel heute") : row).toList();
         return new PriceOrigin(shown, from(shown, link, known.provider()), age(shown, quote, link, now, zone),
-                VenueReason.of(known.policy(), link.instrument(), known.venues().stream().map(VenueQuote::listing).toList(), known.listing()),
+                VenueReason.of(known.policy(), link.instrument(), known.venues().stream().map(VenueQuote::listing).toList(), known.listing(), known.compared()),
                 agreement.words(), agreement.doubtful(), behind(known, now, zone), rows);
     }
 

@@ -2,6 +2,8 @@ package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.adapter.demo.trading.history.HistoryFixtures;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -158,10 +160,12 @@ class EvaluationInProgramTest {
             await("the result comes by itself", EvaluationInProgramTest::ready);
 
             // Opened without the connection it takes the prices the program has collected, and all the others after the login.
+            String isin = desk.workspace().state().selectionOf(window).orElseThrow().instrument().isin();
+            await("the program collects them in the background", () -> desk.services().find(DailyHistory.class).orElseThrow().stored(isin, HomeMarket.GERMANY).isPresent());
             signOut(desk);
             assertTrue(ready(), "what was there stays");
             window = again(desk, window);
-            await("a result from the year at hand", () -> ready() && meaning().endsWith("in einem Jahr"));
+            await("a result from the time at hand, a year or more", () -> ready() && meaning().contains(" in ") && !meaning().endsWith("in 5 Jahren"));
             desk.login();
             await("all five years by themselves", () -> ready() && meaning().endsWith("in 5 Jahren"));
 

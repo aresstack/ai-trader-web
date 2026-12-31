@@ -26,8 +26,14 @@ Zeigt jemand die Suche vor, etwa eine Lektion (`FinderDesk.rehearse`), stehen di
 - **Sofort gefüllt.** Die Vorgaben kommen aus „Mein Handel“ und aus der Schwankung der Aktie: übliche Haltedauer, ein Ziel,
   das der Kurs in dieser Zeit oft erreicht, ein Stopp, eine Stückzahl, bei der der schlechte Fall höchstens das erlaubte
   Risiko kostet. Der Emittent ist der zuletzt gewählte.
-- **Grau und schwarz.** Was das Programm eingesetzt hat, steht grau in der Leiste, was der Nutzer gesagt hat, schwarz. Ein
-  leeres Feld heißt: wieder die Vorgabe.
+- **Zahl, Einheit, Rechenwert** (`LevelField`). Bei Kursziel und Stopp steht im Feld nur die Zahl des Nutzers, daneben die Wahl, was
+  sie bedeutet (Kurs, Prozent, automatisch, beim Stopp auch „ohne“), und dahinter unveränderlich, was daraus folgt: „510 $ = +8,2 %“
+  oder „+12,5 % = 530,12 $“. Wer die Einheit wechselt, behält den Wert. Prozent bleiben Prozent, auch wenn der Kurs weiterläuft;
+  im Chart gezogen ist es ein Kurs.
+- **Automatisch ist sichtbar.** Ein geleertes Feld bleibt leer, daneben steht „automatisch“ und der Wert, mit dem gerechnet wird. Hat
+  der Kurs ein eigenes Ziel schon erreicht, steht das ebenfalls da.
+- **Berater und Lektionen** lesen Feld, Einheit und Rechenwert in einem, z. B. „510 $ (+8,2 %)“ (`AdvisorMay.means`), und dürfen
+  „+10 %“, „212“ oder „ohne“ eintragen.
 - **Beide Fenster, ein Satz.** Was zu einer Aktie gesagt wurde, gilt in beiden Fenstern und bleibt für diese Aktie, bis
   das Programm endet.
 - **Haken und Ausrufezeichen.** Der Haken heißt: Alle Faustregeln (`domain.finder.ProductRules`) sind eingehalten. Beim
@@ -137,7 +143,10 @@ context.research().find(FinderDesk.class).ifPresent(desk -> desk.open(
 
 `open(request)` sucht nach dieser Aktie, Erwartung, Produktart und in diesen Grenzen: endet nach diesem Tag, höchstens dieser
 Hebel, mindestens so weit weg von der Schwelle. Ist das Fenster offen, bekommt die Suche dort einen eigenen Reiter, sonst geht
-es auf. `open(request, schein)` sucht Nachfolger für einen Schein. Die
+es auf. `open(request, schein)` sucht Nachfolger für einen Schein: Er
+steht als erste Zeile in der Liste („Bisher: Call 70 bis 20.03.26“), gerechnet mit
+derselben Erwartung und demselben Einsatz wie die anderen, und bleibt dort, wie
+auch immer sortiert ist. Solange sein Kurs unterwegs ist, ist die Zeile leer. Die
 Grenzen stehen als kleine Marke in der Leiste; ein Klick darauf zeigt wieder alles. Auf dem JavaFX-Thread aufrufen.
 
 Wer nur die Papiere braucht und kein Fenster, fragt den Dienst dahinter: `context.research().find(FittingProducts.class)`,
@@ -150,7 +159,7 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 | `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle drei Fenster gemeinsam; öffnet das Fenster von außen |
 | `ProductFinderView` | die Suche nach der Erwartung: folgt der Aktie, fragt den Dienst, legt Liste, Chart und Text an ihren Platz |
 | `panel.DerivativeFinderPanel` | das Fenster mit seinen Reitern: welche Suche vorn ist und was die anderen behalten (`ProductFinderView.Stand`) |
-| `ExpectationBar`, `SentencePane`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
+| `ExpectationBar`, `SentencePane`, `LevelField`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
 | `ProductTable`, `ProductRow` | die Liste |
 | `TargetChart` | der Chart mit Ziel und Stopp |
 | `ProductPane`, `HandOver` | das gewählte Papier in Worten und die Wege zu Order, Übungskonto, Alarm, Watchlist, Chart |
