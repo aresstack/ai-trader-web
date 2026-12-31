@@ -743,6 +743,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ShowTab show -> linked(state, show.panelId());
             case CloseTab close -> linked(state, close.panelId());
             case LinkTab link when state.panel(link.panelId()).filter(panel -> link.tabId().equals(panel.tab())).isPresent() -> linked(state, link.panelId());
+            // News that turn to the security of their window, or away from it.
+            case ConfigureNews news -> linked(state, news.panelId());
             case OpenInstrumentPanel open -> workedIn(state, result.reference());
             case OpenPanel open -> workedIn(state, result.reference());
             case FocusPanel focus -> workedIn(state, focus.panelId());
@@ -757,17 +759,20 @@ public final class WorkspaceCommandBus implements CommandBus {
         resolvePanel(state, reference).map(PanelState::panelId).filter(state::inCenter).ifPresent(id -> workedIn(state, id));
     }
 
-    /** A window with an instrument or a colour of its own from now on has the focus; one that follows changes nothing. */
+    /**
+     * A window with an instrument or a colour of its own from now on has the focus; one that follows, or is about
+     * something else at the moment, changes nothing.
+     */
     private void linked(WorkspaceState state, String panelId) {
-        boolean follows = state.panel(panelId).filter(PanelState::followsFocus).isPresent();
-        if (follows) activeWindows.follows(state.perspectiveId(), panelId);
+        boolean leads = state.panel(panelId).filter(panel -> !panel.followsFocus() && panel.aboutInstrument()).isPresent();
+        if (!leads) activeWindows.follows(state.perspectiveId(), panelId);
         else workedIn(state, panelId);
     }
 
     private void workedIn(WorkspaceState state, String panelId) {
         PanelState panel = panelId == null ? null : state.panel(panelId).orElse(null);
         if (panel == null) return;
-        if (panel.kind().instrumentBound()) activeWindows.worked(state, panel.selectionGroup(), panelId);
+        if (panel.kind().instrumentBound()) activeWindows.worked(state, panel.aboutInstrument() ? panel.selectionGroup() : null, panelId);
         // A click into the news of a security is no word about a place, even if the window has one in reserve.
         if (!panel.kind().narrowedBy().isEmpty() && !panel.kind().instrumentBound()) leadLists(workspace(), panel);
     }

@@ -371,6 +371,32 @@ class WindowLinkTest {
         assertEquals(List.of(own, matters), List.of(panel(news).settings(), panel(other).settings()), "the other window of the colour was not asked");
     }
 
+    /** Their title names no security, so a click into them says nothing about the one they keep for later. */
+    @Test void newsOfSomethingElseLeadNoOtherWindow() {
+        start();
+        String chart = chart(sap, sapEtr), news = side(PanelKind.NEWS), company = of(PanelKind.COMPANY);
+        run(AssignInstrument.of(news, eon, eonFra));
+        assertEquals("EOAN", shown(company));
+        run(new ConfigureNews(news, new NewsSettings(Scope.IMPORTANT)));
+        assertTrue(bus.leadingWindow(state()).isEmpty());
+        assertEquals("EOAN", shown(company), "it stays, although the chart with SAP lies behind");
+
+        click(chart);
+        click(news);
+        assertEquals("SAP", shown(company));
+        assertEquals(chart, bus.leadingWindow(state()).orElseThrow().panelId());
+        assertEquals(sapEtr, bus.focusSelection(state()).orElseThrow().listing());
+        run(new LinkPanel(news, BLUE.id()));
+        run(new LinkPanel(news, null));
+        assertEquals("SAP", shown(company), "neither does its chain");
+
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        run(new ConfigureNews(news, new NewsSettings(Scope.THIS)));
+        assertEquals("EOAN", shown(news));
+        assertEquals("EOAN", shown(company), "back to its security it leads like any other window");
+        assertEquals(eonFra, bus.focusSelection(state()).orElseThrow().listing());
+    }
+
     /** The trade plan does it when the user opens another plan in it: nobody named an instrument there. */
     @Test void aWindowThatTurnsToAnInstrumentKeepsItsChain() {
         start();

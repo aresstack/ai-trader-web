@@ -2,6 +2,7 @@ package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -105,10 +106,13 @@ final class PlanIdeaSources implements AutoCloseable {
         return List.of();
     }
 
+    /** What is written about the share, in German where the news window knows it already; nothing is translated for this list alone. */
     private List<NewsHeadline> news(ResearchServices services, Instrument share) {
         Instant since = desk.environment().clock().instant().minus(NEWS_SINCE);
+        NewsInGerman german = services.findOr(NewsInGerman.class, NewsInGerman.none());
         return services.findOr(SecurityNews.class, SecurityNews.none()).read(share, since, SecurityNews.Effort.FULL).entries().stream().map(NewsEntry::headline)
-                .filter(report -> !report.time().isBefore(since)).toList();
+                .filter(report -> !report.time().isBefore(since))
+                .map(report -> new NewsHeadline(report.id(), report.time(), german.shown(report.headline()), report.source(), report.instrumentIds(), report.countryIds())).toList();
     }
 
     @Override public void close() {

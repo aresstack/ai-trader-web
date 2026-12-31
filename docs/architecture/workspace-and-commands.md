@@ -168,7 +168,9 @@ Farbe hat, egal ob es in der Mitte oder an der Seite steht (`ActiveWindows`). Du
 folgt; führen kann es trotzdem. Wird das führende Fenster geschlossen, geparkt oder ausgeblendet, übernimmt das vorige. Wird es selbst
 verknüpft, ändert sich nichts: Sein Instrument bleibt in ihm und in allen verknüpften Fenstern stehen, bis der Nutzer sich einem anderen
 Fenster zuwendet oder etwas in einer Liste wählt. Was dahinter liegt, spielt keine Rolle. Ein verknüpftes Fenster führt nie, und ein
-Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts.
+Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts. Ebenso ein Nachrichtenfenster, das gerade nicht von seinem Instrument
+handelt, etwa auf „Wichtiges“ (`PanelState.aboutInstrument`): Sein Titel nennt keins, also zieht ein Klick hinein die anderen auch nicht
+auf eins.
 Nach jedem Command gibt der Bus das Instrument des führenden Fensters an die verknüpften weiter (`followFocus`).
 
 **Wahl in einer Liste.** In jeder Liste, die andere Fenster steuert (`PanelKind.lists()`), markieren ein Klick und die Pfeiltasten
