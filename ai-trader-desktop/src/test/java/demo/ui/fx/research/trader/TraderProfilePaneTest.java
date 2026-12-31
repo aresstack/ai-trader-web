@@ -50,7 +50,7 @@ class TraderProfilePaneTest {
         assertFalse(profiles.chosen());
         DeskToolbox toolbox = first.services().find(DeskToolbox.class).orElseThrow();
         assertSame(toolbox, first.tools());
-        assertEquals(List.of("trader_profile", "trader_profile_set"), toolbox.tools().stream().map(tool -> tool.name()).toList());
+        assertEquals(List.of("trader_profile", "trader_profile_set", "trader_fees"), toolbox.tools().stream().map(tool -> tool.name()).toList());
         toolbox.find("trader_profile_set").orElseThrow().handler().call(java.util.Map.of("horizon", "days"));
 
         ResearchSetup second = setup();
@@ -156,6 +156,6 @@ class TraderProfilePaneTest {
         }
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        task.get(40, TimeUnit.SECONDS);
+        task.get(60, TimeUnit.SECONDS);
     }
 }

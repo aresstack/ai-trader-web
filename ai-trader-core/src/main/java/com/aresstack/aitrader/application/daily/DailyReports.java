@@ -44,6 +44,7 @@ public final class DailyReports {
 
     private final Clock clock;
     private final ZoneId zone;
+    private final DailySchedule schedule;
     private final DailySources sources;
     private final Supplier<Optional<BackgroundModel>> model;
     private final DailyReportStore store;
@@ -60,6 +61,7 @@ public final class DailyReports {
     public DailyReports(Clock clock, ZoneId zone, DailySources sources, Supplier<Optional<BackgroundModel>> model, DailyReportStore store, HeadlinePlaces places) {
         this.clock = clock;
         this.zone = zone;
+        schedule = new DailySchedule(zone);
         this.sources = sources;
         this.model = model;
         this.store = store;
@@ -72,7 +74,7 @@ public final class DailyReports {
 
     /** The report that fits this moment. */
     public DailyKind fitting() {
-        return DailyKind.at(today(), clock.instant().atZone(zone).toLocalTime());
+        return schedule.fitting(clock.instant());
     }
 
     /** The day that report belongs to: the week is told on Saturday, and on Sunday that report still fits. */

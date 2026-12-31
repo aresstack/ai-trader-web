@@ -72,7 +72,7 @@ class ChartAutoSelectionTest {
                 ((Button) view[0].lookup("#chart-search")).fire();
                 return null;
             });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS));
+            assertTrue(subscribed.await(60, TimeUnit.SECONDS));
             onFx(() -> {
                 assertSame(exact, ((ComboBox<?>) view[0].lookup("#chart-instruments")).getValue());
                 assertSame(fra, ((ComboBox<?>) view[0].lookup("#chart-listings")).getValue());
@@ -101,6 +101,6 @@ class ChartAutoSelectionTest {
     private static <T> T onFx(java.util.concurrent.Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

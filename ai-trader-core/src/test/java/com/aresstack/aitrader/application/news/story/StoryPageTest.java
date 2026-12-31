@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.news.story;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
 import org.junit.jupiter.api.Test;
@@ -124,6 +125,45 @@ class StoryPageTest {
         assertEquals(List.of("Treffer in allen Nachrichten"),
                 captions(StoryPage.of(stories, hits.withText("seen-big"), SHARE, look(), NewsInGerman.none(), NOW, BERLIN)));
         assertTrue(StoryPage.of(stories, hits.withText("anderswo"), SHARE, look(), NewsInGerman.none(), NOW, BERLIN).empty(), "what else matters is no answer to a search");
+    }
+
+    /** "Musterland" is where the stories with this company are from. */
+    private static final MarketPart THERE = new MarketPart(MarketScope.ALL.withPlace(MarketScope.Place.index("DEMOINDEX", "Musterland", Set.of("DE"))), Set.of("DEMO1"),
+            isin -> java.util.Optional.empty());
+
+    private StoryPage there(Scope scope, String text) {
+        return StoryPage.of(stories, StoryFilter.of(scope).with(THERE).withText(text), SHARE, look(), NewsInGerman.none(), NOW, BERLIN);
+    }
+
+    @Test void whatMattersAboutAPlaceGoesOnWithEverythingElseAboutIt() {
+        StoryPage page = there(Scope.IMPORTANT, "");
+        assertEquals(List.of("Neu seit gestern, 22:00", "Weitere Meldungen"), captions(page));
+        assertEquals(List.of("fresh-own"), ids(page.sections().get(0)));
+        assertEquals(List.of("seen-own"), ids(page.sections().get(1)));
+        assertEquals(2, page.found().size(), "all of it was asked for");
+        assertEquals(List.of("Heute", "Montag, 28. Dezember"), captions(there(Scope.ALL, "")));
+
+        MarketPart quiet = new MarketPart(THERE.scope(), Set.of("DEMO7"), THERE.lines());
+        List<NewsStory> little = List.of(story("small", Duration.ofHours(3), 2, "DEMO7"), stories.get(1));
+        assertEquals(List.of("Gerade nichts Wichtiges. Alle Meldungen"),
+                captions(StoryPage.of(little, StoryFilter.of(Scope.IMPORTANT).with(quiet), SHARE, look(), NewsInGerman.none(), NOW, BERLIN)));
+    }
+
+    @Test void theNewsOfASecurityDoNotGoByThePlace() {
+        assertEquals(page(Scope.THIS, SHARE, look()), there(Scope.THIS, ""));
+        assertEquals(List.of("Neu seit gestern, 22:00", "Weitere Meldungen"), captions(StoryPage.of(stories, StoryFilter.of(Scope.THIS).with(THERE), Focus.none(), look(),
+                NewsInGerman.none(), NOW, BERLIN)), "without one there is only the place");
+    }
+
+    @Test void aSearchBeginsWithThePlaceAndFindsTheRestAsWell() {
+        for (Scope scope : List.of(Scope.IMPORTANT, Scope.ALL)) {
+            StoryPage page = there(scope, "meldung");
+            assertEquals(List.of("Treffer zu „Musterland“", "Weitere Treffer"), captions(page), scope.label());
+            assertEquals(List.of("fresh-own", "seen-own"), ids(page.sections().get(0)), "the unimportant as well");
+            assertEquals(5, page.stories().size());
+        }
+        assertEquals(List.of("Treffer in allen Nachrichten"), captions(there(Scope.ALL, "seen-big")));
+        assertEquals(List.of("Direkt zu Mustermotoren", "Weitere Treffer"), captions(there(Scope.THIS, "meldung")));
     }
 
     @Test void everythingGoesByDay() {

@@ -75,7 +75,7 @@ public final class FxMarketFacts {
         this.worker = worker;
         usRate.show(MarketFacts.rate(US_TITLE, MarketFacts.US_RATE, null, provider -> ""));
         euroRate.show(MarketFacts.rate(EURO_TITLE, MarketFacts.EURO_RATE, null, provider -> ""));
-        pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: nicht mit dem Broker verbunden."));
+        pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: Du bist nicht angemeldet."));
         // The figures live as long as the title bar; timer and listener may stay for the session.
         Timeline again = new Timeline(new KeyFrame(ASK_AGAIN, event -> {
             askRates();
@@ -136,7 +136,7 @@ public final class FxMarketFacts {
         if (old != null) worker.execute(() -> close(old));
         // A quote that stopped running keeps its last value; its tooltip still says when it was received.
         if (state != ConnectionController.State.CONNECTED) {
-            if (pairQuote == null) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: nicht mit dem Broker verbunden."));
+            if (pairQuote == null) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: Du bist nicht angemeldet."));
             return;
         }
         if (pairQuote == null) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Der Kurs wird beim Broker gesucht …"));

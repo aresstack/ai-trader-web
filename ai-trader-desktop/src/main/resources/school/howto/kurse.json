@@ -150,9 +150,9 @@
     "question": "Wo sehe ich Basispreis und Schwelle meines Scheins?",
     "also": ["Basispreis im Chart", "Knock-out-Linie anzeigen", "Gewinnschwelle im Chart", "Linien meines Scheins ausblenden", "Marken im Chart"],
     "window": "chart",
-    "answer": "Im Chart der Aktie. Für jeden Schein, den du hast oder beobachtest, zeichnet das Programm von selbst Basispreis, Schwelle und Gewinnschwelle ein.\nWird es zu voll, klick mit der rechten Maustaste in den Chart. Unter „Marken im Chart“ nimmst du den Haken bei einem Schein weg.",
+    "answer": "Im Chart. Bei einem Schein zeigt er die Aktie dahinter, mit Basispreis, Schwelle und Gewinnschwelle dieses Scheins. Bei der Aktie selbst stehen die Linien aller Scheine, die du auf sie hast.\nFehlt dir einer oder wird es zu voll, klick mit der rechten Maustaste in den Chart. Unter „Marken im Chart“ setzt oder entfernst du den Haken bei jedem Schein.",
     "steps": [
-      {"say": "Öffne den Chart der Aktie, nicht den des Scheins. Dort stehen die Linien, sobald du einen Schein auf sie hast.", "do": [{"open": {"window": "chart"}}]}
+      {"say": "Doppelklick in deiner Watchlist oder im Depot auf einen Schein. Dieser Chart zeigt dann die Aktie dahinter, mit den Linien des Scheins.", "do": [{"open": {"window": "chart"}}]}
     ],
     "lesson": "derivate/knock-out-auswaehlen"
   },

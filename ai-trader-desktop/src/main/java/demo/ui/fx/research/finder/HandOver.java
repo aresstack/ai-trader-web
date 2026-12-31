@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeTicket;
@@ -44,7 +45,7 @@ import java.util.function.Supplier;
  * <p>The list knows a product only by its number. Before anything else can be done with it the broker is asked for it.
  */
 final class HandOver {
-    static final String OFFLINE = "Dafür mit dem Broker verbinden.";
+    static final String OFFLINE = Offline.NEEDED;
 
     /**
      * What is handed over.
