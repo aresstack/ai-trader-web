@@ -13,6 +13,7 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.screener.CollectedDays;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
 import javafx.event.ActionEvent;
@@ -164,8 +165,9 @@ class EvaluationInProgramTest {
             await("the program collects them in the background", () -> desk.services().find(DailyHistory.class).orElseThrow().stored(isin, HomeMarket.GERMANY).isPresent());
             signOut(desk);
             assertTrue(ready(), "what was there stays");
+            CollectedDays.keepNewest(desk, home, HomeMarket.GERMANY, isin, 400);
             window = again(desk, window);
-            await("a result from the time at hand, a year or more", () -> ready() && meaning().contains(" in ") && !meaning().endsWith("in 5 Jahren"));
+            await("a result from the time at hand, a year", () -> ready() && meaning().endsWith("in einem Jahr"));
             desk.login();
             await("all five years by themselves", () -> ready() && meaning().endsWith("in 5 Jahren"));
 

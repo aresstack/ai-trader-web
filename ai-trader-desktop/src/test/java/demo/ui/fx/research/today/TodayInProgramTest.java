@@ -37,8 +37,10 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -60,7 +62,8 @@ class TodayInProgramTest {
     @BeforeAll static void open() throws Exception {
         System.setProperty("aitrader.speech", "off");
         desk = DemoDesk.start(home, AFTERNOON);
-        await("the page is filled", () -> onFx(() -> filled(page())));
+        // The ideas come last: the program goes through all shares for them, more than once.
+        await("the page is filled", Duration.ofMinutes(3), () -> onFx(() -> filled(page())));
         await("every card is there", () -> onFx(() -> filled(page()) && keys().containsAll(CARDS)));
     }
 
@@ -122,6 +125,15 @@ class TodayInProgramTest {
 
     private static void clickLine(String key, String line) throws Exception {
         click(onFx(() -> page().place(card(key), line).orElseThrow()));
+    }
+
+    /** Chooses one of the lines that stand there and clicks it at once: a moment later something newer may have taken its place. */
+    private static TodayLine clickFirst(String key, Predicate<TodayLine> wanted) throws Exception {
+        return onFx(() -> {
+            TodayLine line = card(key).shown().content().lines().stream().filter(wanted).findFirst().orElseThrow(() -> new AssertionError("no such line in " + key));
+            clickLine(key, line.key());
+            return line;
+        });
     }
 
     private static boolean open(PanelKind kind) {
@@ -208,11 +220,9 @@ class TodayInProgramTest {
 
     @Test void aHeadlineAndAnAlarmLeadToTheirRows() throws Exception {
         // With the chart of another security in front, the news window would show the news of that one only.
-        TodayLine news = lines(NewsCard.KEY).getFirst();
-        TodayLine other = lines(MoversCard.KEY).stream().filter(line -> !line.target().instrument().equals(news.target().instrument())).findFirst().orElseThrow();
-        clickLine(MoversCard.KEY, other.key());
+        TodayLine other = clickFirst(MoversCard.KEY, line -> true);
         await("the chart is open", () -> open(PanelKind.CHART));
-        clickLine(NewsCard.KEY, news.key());
+        TodayLine news = clickFirst(NewsCard.KEY, line -> !other.target().instrument().equals(line.target().instrument()));
         await("opened for reading: " + news.text(), () -> reading(news.key()));
         TodayLine alarm = lines(AlertsCard.KEY).getFirst();
         clickLine(AlertsCard.KEY, alarm.key());
