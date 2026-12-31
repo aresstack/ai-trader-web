@@ -44,9 +44,9 @@ Indizes und Aktien nur Tageskurse. Alles rechnet sich von selbst neu, sobald neu
 
 Unter jedem Namen steht es in wenigen Worten, der Tooltip sagt es ganz:
 
-1. **„Index Autos USA“:** comdirect hat an diesem Ort einen Index für die Branche. Seine Zahlen sind die der Branche. Bei
+1. **„Index Auto USA“:** comdirect hat an diesem Ort einen Index für die Branche. Seine Zahlen sind die der Branche. Bei
    mehreren zählt der mit den meisten Unternehmen. Der Pfeil vor dem Namen zeigt alle, auch die aus anderen Ländern.
-2. **„berechnet aus 22 Aktien“:** Es gibt keinen Index, also rechnet das Programm. Über den Aktien steht dann „berechnet, kein
+2. **„berechnet aus 19 Aktien“:** Es gibt keinen Index, also rechnet das Programm. Über den Aktien steht dann „berechnet, kein
    offizieller Index“, und der Chart ist eine Fläche statt Kerzen. Eine berechnete Linie ist kein Wertpapier: Der Doppelklick
    gibt die Branche weiter, aber nichts an den Chart.
 3. **„zu wenige Unternehmen“** oder **„hier kein Unternehmen“:** Es gibt keine Zahl, und das Programm erfindet keine. Diese
@@ -100,8 +100,9 @@ comdirect wurde „Lebensmittel und Getränke“, die Suche findet beides.
 **23 Unternehmen und kein Index (#636).** So stand es bei „Essen und Trinken“ in den USA. comdirect hat dafür einen Index, den
 „Dow Jones U.S. Food“, sagt aber zu keinem Branchenindex, wo er zu Hause ist. Das Programm leitete das Land aus den
 Unternehmen ab und verlangte, dass vier von fünf dort ihren Sitz haben. Hier waren es 23 von 30, die übrigen sitzen in
-Kanada, der Schweiz und anderswo. Also fehlte der Index, und die 23 blieben übrig. Heute sagt `index-guide.tsv`, wo jeder Index
-zu Hause ist, und `MarketMapRealDataTest` prüft diesen Fall und alle 40 Branchenindizes.
+Kanada, der Schweiz und anderswo. Also fehlte der Index, und die 23 blieben übrig. Automobile und Energie ging es in den USA
+genauso. Heute sagt `index-guide.tsv`, wo jeder Index zu Hause ist, und `MarketMapRealDataTest` prüft diesen Fall und alle 40
+Branchenindizes.
 
 **Was comdirect nicht hat:** eigene Branchenindizes für Japan, Kanada, die Schweiz und alle anderen Länder außer Deutschland
 und den USA. Für 17 der 30 Branchen in den USA gibt es ebenfalls keinen. Dort steht darum „berechnet“.
