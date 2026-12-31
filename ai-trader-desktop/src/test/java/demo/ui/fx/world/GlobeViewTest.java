@@ -266,6 +266,37 @@ class GlobeViewTest {
         assertArrayEquals(new int[] {start[0] + 2, start[1] + 2}, fx(globe::surfaces), "put on at the release");
     }
 
+    /** From America to China and Germany: home and all ends are in sight, each named, and nothing of it is left afterwards. */
+    @Test void theCountriesOfACompanyAreInSightTogether() throws Exception {
+        assumeTrue(fx(globe::threeD), "no 3D scene on this machine");
+        GlobeArcs.Company company = new GlobeArcs.Company("Beispiel", "US", java.util.List.of(new GlobeArcs.Way("CN", "China 40 %", 0.4, false),
+                new GlobeArcs.Way("CN", "China: Einkauf 30 %", 0.3, true), new GlobeArcs.Way("DE", "Deutschland 8 %", 0.08, false)));
+        fx(() -> {
+            stage.setWidth(1000);
+            stage.setHeight(800);
+            globe.connect(company);
+            globe.survey(company.countries());
+            return null;
+        });
+        Thread.sleep(900);
+        settle();
+        assertEquals(3, fx(() -> globe.arcs().drawn()));
+        assertEquals(java.util.List.of("China 40 %", "China: Einkauf 30 %", "Deutschland 8 %"), fx(() -> globe.arcs().named()));
+        fx(() -> {
+            assertTrue(globe.lookupAll(".globe-label.pin").stream().anyMatch(label -> label.isVisible() && ((Label) label).getText().equals("Beispiel")), "its home");
+            java.util.List<Node> names = globe.lookupAll(".globe-label").stream().filter(Node::isVisible).toList();
+            for (Node one : names) {
+                Bounds bounds = one.getBoundsInParent();
+                assertTrue(bounds.getMinX() >= 0 && bounds.getMaxX() <= globe.getWidth(), "cut off: " + ((Label) one).getText());
+                for (Node other : names) assertTrue(one == other || !bounds.intersects(other.getBoundsInParent()), ((Label) one).getText() + " over " + ((Label) other).getText());
+            }
+            globe.connect(GlobeArcs.Company.NONE);
+            assertEquals(0, globe.arcs().drawn());
+            assertTrue(globe.lookupAll(".globe-label.arc").isEmpty() && globe.lookupAll(".globe-arc").isEmpty());
+            return null;
+        });
+    }
+
     @Test void theCardKeepsItsRowsWhenNothingOrOnlyATextChanges() throws Exception {
         fx(() -> {
             // On a narrower globe the card says less.

@@ -182,6 +182,27 @@ class BriefingSourcesTest {
         assertEquals(List.of(february, november), facts.value(BriefingFacts.REPORTS).orElseThrow().reports());
     }
 
+    @Test void whatGoesOnInTheWorldComesFromWhoeverFollowsIt() {
+        WorldAround world = new WorldAround("Gegenwind durch einen Vorgang", "Übliche Zusammenhänge.", List.of(new WorldAround.Event("zoelle", "Zölle auf Halbleiter",
+                "Zölle kommen", "↘ Gegenwind", "belegt", "Die Einfuhr wird teurer.", "")), List.of());
+        List<String> asked = new ArrayList<>();
+        connect();
+        look(Market.share(Market.CHIP, "Demo Chip Corp"));
+        assertFalse(facts.fact(BriefingFacts.WORLD).known(), "without anybody who follows the world the page is there all the same");
+        services.provide(WorldAround.Source.class, new WorldAround.Source() {
+            @Override public Optional<WorldAround> known(Instrument company) { return Optional.empty(); }
+            @Override public Optional<WorldAround> read(Instrument company) {
+                asked.add(company.isin());
+                return Optional.of(world);
+            }
+        });
+        briefings.refresh(subject);
+        assertEquals(world, facts.value(BriefingFacts.WORLD).orElseThrow());
+        assertEquals(List.of(Market.CHIP), asked);
+        String told = BriefingDigest.text(StockBriefing.of(subject, facts, null, CLOCK.instant()), "");
+        assertTrue(told.contains("Weltlage: Gegenwind durch einen Vorgang") && told.contains("- Zölle auf Halbleiter [zoelle] (Zölle kommen): ↘ Gegenwind, belegt. Die Einfuhr wird teurer."), told);
+    }
+
     private static EarningsRecord record(PastReport... reports) {
         return new EarningsRecord(EventSubject.company("DMO", Market.CHIP, "Demo Chip Corp"), List.of(reports), "", CLOCK.instant());
     }
