@@ -217,7 +217,7 @@
   {
     "term": "Ausbruch",
     "also": ["Breakout"],
-    "short": "Der Kurs verlässt eine Zone, die ihn lange aufgehalten hat, am besten mit mehr Umsatz als sonst.",
+    "short": "Der Kurs verlässt eine Zone, die ihn lange aufgehalten hat, am besten mit mehr Volumen als sonst.",
     "example": "Drei Monate kam die Aktie nicht über 60 €. Heute schließt sie bei 61,50 € mit doppeltem Volumen.",
     "watch": "Erst der Schlusskurs zählt. Ein Ausbruch, der abends wieder verschwunden ist, war keiner.",
     "evidence": ["strategy/k16-price-channel/buy", "strategy/s4-breakout-retest/buy"],
