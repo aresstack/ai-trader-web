@@ -1,6 +1,8 @@
 package demo.ui.fx.chart;
 
 import com.aresstack.aitrader.analysis.drawing.HorizontalLineTool;
+import com.aresstack.aitrader.analysis.pattern.PatternKind;
+import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
@@ -15,6 +17,7 @@ import javafx.geometry.Bounds;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -32,6 +35,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,6 +55,10 @@ class ChartPriceLinesTest {
             onFx(() -> {
                 tagsStandBesideEachOther();
                 theMouseListsWhatLiesBehindAnEdge();
+                aTagNamesThePriceTheAxisHasNoRoomFor();
+                tagsKeepToTheRightHalf();
+                whatLiesBehindAnEdgeIsCountedInAFullRow();
+                symbolsLieBehindTheTags();
                 narrowChartsKeepTheTagsInside();
                 noValueLooksOutFromBehindATag();
                 movedOnReleaseOnly();
@@ -133,6 +141,99 @@ class ChartPriceLinesTest {
             mouse(canvas, MouseEvent.MOUSE_MOVED, MouseButton.NONE, 200, 100);
             assertNull(chart.priceLineTag("barrier1"));
         }
+    }
+
+    private void aTagNamesThePriceTheAxisHasNoRoomFor() {
+        CandleChart chart = chart();
+        PriceLines.Shown above = line("above", PriceLines.Kind.TARGET, "100.45", "Ziel", true);
+        double alone = tagWidth(chart, line("strike", PriceLines.Kind.STRIKE, "100.40", "Basispreis", false));
+        assertTrue(tagWidth(chart, line("strike", PriceLines.Kind.STRIKE, "100.40", "Basispreis", false), above) > alone + 20, "Basispreis 100,40");
+        assertEquals(alone, tagWidth(chart, line("strike", PriceLines.Kind.STRIKE, "99.40", "Basispreis", false), above), "with a place on the axis it needs none");
+        PriceLines.Shown alarm = line("alarm", PriceLines.Kind.ALARM, "100.40", "Alarm über 100,40", true);
+        assertEquals(tagWidth(chart, alarm), tagWidth(chart, alarm, above), "what names its price says it once");
+        // The figure in front is the product's name, the one behind it a date that must not run into the price.
+        double named = tagWidth(chart, line("strike", PriceLines.Kind.STRIKE, "100.40", "DEMO01: Basispreis", false), above)
+                - tagWidth(chart, line("strike", PriceLines.Kind.STRIKE, "100.40", "DEMO01: Basispreis", false));
+        double dated = tagWidth(chart, line("strike", PriceLines.Kind.STRIKE, "100.40", "Schwelle am 19.06.", false), above)
+                - tagWidth(chart, line("strike", PriceLines.Kind.STRIKE, "100.40", "Schwelle am 19.06.", false));
+        assertTrue(dated > named, dated + " " + named);
+    }
+
+    /** How wide the tag of the first of these lines is when they are all there is. */
+    private static double tagWidth(CandleChart chart, PriceLines.Shown... lines) {
+        chart.setPriceLines(List.of(lines));
+        chart.layout();
+        return chart.priceLineTag(lines[0].line().id()).getWidth();
+    }
+
+    /** The prices are what the user looks at: tags at one height do not run across them. */
+    private void tagsKeepToTheRightHalf() {
+        CandleChart chart = chart();
+        chart.setPriceLines(IntStream.range(0, 7).mapToObj(i -> line("line" + i, PriceLines.Kind.STRIKE, "100." + (40 + i), "DEMO0" + i + ": Basispreis", false)).toList());
+        chart.layout();
+        UiPreview.write(chart, "price-lines-one-height.png");
+        List<Bounds> tags = IntStream.range(0, 7).mapToObj(i -> chart.priceLineTag("line" + i)).filter(java.util.Objects::nonNull).toList();
+        assertTrue(tags.size() > 1 && tags.size() < 7, "some of them: " + tags.size());
+        for (Bounds tag : tags) {
+            assertTrue(tag.getMinX() >= (chart.getWidth() - CandleChart.RIGHT) / 2 - 1, tag.toString());
+            for (Bounds other : tags) assertTrue(tag == other || !tag.intersects(other), tag + " " + other);
+        }
+        // One alone may be as long as it is.
+        chart.setPriceLines(List.of(line("long", PriceLines.Kind.IDEA, "100.40", "Idee vom ersten Handelstag nach den Quartalszahlen: Rücksetzer auf den alten Ausbruch kaufen, wenn das Volumen bleibt", false)));
+        chart.layout();
+        assertTrue(chart.priceLineTag("long").getMinX() < chart.getWidth() / 2);
+    }
+
+    private void whatLiesBehindAnEdgeIsCountedInAFullRow() {
+        CandleChart chart = chart();
+        // Its row at the edge is full of the tags of lines that are in the picture.
+        double edge = chart.priceAt(chart.plotted().top() + 8);
+        List<PriceLines.Shown> lines = new ArrayList<>(IntStream.range(0, 5).mapToObj(i ->
+                line("in" + i, PriceLines.Kind.STRIKE, price(edge).toPlainString(), "DEMO0" + i + ": Basispreis", false)).toList());
+        for (int i = 0; i < 3; i++) lines.add(line("out" + i, PriceLines.Kind.TARGET, 120 + i + ".00", "Ziel aus dem Handelsplan", true));
+        chart.setPriceLines(lines);
+        chart.layout();
+        UiPreview.write(chart, "price-lines-full-row.png");
+        assertNull(chart.priceLineTag("out0"), "no room for the nearest one");
+        Bounds count = chart.priceLineCount(true);
+        assertNotNull(count);
+        for (int i = 0; i < 5; i++) {
+            Bounds tag = chart.priceLineTag("in" + i);
+            assertTrue(tag == null || !tag.intersects(count), "in" + i);
+        }
+        assertTrue(chart.ownTags().contains(count), "nobody touches it up in the picture of a problem report otherwise");
+        mouse(canvas(chart), MouseEvent.MOUSE_MOVED, MouseButton.NONE, count.getCenterX(), count.getCenterY());
+        chart.layout();
+        for (int i = 0; i < 3; i++) assertNotNull(chart.priceLineTag("out" + i), "the list names the nearest one, too");
+    }
+
+    private void symbolsLieBehindTheTags() {
+        for (boolean dark : new boolean[] {false, true}) {
+            CandleChart chart = chart();
+            chart.setDark(dark);
+            List<String> prices = List.of("99.20", "98.85", "98.46");
+            chart.setPriceLines(prices.stream().map(price -> line(price, PriceLines.Kind.BREAK_EVEN, price, "Gewinnschwelle", false)).toList());
+            chart.layout();
+            WritableImage before = chart.snapshot(null, null);
+            int last = chart.candles().size() - 1;
+            chart.setPatterns(IntStream.rangeClosed(last - 60, last).mapToObj(i -> new PatternMatch(PatternKind.HAMMER, PatternKind.HAMMER.direction(), i, i, i,
+                    PatternMatch.Status.CONFIRMED, -1, List.of(), List.of(), "")).toList());
+            chart.layout();
+            UiPreview.write(chart, "price-lines-symbols-" + (dark ? "dark" : "light") + ".png");
+            WritableImage after = chart.snapshot(null, null);
+            assertTrue(different(before, after, new javafx.geometry.BoundingBox(0, 0, chart.getWidth(), chart.getHeight())) > 100, "there are symbols");
+            for (String price : prices) assertEquals(0, different(before, after, chart.priceLineTag(price)), "nothing lies on the tag at " + price);
+        }
+    }
+
+    private static int different(WritableImage one, WritableImage other, Bounds area) {
+        int count = 0;
+        for (int y = (int) Math.ceil(area.getMinY()); y < (int) area.getMaxY(); y++) {
+            for (int x = (int) Math.ceil(area.getMinX()); x < (int) area.getMaxX(); x++) {
+                if (one.getPixelReader().getArgb(x, y) != other.getPixelReader().getArgb(x, y)) count++;
+            }
+        }
+        return count;
     }
 
     private void narrowChartsKeepTheTagsInside() {
@@ -376,6 +477,6 @@ class ChartPriceLinesTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

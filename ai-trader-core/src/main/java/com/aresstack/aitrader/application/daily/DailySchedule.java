@@ -52,6 +52,17 @@ public final class DailySchedule {
     }
 
     /**
+     * The report that fits a moment: what somebody wants who just asks for "the report". While New York rests nothing opens in
+     * the afternoon, and on a holiday of both exchanges nothing closes either; then the morning's report is the right one until
+     * the next is due. By itself none comes on a day without trading, but whoever asks gets one.
+     */
+    public DailyKind fitting(Instant moment) {
+        ZonedDateTime here = moment.atZone(zone);
+        DailyKind kind = DailyKind.at(here.toLocalDate(), here.toLocalTime());
+        return kind == DailyKind.WEEK || belongsTo(kind, here.toLocalDate()) ? kind : DailyKind.MORNING;
+    }
+
+    /**
      * The moment a report is due on a day. The user's time is meant for the usual opening at 15:30; in the weeks
      * in which only one side of the Atlantic has changed its clocks the report before New York moves with it.
      */

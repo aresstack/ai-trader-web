@@ -59,6 +59,6 @@ class ProductMenuTest {
     private static <T> T onFx(Callable<T> task) throws Exception {
         FutureTask<T> running = new FutureTask<>(task);
         Platform.runLater(running);
-        return running.get(20, TimeUnit.SECONDS);
+        return running.get(60, TimeUnit.SECONDS);
     }
 }

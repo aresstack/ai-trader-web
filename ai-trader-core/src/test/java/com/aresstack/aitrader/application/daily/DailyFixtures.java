@@ -215,6 +215,11 @@ final class DailyFixtures {
                 List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.NEW, "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 €.")), List.of());
     }
 
+    /** The same data read for another report at another moment. */
+    static DailyInputs read(DailyInputs in, DailyKind kind, Instant now) {
+        return new DailyInputs(kind, now, in.zone(), in.markets(), in.rates(), in.values(), in.depot(), in.world(), in.dates(), in.ideas(), in.gaps());
+    }
+
     static DailyInputs with(DailyInputs in, List<DailyInputs.Value> values) {
         return new DailyInputs(in.kind(), in.now(), in.zone(), in.markets(), in.rates(), values, in.depot(), in.world(), in.dates(), in.ideas(), in.gaps());
     }

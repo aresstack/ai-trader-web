@@ -83,15 +83,25 @@ final class DatePart {
         return new DatePart(in).draft();
     }
 
-    /** The first and the last day a report looks ahead to. */
-    static LocalDate[] span(DailyKind kind, LocalDate today) {
+    /** The day of trading a report looks ahead to, for a week its Monday. */
+    static LocalDate ahead(DailyKind kind, LocalDate today) {
         return switch (kind) {
-            case MORNING, BEFORE_NEW_YORK -> new LocalDate[] {today, today};
-            case EVENING -> new LocalDate[] {MarketHours.next(today), MarketHours.next(today)};
-            case WEEK -> {
-                LocalDate monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY));
-                yield new LocalDate[] {monday, monday.plusDays(6)};
-            }
+            case MORNING, BEFORE_NEW_YORK -> MarketHours.trades(today) ? today : MarketHours.next(today);
+            case EVENING -> MarketHours.next(today);
+            case WEEK -> today.with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        };
+    }
+
+    /**
+     * The first and the last day whose dates a report names. What lies between two days of trading belongs to the second one:
+     * an election on a Sunday moves its opening, and so do figures that come out on a holiday.
+     */
+    static LocalDate[] span(DailyKind kind, LocalDate today) {
+        LocalDate ahead = ahead(kind, today);
+        return switch (kind) {
+            case MORNING, BEFORE_NEW_YORK -> new LocalDate[] {today, ahead};
+            case EVENING -> new LocalDate[] {today.plusDays(1), ahead};
+            case WEEK -> new LocalDate[] {today.plusDays(1), ahead.plusDays(6)};
         };
     }
 
@@ -190,8 +200,7 @@ final class DatePart {
         ends(weight - 10);
         if (draft.lines().isEmpty()) {
             String when = switch (in.kind()) {
-                case MORNING, BEFORE_NEW_YORK -> "Heute";
-                case EVENING -> DailyText.upper(DailyText.coming(span(in.kind(), in.today())[0], in.today()));
+                case MORNING, BEFORE_NEW_YORK, EVENING -> DailyText.upper(DailyText.coming(ahead(in.kind(), in.today()), in.today()));
                 case WEEK -> "Nächste Woche";
             };
             draft.say(DailyFact.of(DailySection.DATES, when + " steht kein Termin im Kalender, der die Märkte bewegen dürfte.", 1)
@@ -217,7 +226,7 @@ final class DatePart {
     /** Whether the exchanges are open at all, and when; nothing else about a day matters more. */
     private int hours(int weight) {
         LocalDate[] span = span(in.kind(), in.today());
-        for (MarketHours.Note note : MarketHours.notes(span[0], span[1], in.today(), in.zone())) {
+        for (MarketHours.Note note : MarketHours.notes(span[0], span[1], in.now().atZone(in.zone()))) {
             draft.say(DailyFact.of(DailySection.DATES, note.subject(), note.statement(), weight--).named(note.names()).on(note.day(), null).from("Börsenkalender", in.now(), ""), 9);
         }
         return weight;
@@ -289,7 +298,8 @@ final class DatePart {
     /** Large companies that report but are not on the user's lists, in one sentence. */
     private void others(List<Due> companies, int weight) {
         if (companies.isEmpty()) return;
-        List<Due> shown = companies.stream().limit(3).toList();
+        // Whoever hears "am Montag" takes it for all of them.
+        List<Due> shown = companies.stream().filter(due -> in.kind() == DailyKind.WEEK || due.day().equals(companies.getFirst().day())).limit(3).toList();
         List<String> spoken = shown.stream().map(due -> due.item().title()).toList();
         List<MarketPhase> phases = shown.stream().map(due -> due.item().moment().timing().phase()).distinct().toList();
         MarketPhase phase = phases.size() == 1 ? phases.getFirst() : MarketPhase.UNKNOWN;

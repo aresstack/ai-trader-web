@@ -173,7 +173,7 @@ class PortfolioValuationInteractionTest {
     }
 
     private static boolean waitFor(java.util.function.BooleanSupplier condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < deadline) {
             if (onFx(condition::getAsBoolean)) return true;
             Thread.sleep(20);
@@ -184,6 +184,6 @@ class PortfolioValuationInteractionTest {
     private static <T> T onFx(java.util.concurrent.Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<T>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

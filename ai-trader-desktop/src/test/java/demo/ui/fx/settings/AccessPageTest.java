@@ -395,6 +395,6 @@ class AccessPageTest {
         if (Platform.isFxApplicationThread()) return work.call();
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

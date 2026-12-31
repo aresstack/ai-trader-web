@@ -22,6 +22,8 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.evidence.EvidenceCard;
@@ -160,6 +162,11 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
             if (!closed) fill();
         })));
         subscriptions.add(settings.onChange(typed::playFromStart)::run);
+        // What could not be read without the login comes by itself after it.
+        subscriptions.add(Offline.follow(context.connection(), () -> {
+            if (instrument != null && !Offline.is(context.connection())) read();
+            else fill();
+        }));
         showSide();
     }
 
@@ -180,7 +187,10 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         });
         verdict.setId("strategy-verdict");
         verdict.getStyleClass().add("strategies-verdict");
-        verdict.setOnAction(action -> showMeant());
+        verdict.setOnAction(action -> {
+            if (loginHelps()) context.connection().connect();
+            else showMeant();
+        });
         AdvisorMay.press(verdict);
         busy.setId("strategies-busy");
         busy.setPrefSize(14, 14);
@@ -305,8 +315,22 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
 
     private void failed(Throwable failure) {
         busy.setVisible(false);
-        verdict.setText(failure.getMessage() == null ? "Die Prüfung hat nicht geklappt." : failure.getMessage());
-        verdict.setDisable(true);
+        detail.chart().placeholder(gap());
+        verdict.setDisable(!loginHelps());
+        verdict.setText(loginHelps() ? Offline.LOGIN : failure.getMessage() == null ? "Die Prüfung hat nicht geklappt." : failure.getMessage());
+    }
+
+    /** Whether the prices are missing because nobody is logged in. */
+    private boolean loginHelps() {
+        return instrument != null && !busy.isVisible() && (past == null || past.daily().isEmpty()) && Offline.is(context.connection())
+                && context.connection().state() == ConnectionController.State.DISCONNECTED;
+    }
+
+    /** What the picture says as long as there is nothing to draw. */
+    private String gap() {
+        if (instrument == null) return "Noch kein Wert gewählt.";
+        if (busy.isVisible()) return "Kurse werden geladen …";
+        return Offline.is(context.connection()) ? Offline.after("Tageskurse") : "Keine Tageskurse vorhanden.";
     }
 
     /** The plan being worked on when it is about this security, else the newest one that is. */
@@ -375,12 +399,13 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         String text;
         if (desk.strategies().catalog().isEmpty()) text = "Die Strategien sind hier nicht verfügbar.";
         else if (instrument == null) text = "";
+        else if (loginHelps()) text = Offline.LOGIN;
         else if (review == null) text = "Wird geprüft …";
         else if (sell && review.complete()) text = StrategyWords.sellVerdict(selling.view().getItems().stream().filter(StrategyRow::signal).map(StrategyRow::name).toList());
         else text = StrategyWords.verdict(review);
         StrategyRow row = review == null || !review.complete() ? null : meant().orElse(null);
         verdict.setText(text);
-        verdict.setDisable(row == null);
+        verdict.setDisable(row == null && !loginHelps());
         // Only a signal that is worth something is shouted.
         verdict.pseudoClassStateChanged(UNPROVEN, row != null && !row.convincing());
         verdict.setTooltip(row == null ? null : PlanPriceField.tip("Zeigt „" + row.name() + "“." + (sell ? "" : "\n" + StrategyWords.provenMeans(review))));
@@ -406,7 +431,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         StrategySpec standard = strategy == null ? null : settings.standard(strategy.id()).orElse(null);
         StrategySpec spec = strategy == null ? null : settings.of(strategy.id()).orElse(null);
         exact.about(spec, instrument, listing);
-        detail.show(strategy, row.holding(), row.trial(), row.signal() ? row.tip() : "", spec, standard, instrument == null ? null : past, review);
+        detail.show(strategy, row.holding(), row.trial(), row.signal() ? row.tip() : "", spec, standard, instrument == null ? null : past, review, gap());
         Optional<HitRate> rate = hitRate(row);
         detail.evidence(rate.map(HitRate::sentence).orElse(""), rate.map(HitRate::more).orElse(""),
                 anchor -> measuredAs(row).ifPresent(signal -> EvidenceCard.open(context.research(), anchor, signal.id(), instrument.isin())));

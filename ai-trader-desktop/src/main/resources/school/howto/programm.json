@@ -279,9 +279,9 @@
     "id": "anmelden",
     "question": "Wie melde ich mich bei comdirect an?",
     "also": ["Verbindung herstellen", "einloggen", "keine Kurse", "Verbindung weg", "nicht verbunden"],
-    "answer": "Klick oben links auf das Menü und dann auf „Mit comdirect verbinden“. Wartet ein Fenster auf Kurse, steht dort auch gleich „Anmelden“.\nBricht die Verbindung ab, versucht es das Programm von selbst wieder. Bis dahin sind die Kurse alt, und das steht auch dabei.",
+    "answer": "Klick oben links auf das Menü und dann auf „Bei comdirect anmelden“. Wartet ein Fenster auf Kurse, steht dort auch gleich „Anmelden“.\nBricht die Verbindung ab, versucht es das Programm von selbst wieder. Bis dahin sind die Kurse alt, und das steht auch dabei.",
     "steps": [
-      {"say": "Der erste Punkt in diesem Menü stellt die Verbindung her.", "do": [{"point": {"window": "main", "target": "Menü > Mit comdirect verbinden"}}]}
+      {"say": "Mit dem ersten Punkt in diesem Menü meldest du dich an.", "do": [{"point": {"window": "main", "target": "Menü > Bei comdirect anmelden"}}]}
     ],
     "lesson": "programm/erste-schritte"
   },

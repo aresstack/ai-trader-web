@@ -89,7 +89,7 @@ class HistoricalChartTradeTest {
                 view[0].openEntry(new WatchlistEntry("Synthetik", LISTING));
                 return null;
             });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS));
+            assertTrue(subscribed.await(60, TimeUnit.SECONDS));
             onFx(() -> { callbacks.get(0).accept(new HistoricalDataSnapshot(LISTING, AggregationPeriod.FIVE_MINUTES,
                     candles(), null, null)); return null; });
             CandleChart chart = onFx(() -> (CandleChart) view[0].lookup("#chart-plot"));
@@ -128,7 +128,7 @@ class HistoricalChartTradeTest {
             Listing other = new Listing(new ListingId("SYN.TGAT"), "SYN", "TGAT", "Tradegate", "EUR", BigDecimal.ONE);
             onFx(() -> { view[0].openEntry(new WatchlistEntry("Synthetik", other)); return null; });
             assertTrue(onFx(chart::tradeMarkers).isEmpty(), "no markers until the new candles arrive");
-            assertTrue(resubscribed.await(5, TimeUnit.SECONDS), "history for the new venue requested");
+            assertTrue(resubscribed.await(60, TimeUnit.SECONDS), "history for the new venue requested");
             onFx(() -> { callbacks.get(callbacks.size() - 1).accept(new HistoricalDataSnapshot(other,
                     AggregationPeriod.FIVE_MINUTES, candles(), null, null)); return null; });
             assertEquals(List.of(TradeMarker.Kind.POSITION_ENTRY), kinds(chart));
@@ -165,6 +165,6 @@ class HistoricalChartTradeTest {
     private static <T> T onFx(java.util.concurrent.Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

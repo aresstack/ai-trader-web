@@ -234,9 +234,10 @@ final class StrategyDetail extends VBox implements AutoCloseable {
      * @param signal what it says when it says to act right now, as a sentence; empty otherwise
      * @param past   {@code null} until the prices are there
      * @param review {@code null} until they are checked
+     * @param gap    what the picture says as long as there is nothing to draw
      */
     void show(StrategyDefinition strategy, boolean hold, Optional<StrategyTrial> trial, String signal, StrategySpec spec, StrategySpec defaults,
-              PastOfSecurity past, StrategyReview review) {
+              PastOfSecurity past, StrategyReview review, String gap) {
         boolean checked = review != null && review.complete() && past != null;
         zone = past == null || past.calendar() == null ? ZoneId.systemDefault() : past.calendar().zone();
         selling = strategy != null && strategy.kind() == StrategyDefinition.Kind.EXIT;
@@ -255,7 +256,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         sold.setText(selling ? "Signal vom" : "Verkauft");
         sellPrice.setText(selling ? "Kurs" : "Verkaufskurs");
         List<Candle> candles = past == null ? List.of() : past.daily().candles();
-        chart.placeholder(past == null ? "Kurse werden geladen …" : candles.isEmpty() ? "Keine Tageskurse vorhanden." : "");
+        chart.placeholder(candles.isEmpty() ? gap : "");
         int first = checked ? firstShown(candles, review.from().atStartOfDay(zone).toInstant()) : 0;
         // Selling rules speak often: in the picture of a year their marks can still be told apart.
         chart.show(candles, selling ? Math.max(first, candles.size() - SELLS_SHOWN) : first, zone);

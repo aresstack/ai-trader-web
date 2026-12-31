@@ -212,10 +212,16 @@ other.words(preis, währung);   // „Aktie dann bei etwa 97,60 €“ oder „D
 
 ## Marken im Chart der Aktie
 
-`ProductLines` (`application/product`) meldet sich bei `PriceLines` als Quelle an. Im Chart der Aktie stehen damit die
-Marken der Scheine, die der Nutzer hält, und des Scheins, den er zuletzt angesehen hat, in einem Fenster oder in der Karte
-„Lage des Scheins“. Die übrigen Scheine seiner Watchlists lassen sich dazunehmen (siehe unten). Nach dem letzten Tag
-verschwinden die Marken von selbst.
+`ProductLines` (`application/product`) meldet sich bei `PriceLines` als Quelle an. Wessen Marken zu sehen sind, hängt davon
+ab, wem das Fenster gehört:
+
+| Fenster | Marken von selbst |
+|---|---|
+| eines Scheins, das den Chart der Aktie zeigt | nur die dieses Scheins |
+| der Aktie | die aller Scheine, die der Nutzer hält, und die des Scheins, von dem er zuletzt kam: im Rechtsklick-Menü „Zur Aktie …“ oder die Karte „Lage des Scheins“ |
+
+Einen Schein nur in einem Fenster anzusehen hinterlässt im Chart der Aktie nichts. Die übrigen Scheine der Watchlists lassen
+sich dazunehmen (siehe unten). Nach dem letzten Tag verschwinden die Marken von selbst.
 
 - Basispreis, Höchstbetrag, Barriere oder Knock-out aus den Bedingungen, sofort
 - die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute; fehlen die Kurse für eine
@@ -227,8 +233,19 @@ verschwinden die Marken von selbst.
 Eigene Käufe und Verkäufe eines Scheins stehen im Chart der Aktie an der Zeitachse, bei der Kerze von damals (`TradeEvents`).
 
 Sind es mehrere Scheine, steht die WKN davor. Zeigt der Chart eine andere Währung als der Basispreis, wird umgerechnet, und
-die Linie nennt den ursprünglichen Kurs. Welche Marken zu sehen sind, stellt der Nutzer im Chart der Aktie unter „Marken im
-Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `ProductMemory`).
+die Linie nennt den ursprünglichen Kurs. „bei Kauf jetzt“ steht hinter der Gewinnschwelle, wenn der Nutzer den Schein hat, sein
+Kaufkurs aber unbekannt ist.
+
+Einzelne Scheine schaltet der Nutzer mit der rechten Maustaste unter „Marken im Chart“ dazu oder weg. Für einen Schein in
+seinem eigenen Fenster gilt das nur dort, sonst in allen übrigen Charts der Aktie. Gespeichert wird nur, was vom Üblichen
+abweicht (`research/product/settings.json`, `ProductMemory`): Ein verkaufter Schein nimmt seine Marken also mit.
+
+Wer selbst einen Chart zu einem Schein zeichnet, nennt `PriceLines.lines(aktie, handelsplatz, schein)` als Drittes, wem das
+Fenster gehört, und bekommt dieselben Marken.
+
+Wie viele Linien ein Chart auch bekommt, die Kurse bleiben zu sehen (`PriceLineLayer`): Schilder auf einer Höhe stehen
+nebeneinander, aber höchstens bis zur Mitte des Bildes, die übrigen erscheinen unter der Maus. Hat ein Kurs an der Preisachse
+keinen Platz, weil dort schon einer steht, nennt ihn das Schild. Die Symbole der Muster liegen hinter den Schildern.
 
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 

@@ -1,5 +1,6 @@
 package demo.ui.fx.research.school;
 
+import demo.ui.fx.present.Stagehand;
 import javafx.application.Platform;
 
 import java.util.concurrent.Callable;
@@ -20,7 +21,7 @@ final class Fx {
         if (Platform.isFxApplicationThread()) task.run();
         else Platform.runLater(task);
         try {
-            return task.get(20, TimeUnit.SECONDS);
+            return task.get(Stagehand.PATIENCE, TimeUnit.SECONDS);
         } catch (ExecutionException failed) {
             if (failed.getCause() instanceof RuntimeException own) throw own;
             throw new IllegalStateException(failed.getCause());
