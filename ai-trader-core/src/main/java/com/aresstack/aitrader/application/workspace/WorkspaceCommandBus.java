@@ -293,8 +293,8 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (instrument == null) {
             return failSelection(workspace, command.group(), "Wertpapier nicht gefunden: " + command.instrumentId());
         }
-        Listing listing = command.listing() != null ? command.listing() : chooseListing(instrument).orElse(null);
-        return show(workspace, command.group(), new Selection(instrument, listing), command.sourcePanelId(), sequence);
+        Selection selection = command.listing() != null ? new Selection(instrument, command.listing()) : usualSelection(instrument);
+        return show(workspace, command.group(), selection, command.sourcePanelId(), sequence);
     }
 
     private CommandResult show(Workspace workspace, String group, Selection selection) {
@@ -361,13 +361,13 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (kind == PanelKind.CHART && defaults != null) {
             Optional<Listing> suited = Optional.empty();
             try {
-                suited = defaults.preselectChartListing(overview.listings(instrument));
+                suited = defaults.preselectChartListing(instrument, overview.listings(instrument));
             } catch (RuntimeException unavailable) {
                 // The venue it came with will do; without one the usual choice below reports the failure.
             }
             if (suited.isPresent()) return new Selection(instrument, suited.get(), true);
         }
-        return new Selection(instrument, listing != null ? listing : chooseListing(instrument).orElse(null));
+        return listing != null ? new Selection(instrument, listing) : usualSelection(instrument);
     }
 
     private static String noVenue(Instrument instrument) {
@@ -807,9 +807,17 @@ public final class WorkspaceCommandBus implements CommandBus {
         return completed;
     }
 
+    /** An instrument that comes without a venue. The one found by comparing all of them suits charts already, but no order. */
+    private Selection usualSelection(Instrument instrument) {
+        Listing listing = chooseListing(instrument).orElse(null);
+        boolean compared = listing != null && defaults != null && defaults.compared(instrument).stream().anyMatch(choice -> choice.listing().equals(listing));
+        return new Selection(instrument, listing, compared);
+    }
+
     private Optional<Listing> chooseListing(Instrument instrument) {
         if (instrument.exchangeIds().isEmpty()) return Optional.empty();
-        return listingPreference.choose(instrument, overview.listings(instrument));
+        List<Listing> listings = overview.listings(instrument);
+        return defaults != null ? defaults.chooseOpened(instrument, listings) : listingPreference.choose(instrument, listings);
     }
 
     private static String sequenceKey(Workspace workspace, String group) {
@@ -881,7 +889,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         }
         Listing stored = reference.listingId() == null ? null : overview.listings(instrument).stream()
                 .filter(listing -> listing.id().value().equals(reference.listingId())).findFirst().orElse(null);
-        show(workspace, group, stored == null ? new Selection(instrument, chooseListing(instrument).orElse(null))
+        show(workspace, group, stored == null ? usualSelection(instrument)
                 : new Selection(instrument, stored, reference.venueChosen()), null, sequence);
     }
 

@@ -40,13 +40,14 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     private boolean stacked;
     private boolean settingSelection;
     private ListingPreference listingPreference = ListingPreference.first();
-    private java.util.function.Function<List<Listing>, java.util.Optional<Listing>> venuePreselection;
+    private ListingPreference venuePreselection;
 
     /**
      * Rule for the venue of an instrument shown at one nobody chose: once the venues are known, the rule picks
-     * one of them and the dropdown shows it. Null switches the preselection off.
+     * one of them and the dropdown shows it. It may ask the venues, so it runs off the JavaFX thread. Null switches
+     * the preselection off.
      */
-    public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
+    public void setVenuePreselection(ListingPreference rule) {
         venuePreselection = rule;
     }
 
@@ -281,7 +282,10 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
             settingSelection = false;
         }
         onListingSelected.accept(preselected);
-        submit(request, () -> venues(shown, preselected), venues -> addAlternatives(venues, chosen));
+        submit(request, () -> venues(shown, preselected), venues -> {
+            addAlternatives(venues);
+            if (!chosen && venuePreselection != null) preselect(preselected);
+        });
     }
 
     public void showListingWithAlternatives(Instrument instrument, Listing preselected) {
@@ -298,6 +302,8 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
                 listing.venue(), listing.currency(), "", "", listing.priceFactor(),
                 List.of(listing.exchangeId()));
     }
+
+    private record Offered(List<Listing> listings, Listing preferred) { }
 
     private record Venues(Instrument instrument, List<Listing> listings) { }
 
@@ -316,7 +322,25 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         return new Venues(source, overview.listings(source));
     }
 
-    private void addAlternatives(Venues venues, boolean chosen) {
+    /** Visibly in the dropdown, and for this chart only; not once the user has picked a venue meanwhile. */
+    private void preselect(Listing preselected) {
+        Instrument instrument = instruments.getValue();
+        List<Listing> offered = List.copyOf(listings.getItems());
+        ListingPreference rule = venuePreselection;
+        submit(version, () -> rule.choose(instrument, offered), found -> {
+            Listing preferred = found.orElse(null), current = listings.getValue();
+            if (preferred == null || current == null || !current.id().equals(preselected.id()) || preferred.id().equals(current.id())) return;
+            settingSelection = true;
+            try {
+                listings.setValue(preferred);
+            } finally {
+                settingSelection = false;
+            }
+            onListingSelected.accept(preferred);
+        });
+    }
+
+    private void addAlternatives(Venues venues) {
         Listing current = listings.getValue();
         if (current == null) return;
         List<Listing> merged = new java.util.ArrayList<>();
@@ -342,14 +366,6 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
             }
             listings.getItems().setAll(merged);
             listings.setValue(current);
-            // Visibly in the dropdown, and for this chart only.
-            if (!chosen && venuePreselection != null) {
-                Listing preferred = venuePreselection.apply(merged).orElse(null);
-                if (preferred != null && !preferred.id().equals(current.id())) {
-                    listings.setValue(preferred);
-                    Platform.runLater(() -> onListingSelected.accept(preferred));
-                }
-            }
         } finally {
             settingSelection = false;
         }
@@ -403,13 +419,18 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         clearListings();
         if (instrument == null) return;
         onStatus.accept("");
-        submit(request, () -> overview.listings(instrument), found -> {
+        ListingPreference rule = venuePreselection, usual = listingPreference;
+        submit(request, () -> {
+            List<Listing> found = overview.listings(instrument);
+            return new Offered(found, (rule == null ? java.util.Optional.<Listing>empty() : rule.choose(instrument, found))
+                    .or(() -> usual.choose(instrument, found)).orElse(found.isEmpty() ? null : found.get(0)));
+        }, offered -> {
+            List<Listing> found = offered.listings();
             if (found.isEmpty()) {
                 onStatus.accept("Keine Handelsplätze gefunden.");
                 return;
             }
-            Listing preferred = (venuePreselection == null ? java.util.Optional.<Listing>empty() : venuePreselection.apply(found))
-                    .or(() -> listingPreference.choose(instrument, found)).orElse(found.get(0));
+            Listing preferred = offered.preferred();
             settingSelection = true;
             try {
                 listings.getItems().setAll(found);

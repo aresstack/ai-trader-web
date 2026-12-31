@@ -1,6 +1,7 @@
 package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -54,7 +55,7 @@ final class OrderPanel implements WorkspacePanel {
                 desk(context).map(OrderDesk::costs).orElse(null), context.orderCapabilities());
         desk(context).ifPresent(view::attachOrderDesk);
         view.setLinked(true);
-        view.setListingPreference(context.listingPreference());
+        view.setListingPreference(context.listingPreference() instanceof Defaults defaults ? defaults::chooseForOrder : context.listingPreference());
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
         if (context.research() != null) context.research().find(CurrencyRates.class).ifPresent(view::attachRates);
@@ -131,8 +132,8 @@ final class OrderPanel implements WorkspacePanel {
 
     /** Picked in a list, perhaps once more and at another venue, or dropped onto this window. */
     private boolean pickedFor(WorkspaceEvent.InstrumentSelected selected) {
-        if (state.followsFocus()) return WorkspaceState.DEFAULT_GROUP.equals(selected.group());
-        return selected.group().equals(state.selectionGroup()) && !selected.selection().venueChosen();
+        // A venue the program found by itself is no wish for the order either.
+        return selected.group().equals(state.followsFocus() ? WorkspaceState.DEFAULT_GROUP : state.selectionGroup()) && !selected.selection().venueChosen();
     }
 
     private void takeVenue(Selection selection) {

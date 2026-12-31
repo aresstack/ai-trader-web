@@ -250,7 +250,8 @@ keinen Platz, weil dort schon einer steht, nennt ihn das Schild. Die Symbole der
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 
 Wählt der Nutzer einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen), Insidergeschäfte und
-Strategien die Aktie dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie
+Strategien die Aktie dahinter. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Der Chart beginnt mit dem Schein,
+denn er wurde gewählt, und wechselt auf Knopfdruck zur Aktie. Welche Art wie
 arbeitet, steht nur in `PanelKind`:
 
 | Methode | Fenster |
@@ -267,12 +268,13 @@ Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Eine
   Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo
   Chemie AG, Basiswert von Call 70,00 €, bis 20.03.2026 (DEMO06)“ (`WindowTitle.Lead`). Auch `view_list` und `view_read` sagen
   es den Beratern.
-- **Im Chart** steht statt des Namens der Knopf „⇄ DMC“ hinter dem Kürzel (`ProductSwap`). Er wechselt zum Kurs des Scheins
-  und zurück und wird mit dem Fenster gemerkt (`ChartSettings.productPrices`, `ConfigureChart.productPrices`). Wählt der
+- **Im Chart** steht hinter dem Kürzel der Knopf „⇄“ (`ProductSwap`). Er wechselt zur Aktie, nennt dann ihr Kürzel („⇄ DMC“)
+  und führt zurück. Über der Liste der Handelsplätze steht so lange „Börsen von Demo Chemie AG“, damit niemand sie für Plätze
+  des Scheins hält (`HistoricalChartView.setVenueOwner`). Die Wahl wird mit dem Fenster gemerkt (`ChartSettings.productPrices`, `ConfigureChart.productPrices`). Wählt der
   Nutzer im Chart der Aktie einen anderen Handelsplatz, bleibt der Platz des Scheins, wie er ist.
 - **Noch unbekannt:** Das Fenster wartet mit „Der Basiswert wird nachgeschlagen.“ Weiß es niemand oder passen mehrere, fragt
   es „Worauf bezieht sich der Schein?“ (`UnderlyingQuestion`). Eine Antwort in einem Fenster gilt überall und für immer.
-  Der Chart zeigt so lange den Kurs des Scheins.
+  Ein Chart, der auf die Aktie umgestellt ist, zeigt so lange den Kurs des Scheins.
 - **Vor dem Login** zählt die Antwort vom letzten Mal, und der Chart zeigt die zuletzt gesehenen Kerzen der Aktie
   (`ChartMemory.lastVenue`).
 

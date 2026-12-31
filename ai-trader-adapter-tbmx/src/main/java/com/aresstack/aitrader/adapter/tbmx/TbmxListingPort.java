@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public final class TbmxListingPort implements ListingPort {
+    private static final System.Logger LOG = System.getLogger(TbmxListingPort.class.getName());
+    private static final Duration QUICK = Duration.ofSeconds(3);
     private final TbmxSnapshotClient client;
     private static final int MAX_CACHED_LISTINGS = 2_000;
     private final ObjectMapper json = new ObjectMapper();
@@ -34,12 +37,15 @@ public final class TbmxListingPort implements ListingPort {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Listing>> pending = new ArrayList<>();
             for (String exchangeId : exchangeIds) pending.add(executor.submit(() -> listing(instrument, exchangeId)));
-            for (Future<Listing> future : pending) {
+            for (int k = 0; k < pending.size(); k++) {
                 try {
-                    listings.add(future.get());
+                    listings.add(pending.get(k).get());
                 } catch (ExecutionException failed) {
-                    // Keep reachable venues when a single venue cannot be described.
-                    if (firstFailure == null) firstFailure = runtime(failed.getCause());
+                    // Keep reachable venues when a single venue cannot be described; the windows say which one is missing.
+                    RuntimeException failure = runtime(failed.getCause());
+                    if (firstFailure == null) firstFailure = failure;
+                    LOG.log(System.Logger.Level.WARNING, "Handelsplatz " + listingId(instrument.id(), exchangeIds.get(k)) + " fehlt: "
+                            + TbmxInstrumentSearchPort.reason(failure));
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException("Handelsplatzabruf abgebrochen.", interrupted);
@@ -56,7 +62,15 @@ public final class TbmxListingPort implements ListingPort {
         if (cached != null) return cached;
         String topic = json.createObjectNode().put("type", "instrumentExchange")
                 .put("token", "-").put("id", id).toString();
-        Listing loaded = decode(instrument, exchangeId, id, client.snapshot(topic));
+        Listing loaded;
+        long asked = System.nanoTime();
+        try {
+            loaded = decode(instrument, exchangeId, id, client.snapshot(topic));
+        } catch (RuntimeException refused) {
+            // The broker named the venue itself, so a quick refusal is only believed the second time.
+            if (System.nanoTime() - asked > QUICK.toNanos()) throw refused;
+            loaded = decode(instrument, exchangeId, id, client.snapshot(topic));
+        }
         if (cache.size() >= MAX_CACHED_LISTINGS) cache.clear();
         cache.put(id, loaded);
         return loaded;

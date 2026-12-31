@@ -152,6 +152,7 @@ class ChartTrendTest {
         try (DemoDesk program = DemoDesk.open(home)) {
             String panel = program.run(WorkspaceCommand.OpenPanel.fresh(com.aresstack.aitrader.application.workspace.PanelKind.CHART));
             program.run(WorkspaceCommand.SelectInstrument.of(com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP, program.instrument("DEMO-OC1")));
+            program.run(WorkspaceCommand.ConfigureChart.productPrices(panel, false));
             Parent window = window(program, panel);
             program.run(new WorkspaceCommand.MovePanel(panel, new PanelBounds(10, 10, 1000, 460)));
             await("the trends of the share", () -> onFx(() -> PLACES.stream().allMatch(place -> shown(window, place).size() == 1)));
