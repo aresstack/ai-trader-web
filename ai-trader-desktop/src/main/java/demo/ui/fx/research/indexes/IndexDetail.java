@@ -1,5 +1,6 @@
 package demo.ui.fx.research.indexes;
 
+import com.aresstack.aitrader.domain.ChartStyle;
 import demo.ui.fx.research.screener.StockChart;
 import demo.ui.fx.research.screener.StockChart.Range;
 import demo.ui.fx.toolwindow.Icons;
@@ -22,8 +23,9 @@ import java.time.Clock;
 import java.util.List;
 
 /**
- * The selected index: how many of its companies rise and how many fall, its course where there is room for it, and the
- * companies themselves with the winners of the day first. An index whose companies nobody lists shows its course instead.
+ * The selected index or line of business: how many of its companies rise and how many fall, its course where there is room for
+ * it, and the companies themselves with the winners of the day first. An index whose companies nobody lists shows its course
+ * instead; of a line of business stands beside its name what it is measured by.
  */
 final class IndexDetail extends VBox implements AutoCloseable {
     /** The least height for the course above the companies, and for one that stands alone. */
@@ -43,8 +45,8 @@ final class IndexDetail extends VBox implements AutoCloseable {
     private final ChoiceMenu<Range> range = new ChoiceMenu<>("Zeitraum");
     private final ShareTable table;
     private final EmptyState empty = new EmptyState(Icons.SEARCH, "");
-    private IndexRow index;
-    private String reason = "";
+    private Quoted shown;
+    private String source = "", reason = "";
 
     IndexDetail(DesktopContext context, Clock clock) {
         getStyleClass().add("index-detail");
@@ -111,29 +113,54 @@ final class IndexDetail extends VBox implements AutoCloseable {
         return name;
     }
 
-    /** Null while no index is selected. */
-    IndexRow index() {
-        return index;
+    /** Null while nothing is selected. */
+    Quoted shown() {
+        return shown;
+    }
+
+    /** What stands beside the name; empty for nothing. */
+    String note() {
+        return note.getText();
     }
 
     /**
-     * @param next    the selected index; null without one
+     * @param index   the selected index
      * @param shares  its companies; empty while nobody knows them
      * @param members what is known about the list of its companies, in a sentence
      */
-    void show(IndexRow next, List<ShareRow> shares, String members) {
-        index = next;
+    void show(IndexRow index, List<ShareRow> shares, String members) {
+        source = "";
         reason = members;
-        setVisible(next != null);
-        if (next == null) {
-            table.show(List.of());
-            return;
-        }
+        show(index, IndexTable.about(index) + "\n" + members, shares);
+    }
+
+    /** @param shares the companies of the line of business */
+    void show(BranchRow branch, List<ShareRow> shares) {
+        source = branch.note();
+        reason = source;
+        show(branch, branch.about(), shares);
+    }
+
+    /** Nothing is selected. */
+    void clear() {
+        shown = null;
+        setVisible(false);
+        table.show(List.of());
+    }
+
+    private void show(Quoted next, String told, List<ShareRow> shares) {
+        shown = next;
+        setVisible(true);
         name.setText(next.name());
-        about.setText(IndexTable.about(next) + "\n" + members);
+        about.setText(told);
+        // Candles need the highest and lowest price of a day, which a computed line does not have; a mere line looks like one of the averages.
+        chart.chart().setStyle(next instanceof BranchRow branch && branch.computed() ? ChartStyle.MOUNTAIN : ChartStyle.CANDLESTICK);
         chart.show(next.facts());
         table.show(shares);
         breadth.show(shares);
+        // A watchlist can be made of an index, whose members comdirect lists, and of nothing else.
+        starred.setVisible(next instanceof IndexRow);
+        starred.setManaged(next instanceof IndexRow);
         share();
     }
 
@@ -149,7 +176,7 @@ final class IndexDetail extends VBox implements AutoCloseable {
     /** The course needs some height to say anything. The companies come first where there is not enough for both, and leave it what they do not need. */
     private void share() {
         double height = getHeight();
-        boolean listed = !table.all().isEmpty(), drawn = index != null && index.facts() != null && height >= (listed ? BOTH : ALONE);
+        boolean listed = !table.all().isEmpty(), drawn = shown != null && shown.facts() != null && height >= (listed ? BOTH : ALONE);
         chart.setVisible(drawn);
         chart.setManaged(drawn);
         double list = HEADS + table.all().size() * table.getFixedCellSize();
@@ -160,8 +187,10 @@ final class IndexDetail extends VBox implements AutoCloseable {
         boolean rows = listed || !drawn;
         table.setVisible(rows);
         table.setManaged(rows);
-        note.setText(rows ? "" : reason);
-        note.setTooltip(rows ? null : new Tooltip(reason));
+        String text = rows ? source : reason;
+        if (text.equals(note.getText())) return;
+        note.setText(text);
+        note.setTooltip(text.isEmpty() ? null : new Tooltip(text));
     }
 
     @Override public void close() {

@@ -1,10 +1,12 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.research.sectors.StockSectors.Classified;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.domain.MarketIndex.IndexFilter;
+import com.aresstack.aitrader.domain.research.sectors.Sector;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -81,42 +83,56 @@ class MarketMapTest {
     @Test void regionCountryAndSectorCombine() {
         MarketMap.Filter europeChemicals = MarketMap.Filter.ALL.withRegion("Europa").withSector("Chemie");
         assertEquals(List.of("DAXsector Chemicals"), map.indexes(europeChemicals).stream().map(entry -> entry.index().name()).toList());
-        // Companies: sector from sector-index membership, region from the ISIN country.
-        // Linde is Irish and belongs to the US chemicals index: Europe by seat, chemicals by index.
-        assertEquals(List.of("BASF", "Linde", "Siemens"), map.companies(europeChemicals).stream().map(MarketMap.Company::name).toList());
+        // Companies: line of business from their own industry, region from the ISIN country. Linde is Irish: Europe by seat.
+        // Siemens makes no chemicals, whatever index it is a member of.
+        assertEquals(List.of("BASF", "Linde"), map.companies(europeChemicals).stream().map(MarketMap.Company::name).toList());
         assertEquals(List.of("Dow Inc."), map.companies(MarketMap.Filter.ALL.withCountry("USA").withSector("Chemie")).stream()
                 .map(MarketMap.Company::name).toList());
         assertEquals(List.of("TotalEnergies"), map.companies(MarketMap.Filter.ALL.withCountry("Frankreich")).stream()
                 .map(MarketMap.Company::name).toList());
     }
 
-    @Test void companiesWithoutSectorIndexHaveNoGuessedSector() {
+    @Test void aCompanyIsInTheLinesOfBusinessOfItsOwnIndustry() {
         MarketMap.Company apple = map.companies(MarketMap.Filter.ALL.withText("apple")).getFirst();
-        assertEquals(List.of(), apple.sectors());
+        assertEquals(List.of("Elektronik und Geräte", "Technologie"), apple.sectors());
         assertEquals("USA", apple.countryName());
         MarketMap.Company basf = map.companies(MarketMap.Filter.ALL.withText("DE000BASF111")).getFirst();
         assertEquals(List.of("Chemie"), basf.sectors());
         assertEquals(3, basf.indexes().size());
     }
 
+    /** Nobody has written down what these do: the index of one line of business says it, any other index does not. */
+    @Test void aCompanyNobodyKnowsHasNoGuessedLineOfBusiness() {
+        IndexMember builder = new IndexMember("XX0000000021", "Unbekannter Bau", null, null, null), other = new IndexMember("XX0000000022", "Ganz unbekannt", null, null, null);
+        MarketIndex builders = index("CH0009097384", "STOXX Europe 600 Construction", sector("com", "Kommunikation"));
+        MarketMap known = MarketMap.of(new IndexCatalog(AT, "Comdirect", "", List.of(builders, DAX)),
+                isin -> Optional.of(isin.equals(builders.isin()) ? composition(builders, builder) : composition(DAX, builder, other)));
+        assertEquals(List.of("Bau und Baustoffe"), known.index(builders.isin()).orElseThrow().sectors(), "comdirect lists it under communication");
+        assertEquals(List.of("Bau und Baustoffe"), known.company(builder.isin()).orElseThrow().sectors());
+        assertEquals(List.of(), known.company(other.isin()).orElseThrow().sectors());
+    }
+
+    /** What the program knows for itself, such as the invented companies of the demo mode, counts as well. */
+    @Test void theOwnListOfIndustriesCanBeWiderThanTheShippedOne() {
+        IndexMember invented = new IndexMember("XX0000000031", "Demo Schokolade", null, null, null);
+        MarketMap known = MarketMap.of(new IndexCatalog(AT, "Demo", "", List.of(DAX)), isin -> Optional.of(composition(DAX, invented)),
+                isin -> Optional.of(new Classified(isin, "", Sector.STAPLES, "Nahrungsmittel")));
+        assertEquals(List.of("Lebensmittel und Getränke"), known.sectors());
+        assertEquals(List.of(invented.isin()), known.companies(MarketMap.Filter.ALL.withSector("Lebensmittel und Getränke")).stream().map(MarketMap.Company::isin).toList());
+    }
+
+    @Test void anIndexIsFoundByAnyWordForItsLineOfBusiness() {
+        MarketIndex food = index("XC0006882010", "Dow Jones U.S. Food Index", sector("food", "Essen & Trinken"));
+        MarketMap known = MarketMap.of(new IndexCatalog(AT, "Comdirect", "", List.of(food, DAX)), isin -> Optional.empty());
+        for (String word : List.of("Essen", "getränke", "nahrung", "Lebensmittel USA")) {
+            assertEquals(List.of(food), known.indexes(MarketMap.Filter.ALL.withText(word)).stream().map(MarketMap.IndexEntry::index).toList(), word);
+        }
+    }
+
     @Test void choicesComeFromTheData() {
         assertEquals(List.of("Europa", "Nord- und Südamerika", "Welt"), map.regions());
         assertEquals(List.of("Deutschland", "Frankreich", "Irland"), map.countries("Europa"));
-        assertEquals(List.of("Chemie"), map.sectors());
-    }
-
-    @Test void sectorAndRegionGroupsFollowTheFilter() {
-        List<MarketMap.Group> sectors = map.bySector(MarketMap.Filter.ALL.withCountry("Deutschland"));
-        assertEquals(1, sectors.size());
-        assertEquals(List.of("DAXsector Chemicals"), sectors.getFirst().indexes().stream().map(entry -> entry.index().name()).toList());
-        assertEquals(2, sectors.getFirst().companies().size());
-
-        List<MarketMap.RegionGroup> regions = map.byRegion(MarketMap.Filter.ALL);
-        MarketMap.RegionGroup europe = regions.stream().filter(group -> group.name().equals("Europa")).findFirst().orElseThrow();
-        assertEquals(List.of("EURO STOXX 50"), europe.indexes().stream().map(entry -> entry.index().name()).toList());
-        MarketMap.Group germany = europe.countries().stream().filter(group -> group.name().equals("Deutschland")).findFirst().orElseThrow();
-        assertEquals(2, germany.indexes().size());
-        assertEquals(3, germany.companies().size());
+        assertEquals(List.of("Chemie", "Elektronik und Geräte", "Elektrotechnik", "Industrie", "Öl und Gas", "Software", "Technologie"), map.sectors());
     }
 
     @Test void indexesWithoutMembersAreReported() {

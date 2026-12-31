@@ -152,7 +152,7 @@ class IndexesFirstRunTest {
             choose(view[0], "#market-region", "");
             choose(view[0], "#market-sector", "");
             show(view[0], Show.SECTORS);
-            assertTrue(onFx(() -> headings(view[0])).contains("Chemie"), onFx(() -> headings(view[0])).toString());
+            await(() -> fx(() -> view[0].branches().getItems().stream().anyMatch(line -> line instanceof Line.Business one && one.branch().name().equals("Chemie"))));
             snapshot(stage[0], Theme.METAL, "market-sectors-metal.png");
 
             // Narrow side bar slot.

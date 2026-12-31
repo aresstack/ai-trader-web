@@ -2,6 +2,7 @@ package com.aresstack.aitrader.adapter.demo.app;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.indexes.BranchGuide;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.SplitRepair;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
@@ -75,7 +76,7 @@ class DemoUsMarketTest {
         broker.shutdown();
     }
 
-    @Test void everySectorHasAnIndexWithPricesToCompareWith() {
+    @Test void everyIndexHasPricesToCompareWith() {
         DemoBroker broker = at("2026-12-30T17:00:00Z");
         LocalDate from = LocalDate.of(2026, 11, 2);
         Set<String> isins = new HashSet<>();
@@ -86,9 +87,9 @@ class DemoUsMarketTest {
             Listing listing = broker.listingPort().findListings(instrument).getFirst();
             assertTrue(candles(broker, listing, from, AggregationPeriod.ONE_DAY).size() > 30, instrument.name());
         }
-        assertEquals(2 + DemoIndexes.baskets().stream().mapToInt(market -> market.sectors().size()).sum(), isins.size());
+        assertEquals(2 + 4 + 9, isins.size());
 
-        // An index of a sector moves with its shares: its change is between the smallest and the greatest of theirs.
+        // An index of a line of business moves with its shares: its change is between the smallest and the greatest of theirs.
         DemoIndexes.Basket technology = DemoIndexes.priced().stream().filter(index -> index.instrument().name().equals("Demo US Technologie")).findFirst().orElseThrow();
         double sector = change(candles(broker, broker.listingPort().findListings(technology.instrument()).getFirst(), from, AggregationPeriod.ONE_DAY));
         List<Double> members = technology.companies().stream().map(company -> change(candles(broker,
@@ -168,17 +169,19 @@ class DemoUsMarketTest {
         assertFalse(DemoUsPrices.tradingDay(LocalDate.of(2018, 7, 4)));
     }
 
-    @Test void theIndexIsTheSumOfItsMembersAndComesWithItsSectors() {
+    @Test void theIndexIsTheSumOfItsMembersAndComesWithOthersForLinesOfBusiness() {
         DemoBroker broker = at("2026-12-29T17:00:00Z");
         var catalog = broker.indexCatalogPort().collectCatalog(null);
         IndexComposition members = broker.indexMembersPort().collectMembers(catalog.byIsin(DemoIndexes.US_ISIN).orElseThrow());
         assertEquals(60, members.members().size());
-        Set<String> inSectors = new HashSet<>();
+        // As in the real catalogue not every line of business has one, and what an index says of itself is one the overview knows.
+        Set<String> lines = new HashSet<>();
         for (var index : catalog.indexes()) {
             if (!index.regions().contains("USA") || index.sectors().isEmpty()) continue;
-            broker.indexMembersPort().collectMembers(index).members().forEach(member -> assertTrue(inSectors.add(member.isin())));
+            index.sectors().forEach(line -> assertTrue(BranchGuide.bundled().named(line).isPresent() && lines.add(line), line));
+            assertTrue(broker.indexMembersPort().collectMembers(index).members().size() >= 2, index.name());
         }
-        assertEquals(60, inSectors.size());
+        assertTrue(lines.contains("Lebensmittel und Getränke") && !lines.contains("Halbleiter"), lines.toString());
 
         Listing listing = broker.listingPort().findListings(DemoIndexes.US_INSTRUMENT).getFirst();
         List<Candle> tenYears = candles(broker, listing, LocalDate.of(2016, 12, 29), AggregationPeriod.ONE_DAY);

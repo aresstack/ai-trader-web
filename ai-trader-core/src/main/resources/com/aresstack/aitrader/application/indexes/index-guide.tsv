@@ -1,5 +1,5 @@
 # How the index list of the market overview names and orders the indexes of comdirect, written by hand (2026-12-30).
-# ISIN <tab> heading <tab> 1 at once, 2 only on request <tab> line of business <tab> name <tab> what it is, in one or two sentences
+# ISIN <tab> heading <tab> 1 at once, 2 only on request <tab> line of business as in branch-guide.tsv <tab> name <tab> what it is, in one or two sentences
 # The order here is the order in the window. An index that is missing here is placed by its region and called what comdirect calls it.
 
 DE0008469008	DE	1		DAX	Die 40 größten deutschen Unternehmen. Dividenden zählen mit.
@@ -97,45 +97,45 @@ XC0006975012	WORLD	2		Dow Jones Global	Unternehmen aus aller Welt.
 XC0006975020	WORLD	2		Global ohne USA	Unternehmen aus aller Welt, nur ohne die USA.
 XC0006212770	WORLD	2		Edelmetalle	Unternehmen, die Gold, Silber und Platin fördern.
 
-DE0009660084	SECTOR_DE	1	Auto	Auto Deutschland	Deutsche Autohersteller und Zulieferer.
+DE0009660084	SECTOR_DE	1	Autos	Auto Deutschland	Deutsche Autohersteller und Zulieferer.
 DE0009660100	SECTOR_DE	1	Banken	Banken Deutschland	Deutsche Banken.
 DE0009660126	SECTOR_DE	1	Chemie	Chemie Deutschland	Deutsche Chemieunternehmen.
 DE0009660282	SECTOR_DE	1	Industrie	Industrie Deutschland	Deutsche Industrieunternehmen, zum Beispiel Maschinenbauer.
 DE0009660365	SECTOR_DE	1	Software	Software Deutschland	Deutsche Software- und IT-Unternehmen.
-DE0009660209	SECTOR_DE	1	Technik	Technik Deutschland	Deutsche Hersteller von Elektronik und Halbleitern.
-DE0009660324	SECTOR_DE	2	Gesundheit	Pharma Deutschland	Deutsche Hersteller von Arzneien und Medizintechnik.
-DE0007237984	SECTOR_DE	2	Gesundheit	Gesundheit Deutschland	Deutsche Klinikbetreiber, Dialyseanbieter und ihre Zulieferer.
+DE0009660209	SECTOR_DE	1	Technologie	Technik Deutschland	Deutsche Hersteller von Elektronik und Halbleitern.
+DE0009660324	SECTOR_DE	2	Pharma und Gesundheit	Pharma Deutschland	Deutsche Hersteller von Arzneien und Medizintechnik.
+DE0007237984	SECTOR_DE	2	Pharma und Gesundheit	Gesundheit Deutschland	Deutsche Klinikbetreiber, Dialyseanbieter und ihre Zulieferer.
 DE0007238008	SECTOR_DE	2	Biotech	Biotech Deutschland	Deutsche Biotechnologieunternehmen.
-DE0007238248	SECTOR_DE	2	Technik	Halbleiter Deutschland	Deutsche Halbleiterunternehmen.
-DE0007238230	SECTOR_DE	2	Technik	Elektronik Deutschland	Deutsche Hersteller elektronischer Bauteile und Geräte.
-DE0009660407	SECTOR_DE	2	Versorger und Energie	Versorger Deutschland	Deutsche Versorger für Strom, Gas und Wasser.
-DE0009660381	SECTOR_DE	2	Telekom	Telekom Deutschland	Deutsche Telekommunikationsunternehmen.
-DE0009660449	SECTOR_DE	2	Konsum	Konsum Deutschland	Deutsche Hersteller von Konsumgütern, zum Beispiel Kleidung und Kosmetik.
+DE0007238248	SECTOR_DE	2	Halbleiter	Halbleiter Deutschland	Deutsche Halbleiterunternehmen.
+DE0007238230	SECTOR_DE	2	Elektronik und Geräte	Elektronik Deutschland	Deutsche Hersteller elektronischer Bauteile und Geräte.
+DE0009660407	SECTOR_DE	2	Strom und Wasser	Versorger Deutschland	Deutsche Versorger für Strom, Gas und Wasser.
+DE0009660381	SECTOR_DE	2	Telekommunikation	Telekom Deutschland	Deutsche Telekommunikationsunternehmen.
+DE0009660449	SECTOR_DE	2	Konsumgüter	Konsum Deutschland	Deutsche Hersteller von Konsumgütern, zum Beispiel Kleidung und Kosmetik.
 DE0009660340	SECTOR_DE	2	Handel	Handel Deutschland	Deutsche Einzelhändler.
 DE0007238081	SECTOR_DE	2	Handel	Onlinehandel Deutschland	Deutsche Händler im Internet.
 DE0007203812	SECTOR_DE	2	Immobilien	Immobilien Deutschland	Deutsche Immobilienunternehmen.
 DE0007238180	SECTOR_DE	2	Software	Nur Software Deutschland	Deutsche Softwareunternehmen, ohne IT-Dienste.
 DE0007238164	SECTOR_DE	2	Software	IT-Dienste Deutschland	Deutsche IT-Dienstleister.
 
-CH0009093821	SECTOR_EU	1	Auto	Auto Europa	Europäische Autohersteller und Zulieferer.
+CH0009093821	SECTOR_EU	1	Autos	Auto Europa	Europäische Autohersteller und Zulieferer.
 CH0009094316	SECTOR_EU	1	Banken	Banken Europa	Europäische Banken.
 CH0009095917	SECTOR_EU	1	Chemie	Chemie Europa	Europäische Chemieunternehmen.
-CH0009104404	SECTOR_EU	1	Gesundheit	Gesundheit Europa	Europäische Pharma- und Gesundheitsunternehmen.
-CH0009105591	SECTOR_EU	1	Technik	Technik Europa	Europäische Technologieunternehmen.
-CH0009097384	SECTOR_EU	1	Bau	Bau Europa	Europäische Bauunternehmen und Hersteller von Baustoffen.
+CH0009104404	SECTOR_EU	1	Pharma und Gesundheit	Gesundheit Europa	Europäische Pharma- und Gesundheitsunternehmen.
+CH0009105591	SECTOR_EU	1	Technologie	Technik Europa	Europäische Technologieunternehmen.
+CH0009097384	SECTOR_EU	1	Bau und Baustoffe	Bau Europa	Europäische Bauunternehmen und Hersteller von Baustoffen.
 
 XC0006882515	SECTOR_US	1	Software	Software USA	Softwareunternehmen aus den USA.
 XC0006881079	SECTOR_US	1	Banken	Banken USA	Banken aus den USA.
-XC0006974775	SECTOR_US	1	Gesundheit	Gesundheit USA	Pharma- und Gesundheitsunternehmen aus den USA.
-XC0006974759	SECTOR_US	1	Versorger und Energie	Öl und Gas USA	Öl- und Gasunternehmen aus den USA.
-XC0006881061	SECTOR_US	1	Auto	Auto USA	Autohersteller und Zulieferer aus den USA.
+XC0006974775	SECTOR_US	1	Pharma und Gesundheit	Gesundheit USA	Pharma- und Gesundheitsunternehmen aus den USA.
+XC0006974759	SECTOR_US	1	Öl und Gas	Öl und Gas USA	Öl- und Gasunternehmen aus den USA.
+XC0006881061	SECTOR_US	1	Autos	Auto USA	Autohersteller und Zulieferer aus den USA.
 XC0006974783	SECTOR_US	1	Industrie	Industrie USA	Industrieunternehmen aus den USA.
 XC0006883091	SECTOR_US	2	Biotech	Biotech USA	Biotechnologieunternehmen aus den USA.
 XC0006881087	SECTOR_US	2	Chemie	Chemie USA	Chemieunternehmen aus den USA.
 XC0006882481	SECTOR_US	2	Handel	Handel USA	Einzelhändler aus den USA.
-XC0006882010	SECTOR_US	2	Konsum	Lebensmittel USA	Hersteller von Lebensmitteln und Getränken aus den USA.
-XC0006974809	SECTOR_US	2	Telekom	Telekom USA	Telekommunikationsunternehmen aus den USA.
-XC0006881525	SECTOR_US	2	Bau	Bau USA	Bauunternehmen und Hersteller von Baustoffen aus den USA.
+XC0006882010	SECTOR_US	2	Lebensmittel und Getränke	Lebensmittel USA	Hersteller von Lebensmitteln und Getränken aus den USA.
+XC0006974809	SECTOR_US	2	Telekommunikation	Telekom USA	Telekommunikationsunternehmen aus den USA.
+XC0006881525	SECTOR_US	2	Bau und Baustoffe	Bau USA	Bauunternehmen und Hersteller von Baustoffen aus den USA.
 XC0006606468	SECTOR_US	2	Internet	Internet USA	Internetunternehmen aus den USA.
 XC0009654986	SECTOR_US	2	Internet	Onlinehandel USA	Unternehmen aus den USA, die über das Internet verkaufen.
 XC0006606476	SECTOR_US	2	Internet	Internetdienste USA	Unternehmen aus den USA mit Diensten für das Internet.

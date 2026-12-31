@@ -1,6 +1,10 @@
 package demo.ui.fx.informer;
 
+import com.aresstack.aitrader.analysis.research.indexes.BranchCourse;
 import com.aresstack.aitrader.application.MarketMap;
+import com.aresstack.aitrader.application.indexes.BranchBoard;
+import com.aresstack.aitrader.application.indexes.BranchBoard.Shelf;
+import com.aresstack.aitrader.application.indexes.BranchGuide;
 import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.application.port.IndexDataStore;
 import com.aresstack.aitrader.domain.IndexComposition;
@@ -65,7 +69,7 @@ class MarketMapRealDataTest {
                 MAP.regions().toString());
         assertTrue(MAP.countries("Europa").containsAll(List.of("Deutschland", "Frankreich", "Großbritannien", "Italien", "Österreich", "Schweiz")));
         assertFalse(MAP.countries("Europa").contains("USA"));
-        assertEquals(17, MAP.sectors().size(), MAP.sectors().toString());
+        assertEquals(BranchGuide.bundled().all().stream().map(BranchGuide.Business::name).toList(), MAP.sectors(), "every line of business has a company, and there is no other");
     }
 
     @Test void europeanChemicalCompanies() {
@@ -80,17 +84,60 @@ class MarketMapRealDataTest {
                 .noneMatch(company -> company.isin().startsWith("DE")));
     }
 
-    @Test void sectorAndRegionOverviewsAreFilled() {
-        List<MarketMap.Group> sectors = MAP.bySector(MarketMap.Filter.ALL.withRegion("Europa"));
-        assertTrue(sectors.size() >= 10, sectors.stream().map(MarketMap.Group::name).toList().toString());
-        MarketMap.RegionGroup europe = MAP.byRegion(MarketMap.Filter.ALL).stream().filter(group -> group.name().equals("Europa"))
-                .findFirst().orElseThrow();
-        MarketMap.Group germany = europe.countries().stream().filter(group -> group.name().equals("Deutschland")).findFirst().orElseThrow();
-        assertTrue(germany.indexes().size() >= 19);
-        assertTrue(germany.companies().size() > 300, String.valueOf(germany.companies().size()));
-        System.out.printf("Real data: %d indexes, %d companies, %d sectors, %d regions; Europa/Chemie: %d companies%n",
-                MAP.indexes().size(), MAP.companies().size(), MAP.sectors().size(), MAP.regions().size(),
-                MAP.companies(MarketMap.Filter.ALL.withRegion("Europa").withSector("Chemie")).size());
+    /**
+     * Comdirect does not say where its sector indexes are at home. The overview used to tell from their companies, and of those in
+     * "Dow Jones U.S. Food" too many have their seat abroad: food in the USA had 23 companies and no index (#636).
+     */
+    @Test void foodInTheUsaHasItsIndexAndItsCompanies() {
+        MarketMap.Filter usa = MarketMap.Filter.ALL.withCountry("USA");
+        Shelf food = BranchBoard.of(MAP, usa).shelf("Lebensmittel und Getränke").orElseThrow();
+        assertEquals(List.of("Dow Jones U.S. Food"), names(food.own()));
+        assertEquals(names(food.indexes()), names(MAP.indexes(usa.withSector("Lebensmittel und Getränke"))), "the list of the indexes says the same");
+        assertTrue(food.companies().size() > 23, food.companies().size() + " companies");
+        assertTrue(MEMBERS.get("XC0006882010").members().stream().filter(member -> member.isin().startsWith("US"))
+                .allMatch(member -> food.companies().stream().anyMatch(company -> company.isin().equals(member.isin()))), "nobody in the index is missing");
+        for (String called : List.of("Essen und Trinken", "Essen & Trinken")) {
+            assertEquals(List.of("Dow Jones U.S. Food"), names(MAP.indexes(MarketMap.Filter.ALL.withText(called))), "whoever looks for it by comdirect's name finds it");
+        }
+    }
+
+    /** What comdirect lists under a line of business, and three American indexes it lists under none: all of them can be found. */
+    @Test void everySectorIndexStandsBelowItsLineOfBusinessAtItsHome() {
+        assertTrue(MAP.indexes().stream().filter(entry -> !entry.index().sectors().isEmpty()).noneMatch(entry -> entry.sectors().isEmpty()));
+        List<MarketMap.IndexEntry> sectors = MAP.indexes().stream().filter(entry -> !entry.sectors().isEmpty()).toList();
+        assertEquals(40, sectors.size());
+        for (MarketMap.IndexEntry entry : sectors) {
+            MarketMap.Filter place = entry.countries().isEmpty() ? MarketMap.Filter.ALL.withRegion(entry.regions().getFirst()) : MarketMap.Filter.ALL.withCountry(entry.countries().getFirst());
+            BranchBoard board = BranchBoard.of(MAP, place);
+            for (String line : entry.sectors()) {
+                assertTrue(names(board.shelf(line).orElseThrow().own()).contains(entry.index().name()), entry.name() + " is missing below " + line + " in " + board.home().name());
+            }
+        }
+    }
+
+    /** Nearly every line of business has something to be measured by: an official index, or enough companies whose prices are read. */
+    @Test void linesOfBusinessAreMeasuredByIndexesOrByTheirCompanies() {
+        String told = "and in the table of docs/oberflaeche/marktuebersicht.md";
+        measured(MarketMap.Filter.ALL, "USA", 503, 13, 17, List.of(), told);
+        measured(MarketMap.Filter.ALL.withCountry("USA"), "USA", 503, 13, 17, List.of(), told);
+        measured(MarketMap.Filter.ALL.withCountry("Deutschland"), "Deutschland", 160, 15, 9, List.of("Dienstleister", "Internet", "Lebensmittel und Getränke", "Reisen und Freizeit"), told);
+        measured(MarketMap.Filter.ALL.withRegion("Europa"), "Europa", 284, 6, 22, List.of("Biotech", "Elektronik und Geräte"), told);
+        measured(MarketMap.Filter.ALL.withCountry("Frankreich"), "Europa", 284, 6, 22, List.of("Biotech", "Elektronik und Geräte"), "a country of Europe is measured by all of it");
+        measured(MarketMap.Filter.ALL.withCountry("Japan"), "Japan", 225, 0, 28, List.of("Papier und Verpackung"), told);
+        BranchBoard canada = BranchBoard.of(MAP, MarketMap.Filter.ALL.withCountry("Kanada"));
+        assertEquals(228, canada.priced());
+        assertEquals(159, canada.unknown(), "the window says that they are missing");
+    }
+
+    private static void measured(MarketMap.Filter place, String home, int priced, int byIndex, int byCompanies, List<String> without, String told) {
+        BranchBoard board = BranchBoard.of(MAP, place);
+        List<Shelf> computed = board.shelves().stream().filter(shelf -> shelf.own().isEmpty()).toList();
+        assertEquals(home, board.home().name(), told);
+        assertEquals(priced, board.priced(), home + ": companies " + told);
+        assertEquals(0, board.unknown(), home + ": companies without a line of business");
+        assertEquals(byIndex, board.shelves().size() - computed.size(), home + ": lines with an index " + told);
+        assertEquals(byCompanies, computed.stream().filter(shelf -> shelf.kept().size() >= BranchCourse.MINIMUM).count(), home + ": lines computed from companies " + told);
+        assertEquals(without, computed.stream().filter(shelf -> shelf.kept().size() < BranchCourse.MINIMUM).map(Shelf::name).toList(), home + ": lines without a number " + told);
     }
 
     @Test void seedIsInstalledOnceAndNeverOverwrites(@TempDir Path home) {

@@ -25,21 +25,27 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 
 /**
- * The columns the indexes and the companies have in common: what they cost, what they did on their trading day and in the time
- * before. Every column looks at its own part of a row, so a running price draws two cells anew and not the list.
+ * The columns that indexes, lines of business and companies have in common: what they cost, what they did on their trading day
+ * and in the time before. Every column looks at its own part of a row, so a running price draws two cells anew and not the list.
  *
- * @param <L> a line of the list; a heading has no security and leaves these columns empty
+ * @param <L> a line of the list; a heading leaves these columns empty
  */
 final class QuoteColumns<L> {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     /** In a list narrower than this a name may be a little shorter, so that a price has room beside it. */
-    private static final double NARROW = 320, NAME = 190, SHORT_NAME = 130;
+    static final double NARROW = 320;
+    private static final double SHORT_NAME = 130;
+    /** What is enough for a name, unless a list has longer ones. */
+    static final double NAME = 190;
 
     private final TableView<L> table;
     private final Function<L, Quoted> security;
     private final Clock clock;
     private final Map<TableColumnBase<?, ?>, ToDoubleFunction<Quoted>> numbers = new IdentityHashMap<>();
     private final Map<TableColumnBase<?, ?>, Function<Quoted, ? extends Comparable<?>>> words = new IdentityHashMap<>();
+    private TableColumns columns;
+    private TableColumn<L, Stored> line;
+    private LineSpan span = LineSpan.MONTHS;
 
     /** @param security of a line; null for one without */
     QuoteColumns(TableView<L> table, Function<L, Quoted> security, Clock clock) {
@@ -97,14 +103,23 @@ final class QuoteColumns<L> {
         return column;
     }
 
-    /** The last three months as a small line. */
+    /** The last weeks or months as a small line, see {@link #span}. */
     TableColumn<L, Stored> line(String id) {
-        TableColumn<L, Stored> column = number(id, "3 Monate", row -> {
-            double[] closes = row.stored().get().line();
+        line = number(id, span.title(), row -> {
+            double[] closes = row.stored().get().line(span);
             return closes.length < 2 ? Double.NaN : closes[closes.length - 1] / closes[0];
         }, Quoted::stored);
-        column.setCellFactory(cells -> new LineCell<>());
-        return column;
+        line.setCellFactory(cells -> new LineCell());
+        return line;
+    }
+
+    /** How far back the small line goes from now on; its title says it. */
+    void span(LineSpan next) {
+        if (next == span) return;
+        span = next;
+        line.setText(span.title());
+        columns.explain(line, span.about());
+        table.refresh();
     }
 
     /** @param order what the column is sorted by */
@@ -139,10 +154,15 @@ final class QuoteColumns<L> {
         words.put(column, Quoted::key);
     }
 
-    /** The name takes the room and is read whole: before it is cut, the other columns leave, at last the price as well. */
-    TableColumns filledByName(TableColumns columns, TableColumn<L, ?> name) {
-        table.widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : NAME).addListener((observable, before, comfort) -> columns.fills(name, comfort));
-        return columns.fills(name, NAME);
+    /**
+     * The name takes the room and is read whole: before it is cut, the other columns leave, at last the price as well.
+     *
+     * @param usual the width up to which this holds
+     */
+    TableColumns filledByName(TableColumns columns, TableColumn<L, ?> name, double usual) {
+        this.columns = columns.explain(line, span.about());
+        table.widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : usual).addListener((observable, before, comfort) -> columns.fills(name, comfort));
+        return columns.fills(name, usual);
     }
 
     // ── The order ───────────────────────────────────────────────
@@ -184,17 +204,8 @@ final class QuoteColumns<L> {
         return price.at() != null && price.at().atZone(BERLIN).toLocalDate().equals(today) ? TodayText.time(price.at()) : TodayText.ago(price.day(), today);
     }
 
-    /** What the price is about, for whoever wants to know more. */
     private String told(Quoted row) {
-        DayPrice price = row.price().get();
-        if (!price.known()) return row.missing() ? "comdirect führt keinen Kurs dafür." : "Der Kurs wird noch gelesen.";
-        LocalDate today = LocalDate.now(clock.withZone(BERLIN));
-        String currency = row.paper().map(paper -> paper.listing().currency()).filter(sign -> sign.length() == 3 && !sign.startsWith("P")).orElse("");
-        String amount = amount(price.price(), false) + (currency.isEmpty() ? "" : " " + currency);
-        String day = price.day() == null ? "" : TodayText.ago(price.day(), today);
-        String made = price.at() == null ? "Schlusskurs von " + day : "Kurs von " + day + ", " + TodayText.time(price.at()) + " Uhr";
-        String before = Double.isNaN(price.change()) ? "" : "\nHandelstag davor: " + amount(price.price() / (1 + price.change() / 100), false);
-        return amount + "\n" + (day.isEmpty() ? "" : made) + before;
+        return row.told(LocalDate.now(clock.withZone(BERLIN)));
     }
 
     // ── Cells ───────────────────────────────────────────────────
@@ -236,21 +247,21 @@ final class QuoteColumns<L> {
         }
     }
 
-    private static final class LineCell<L> extends TableCell<L, Stored> {
-        private final Sparkline line = new Sparkline();
+    private final class LineCell extends TableCell<L, Stored> {
+        private final Sparkline drawn = new Sparkline();
 
         LineCell() {
-            line.setPrefSize(64, 18);
-            line.setMaxHeight(18);
-            setGraphic(line);
+            drawn.setPrefSize(64, 18);
+            drawn.setMaxHeight(18);
+            setGraphic(drawn);
         }
 
         @Override protected void updateItem(Stored stored, boolean empty) {
             super.updateItem(stored, empty);
-            double[] closes = empty || stored == null ? new double[0] : stored.line();
-            line.setVisible(closes.length > 1);
-            if (closes.length > 1) line.show(Arrays.stream(closes).boxed().toList(), closes[0]);
-            else line.clear();
+            double[] closes = empty || stored == null ? new double[0] : stored.line(span);
+            drawn.setVisible(closes.length > 1);
+            if (closes.length > 1) drawn.show(Arrays.stream(closes).boxed().toList(), closes[0]);
+            else drawn.clear();
         }
     }
 }
