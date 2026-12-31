@@ -14,6 +14,8 @@ import demo.ui.fx.present.Walkthrough;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * What is going to be shown, step by step: a lesson from its first sentence to the one to remember, an instruction, or
@@ -36,7 +38,8 @@ record LessonScript(String title, String advisor, Lesson lesson, String deeper, 
     }
 
     static LessonScript of(GlossaryTerm term) {
-        List<Act> acts = term.show() == null ? List.of() : List.of(new Act.Open(term.show().window(), term.showFor()), term.show());
+        List<Act> acts = term.show() == null ? List.of()
+                : Stream.<Act>of(new Act.Open(term.show().window(), term.showFor()), term.showWith(), term.show()).filter(Objects::nonNull).toList();
         return new LessonScript(term.term(), Advisor.TRADE, null, term.lesson(), List.of(new LessonStep.Say(term.brief(), acts, "")));
     }
 

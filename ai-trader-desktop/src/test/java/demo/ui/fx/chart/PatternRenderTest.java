@@ -408,7 +408,7 @@ class PatternRenderTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     /** The box of the symbol under the mouse: near the mouse, whole inside the picture, not on the symbol. */

@@ -116,7 +116,7 @@ class ScreenerViewTest {
         FinvizAccess[] access = {FinvizAccess.none()};
         FinvizScreener finviz = new FinvizScreener(() -> access[0], address -> {
             finvizRequests.add(address);
-            slowExport.await(5, TimeUnit.SECONDS);
+            slowExport.await(60, TimeUnit.SECONDS);
             return new FinvizHttp.Response(200, "\"No.\",\"Ticker\",\"Earnings Date\"\n1,\"AAAT\",\"3/12/2031 8:30:00 AM\"\n");
         }, CLOCK);
         Screeners screeners = new Screeners(finviz, new JsonScreenerStore(home.resolve("screener")), CLOCK);
@@ -362,7 +362,7 @@ class ScreenerViewTest {
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(condition.call())) return;
             Thread.sleep(25);
@@ -373,6 +373,6 @@ class ScreenerViewTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(8, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

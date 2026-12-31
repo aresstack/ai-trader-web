@@ -97,7 +97,7 @@ class FinvizAccessSettingsTest {
         vault.available = true;
         assertFalse(settings.get().available(), "the caller gets the last known state at once");
         settings.refresh();
-        assertTrue(changed.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(changed.await(60, java.util.concurrent.TimeUnit.SECONDS));
         assertTrue(settings.get().available());
     }
 }

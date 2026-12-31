@@ -260,6 +260,9 @@ Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, w
 („Impl. Vola“, „Bid“), sonst findet das Programm die Erklärung dort nicht. Kein Name darf zweimal vorkommen, auch nicht in
 `also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`. Gibt es die Stelle nicht bei jedem Wert,
 steht in `show` freiwillig `instrument` wie bei `open`: `{"window":"certificates","instrument":"us-aktie","target":"…"}`.
+Hat ein Fenster mehrere Ansichten und nur eine zeigt die Stelle, steht in `show` freiwillig `set`:
+`{"window":"ideas","set":{"setting":"Was das Fenster zeigt","value":"Ideen"},"target":"Kaufen"}`. Denn das Fenster öffnet sich so,
+wie der Nutzer es verlassen hat; in Anleitungen und Lektionen sorgt dafür der Handgriff `set` nach `open`.
 
 Steht der Begriff für ein Muster, ein Signal oder eine Strategie, nennt `evidence` die Kennungen der gemessenen
 [Trefferquoten](../domain/trefferquoten.md): `"evidence":["pattern/double-bottom","pattern/double-bottom/breakout"]`. Die Seite

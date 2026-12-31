@@ -301,14 +301,20 @@ public final class SchoolFiles {
     private GlossaryTerm term(Fields fields) {
         Fields show = fields.object("show");
         Act.Point place = null;
+        Act.Put with = null;
         Act.Example about = null;
         if (show != null) {
             place = new Act.Point(show.text("window"), show.text("target"), show.optional("table"));
+            Fields set = show.object("set");
+            if (set != null) {
+                with = new Act.Put(place.window(), set.text("setting"), set.text("value"));
+                set.done();
+            }
             about = example(show);
             show.done();
         }
         return new GlossaryTerm(fields.text("term"), fields.texts("also"), fields.text("short"), fields.optional("example"),
-                fields.optional("watch"), place, about, fields.texts("evidence"), fields.texts("related"), fields.optional("lesson"), sources(fields),
+                fields.optional("watch"), place, with, about, fields.texts("evidence"), fields.texts("related"), fields.optional("lesson"), sources(fields),
                 fields.date("asOf", false));
     }
 

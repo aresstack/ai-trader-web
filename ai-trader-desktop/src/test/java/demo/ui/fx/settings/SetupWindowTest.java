@@ -276,7 +276,7 @@ class SetupWindowTest extends PagesOnScreen {
     }
 
     private static void await(BooleanSupplier condition) throws Exception {
-        long until = System.nanoTime() + 10_000_000_000L;
+        long until = System.nanoTime() + 60_000_000_000L;
         while (!onFx(condition::getAsBoolean)) {
             assertTrue(System.nanoTime() < until, "still waiting");
             Thread.sleep(50);

@@ -76,6 +76,8 @@ public final class Stagehand {
     private static final long PRESS_AFTER = 500;
     /** So long after a change a window may begin with what follows from it: many wait until nothing more is typed, in milliseconds. */
     private static final long TAKES_IT_UP = 600;
+    /** How long a tool waits for the thread that draws, in seconds. Opening a full perspective for the first time takes many on a busy machine. */
+    public static final int PATIENCE = 40;
     /** So long at most a window may take to fetch what it shows before somebody works with it, in milliseconds. */
     static final long FETCHED = 6000;
     /** So long one letter takes when an advisor types where the user watches, in milliseconds. */
@@ -1058,7 +1060,7 @@ public final class Stagehand {
     }
 
     private CommandResult done(WorkspaceCommand command) {
-        CommandResult result = wait(perspectives.execute(command), 20);
+        CommandResult result = wait(perspectives.execute(command));
         if (!result.ok()) throw new IllegalStateException(result.message().isBlank() ? "Das hat das Programm abgelehnt." : result.message());
         return result;
     }
@@ -1075,12 +1077,12 @@ public final class Stagehand {
         };
         if (Platform.isFxApplicationThread()) run.run();
         else Platform.runLater(run);
-        return wait(result, 15);
+        return wait(result);
     }
 
-    private static <T> T wait(CompletableFuture<T> result, int seconds) {
+    private static <T> T wait(CompletableFuture<T> result) {
         try {
-            return result.get(seconds, TimeUnit.SECONDS);
+            return result.get(PATIENCE, TimeUnit.SECONDS);
         } catch (ExecutionException failure) {
             if (failure.getCause() instanceof RuntimeException said) throw said;
             if (failure.getCause() instanceof Error broken) throw broken;

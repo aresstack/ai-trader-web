@@ -37,6 +37,8 @@ public final class MultiChoiceMenu<T> extends MenuButton {
     private final String all;
     /** What was said to be chosen last, also as far as there is no entry for it yet. */
     private Set<T> wished = Set.of();
+    /** What is chosen although no entry says so; empty for nothing. */
+    private String other = "";
     private Consumer<Set<T>> onChosen = chosen -> { };
     private boolean setting;
     private boolean narrowing;
@@ -59,6 +61,7 @@ public final class MultiChoiceMenu<T> extends MenuButton {
             Map<String, Map<T, String>> waiting = new LinkedHashMap<>(later);
             later.clear();
             waiting.forEach(this::group);
+            tick(wished);
         });
     }
 
@@ -73,8 +76,10 @@ public final class MultiChoiceMenu<T> extends MenuButton {
     }
 
     private void clear() {
-        if (chosen().isEmpty()) return;
-        setChosen(List.of());
+        if (chosen().isEmpty() && other.isEmpty()) return;
+        other = "";
+        wished = Set.of();
+        tick(wished);
         onChosen.accept(Set.of());
     }
 
@@ -138,10 +143,21 @@ public final class MultiChoiceMenu<T> extends MenuButton {
         return result;
     }
 
-    /** Shows a choice without telling the listener. */
+    /** Shows a choice without telling the listener. An open list does not change under the mouse; it takes it over when it is closed. */
     public void setChosen(Collection<T> values) {
+        setChosen(values, "");
+    }
+
+    /**
+     * The same where more can be chosen than there are entries, e.g. in another window: with none of them ticked the
+     * drop-down is called after what is chosen.
+     *
+     * @param name what is chosen without an entry of its own; empty for nothing
+     */
+    public void setChosen(Collection<T> values, String name) {
         wished = new LinkedHashSet<>(values);
-        tick(wished);
+        other = name;
+        if (!isShowing()) tick(wished);
     }
 
     private void tick(Set<T> values) {
@@ -156,7 +172,7 @@ public final class MultiChoiceMenu<T> extends MenuButton {
         List<MenuItem> items = new ArrayList<>();
         if (narrowing) {
             CheckMenuItem everything = new CheckMenuItem(all);
-            everything.setSelected(chosen().isEmpty());
+            everything.setSelected(chosen().isEmpty() && other.isEmpty());
             everything.setOnAction(event -> clear());
             items.add(everything);
         }
@@ -179,6 +195,7 @@ public final class MultiChoiceMenu<T> extends MenuButton {
             return;
         }
         wished = chosen();
+        other = "";
         refresh();
         onChosen.accept(wished);
     }
@@ -186,7 +203,7 @@ public final class MultiChoiceMenu<T> extends MenuButton {
     private void refresh() {
         List<String> names = new ArrayList<>();
         for (CheckBox box : boxes.values()) if (box.isSelected()) names.add(box.getText());
-        if (narrowing) setText(names.isEmpty() ? all : names.size() <= 2 ? String.join(", ", names) : names.getFirst() + " +" + (names.size() - 1));
+        if (narrowing) setText(names.isEmpty() ? other.isEmpty() ? all : other : names.size() <= 2 ? String.join(", ", names) : names.getFirst() + " +" + (names.size() - 1));
         else setText(names.size() == boxes.size() ? all : String.join(", ", names));
     }
 }

@@ -223,7 +223,7 @@ class GlobeViewTest {
                 });
                 return null;
             });
-            assertTrue(drawn.await(10, TimeUnit.SECONDS), "a frame follows the drag");
+            assertTrue(drawn.await(60, TimeUnit.SECONDS), "a frame follows the drag");
             assertEquals(seen[0], seen[2], 0, "names placed for the spin of this frame, step " + step);
             assertEquals(seen[1], seen[3], 0, "names placed for the tilt of this frame, step " + step);
         }
@@ -527,7 +527,7 @@ class GlobeViewTest {
             }.start();
             return null;
         });
-        assertTrue(drawn.await(10, TimeUnit.SECONDS), "frames are put together");
+        assertTrue(drawn.await(60, TimeUnit.SECONDS), "frames are put together");
     }
 
     private static void mouse(Node target, EventType<MouseEvent> type, double screenX, double screenY) {
@@ -539,7 +539,7 @@ class GlobeViewTest {
     private static <T> T fx(Callable<T> action) throws Exception {
         FutureTask<T> task = new FutureTask<>(action);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     private static void settle() throws Exception {

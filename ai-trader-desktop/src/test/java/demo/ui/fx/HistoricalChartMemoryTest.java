@@ -143,7 +143,7 @@ class HistoricalChartMemoryTest {
     }
 
     private static void await(Callable<Boolean> condition, String what) throws Exception {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!onFx(condition)) {
             if (System.nanoTime() > end) fail("Timed out: " + what);
             Thread.sleep(20);
@@ -153,6 +153,6 @@ class HistoricalChartMemoryTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

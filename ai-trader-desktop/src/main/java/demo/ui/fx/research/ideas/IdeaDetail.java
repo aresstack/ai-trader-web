@@ -361,6 +361,12 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         if (outcome.market() != null) result(brought, "Index", outcome.market(), false);
         VBox became = new VBox(3, end, brought);
         entry.disliked().ifPresent(reason -> became.getChildren().add(IdeaList.sentence("Von dir ausgeblendet: " + reason.label(), "muted")));
+        String absence = actions.absence(entry);
+        if (!absence.isEmpty()) {
+            Label missing = IdeaList.sentence("Wird gerade nicht vorgeschlagen: " + absence + ".", "muted");
+            missing.setId("idea-absence");
+            became.getChildren().add(missing);
+        }
         body.getChildren().add(body.getChildren().indexOf(chart), became);
         body.getChildren().add(facts(idea.levels(), idea.security().currency(), outcome.closed() ? null : IdeaText.ends(idea)));
         grounds(idea);

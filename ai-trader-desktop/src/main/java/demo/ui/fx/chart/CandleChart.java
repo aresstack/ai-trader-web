@@ -1786,6 +1786,8 @@ public final class CandleChart extends Region {
         graphics.setFont(LABEL);
         graphics.setLineWidth(1);
         patternLayer.draw(graphics, patternView(), candles);
+        // A symbol lies behind the tags of the price lines, which have to be read.
+        for (double[] tag : priceLines.resting()) graphics.clearRect(tag[0], tag[1], tag[2] - tag[0], tag[3] - tag[1]);
     }
 
     /** Everything that depends on where the mouse is, or on the candle another pane points at. */

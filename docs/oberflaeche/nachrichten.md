@@ -18,6 +18,16 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
 - **Dieser Wert:** Das Fenster folgt dem Wertpapier im Fokus. Zuerst kommt, was direkt von ihm handelt, darunter unter
   „Erwähnt …“, was ihn nur nennt. Weggelassen wird nichts. Bei einem Optionsschein oder Zertifikat gelten die Meldungen des
   Basiswerts (`NewsFocus`).
+- **Land, Region, Index und Branche** teilt das Fenster mit den verknüpften Fenstern, siehe
+  [Zweite Stufe: Ort und Branche](../architecture/workspace-and-commands.md#verknüpfung-der-fenster). Wer in der Marktübersicht
+  „Japan“ wählt, sieht hier, was es zu Japan gibt, und die Regionen dieses Fensters gelten auch dort. Unter „Wichtiges“ folgt
+  dann alles Übrige zu dem Ort, denn von den meisten Ländern ist wenig wichtig. Ein Index steht für seine Unternehmen und die
+  Meldungen seines Markts, eine Branche für ihre Unternehmen und Überschriften, die sie nennen (`MarketPart`).
+- **Die letzte Wahl gilt.** Steht das Fenster auf „Dieser Wert“, macht der Wert Platz, sobald irgendwo ein Land oder eine Branche
+  gewählt wird, und ist mit dem nächsten Wert wieder da. Dieselbe Aktie noch einmal zu wählen genügt, ebenso „Dieser Wert“ in
+  der Auswahl oder ein Klick auf den Ort im Titel. Die Meldungen eines Werts richten sich nie nach einem Ort. Sind zwei
+  verknüpfte Nachrichtenfenster zu sehen, behält das mit dem Wert ihn, und das andere zeigt den Ort.
+- **Ein Klick auf einen Firmennamen** geht an die Fenster mit derselben Kette. Eine Liste zu einem Ort bleibt dabei stehen.
 - **Themen verfolgen:** Das Feed-Zeichen neben der Suche, das im Artikel und „Thema verfolgen …“ im Menü einer Meldung oder
   eines Wertpapiers öffnen denselben Streifen (`FollowInput`). Vorgeschlagen ist, was gerade gesucht wird, sonst der Wert,
   bei einem Optionsschein der Name des Basiswerts, bei einer Meldung ihre wichtigsten Wörter (`StoryTopic`). Suchwörter oder
@@ -28,16 +38,17 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
   Stelle. Unter „…“ → „Artikel lesen“ lässt es sich festlegen. Die Trennlinie behält ihren Platz.
 - **Tasten:** Pfeile blättern, die Leertaste scrollt den Artikel und geht an seinem Ende zum nächsten, `Esc` führt zurück,
   `Eingabe` öffnet.
-- Auswahl und Filter gehören zum Fenster und werden mit der Perspektive gespeichert (`PanelSettings.NewsSettings`);
-  Lesebereich und Schriftgröße gelten für alle (`NewsWindowMemory`).
+- Auswahl und Filter gehören zum Fenster und werden mit der Perspektive gespeichert (`PanelSettings.NewsSettings`), Ort und
+  Branche zur Kette (`WorkspaceState.scopeOf`); Lesebereich und Schriftgröße gelten für alle (`NewsWindowMemory`).
 
 ## Suchen
 
 Gesucht wird in allem, was das Programm in den letzten 90 Tagen gesammelt hat: in der Überschrift auf Deutsch und im
 Original, in den Namen der Werte, der Quelle und dem Thema. Treffer aus der gewählten Liste kommen zuerst, etwa „Wichtige
 Treffer“. Darunter folgen unter „Weitere Treffer“ alle anderen, denn wer etwas sucht, weiß meistens nicht, unter welcher
-Auswahl es steht. Beide stehen nach dem Datum, das neueste oben. Themen, Regionen, Quellen und Zeitraum gelten auch für die
-Suche. Bleibt sie leer, nennt der Tooltip, wie weit zurück gesucht wurde.
+Auswahl es steht. Beide stehen nach dem Datum, das neueste oben. Themen, Quellen und Zeitraum gelten auch für die Suche; ist
+ein Ort oder eine Branche gewählt, kommen die Treffer dazu zuerst. Bleibt sie leer, nennt der Tooltip, wie weit zurück gesucht
+wurde.
 
 | Eingabe | findet |
 | --- | --- |

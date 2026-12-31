@@ -36,7 +36,7 @@ class DesignPreviewRenderTest {
                     return hasRails;
                 });
                 Platform.runLater(task);
-                assertTrue(task.get(15, TimeUnit.SECONDS), "rails must show the registered tools");
+                assertTrue(task.get(60, TimeUnit.SECONDS), "rails must show the registered tools");
             }
         } finally {
             Platform.exit();

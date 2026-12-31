@@ -22,6 +22,8 @@ import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
 import com.aresstack.aitrader.domain.product.ProductLink;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.AdvisorMay;
@@ -150,6 +152,8 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     /** Whether the table has been scrolled to the shown signal since somebody asked for one. */
     private boolean inView;
     private boolean closed;
+    /** Where the daily prices come from; null as long as nobody has said it. */
+    private ConnectionController bank;
 
     /**
      * @param workspace where shares are handed to; may be null
@@ -220,6 +224,13 @@ final class HitRateView extends BorderPane implements AutoCloseable {
             if (named != null && link.instrument().sameAs(named)) follow(link);
         })));
         services.find(HitRateDesk.class).ifPresent(desk -> subscriptions.add(desk.window(wish -> Platform.runLater(() -> ask(wish)))));
+    }
+
+    /** Lets the window offer the login as long as there are no prices to measure on. */
+    void login(ConnectionController connection) {
+        bank = connection;
+        subscriptions.add(Offline.follow(connection, () -> refresh(false)));
+        refresh(false);
     }
 
     // ---- toolbar
@@ -566,8 +577,10 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         switch (status.state()) {
             case MEASURING -> empty.loading("Die Trefferquoten werden gemessen" + (status.total() > 0 ? ": " + EvidenceText.number(status.done()) + " von "
                     + EvidenceText.number(status.total()) + " Aktien" : "")).reason("").action("Anhalten", evidence::pause);
-            case WAITING, READY -> empty.show(Icons.FLASK, "Noch nichts gemessen.")
-                    .reason(status.message().isEmpty() ? "Die Messung beginnt, sobald Tageskurse gesammelt sind." : status.message()).action(null, null);
+            case WAITING, READY -> {
+                if (status.message().isEmpty() && Offline.is(bank)) Offline.show(empty, bank, PanelKind.HIT_RATES.label());
+                else empty.show(Icons.FLASK, status.message().isEmpty() ? EvidenceCard.NOT_YET : status.message()).reason("").action(null, null);
+            }
             case PAUSED -> empty.show(Icons.PAUSE, status.message().isEmpty() ? "Die Messung ist angehalten." : status.message()).reason("").action("Fortsetzen", evidence::resume);
         }
     }
