@@ -46,7 +46,7 @@ final class AdvisorAccess implements IdeaTools.Desk {
     }
 
     @Override public String viewed() {
-        return desk.viewed();
+        return desk.front().name();
     }
 
     @Override public void show(String wanted) {
