@@ -32,7 +32,8 @@ import java.util.stream.Collectors;
 
 /**
  * The best ideas of the day, three at most, or the plain word that nothing suggests itself. Below them stands what the
- * same rules say about the user's own positions, but only where something is to be done.
+ * same rules say about the user's own positions, but only where something is to be done. What is worth watching comes
+ * in between when there is no idea, or room for it.
  */
 public final class IdeasCard implements TodayCard {
     public static final String KEY = "ideas";
@@ -100,8 +101,9 @@ public final class IdeasCard implements TodayCard {
                 if (board.watch().isEmpty() && held.isEmpty()) return TodayContent.nothing((nothing + " " + missing).strip()).pending(open);
                 lines.add(TodayLine.of("none", nothing).note(missing).to(target()));
             }
-            board.watch().stream().limit(WATCHED).map(this::line).forEach(lines::add);
         }
+        int more = moment.lines() - Math.max(TodayMoment.FEW, lines.size() + (held.isPresent() ? 1 : 0));
+        board.watch().stream().limit(Math.max(board.buy().isEmpty() ? WATCHED : 0, more)).map(this::line).forEach(lines::add);
         held.ifPresent(lines::add);
         if (lines.isEmpty()) return open ? TodayContent.PENDING : TodayContent.NOTHING;
         // Ideas that stand there stay while a later run looks again.

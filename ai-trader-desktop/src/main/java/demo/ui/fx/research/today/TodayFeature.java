@@ -8,8 +8,11 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.CalendarReader;
 import com.aresstack.aitrader.application.events.EarningsHistory;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.today.TodayCards;
 import com.aresstack.aitrader.application.today.TodayOverview;
 import com.aresstack.aitrader.application.today.TodayTarget;
@@ -22,6 +25,7 @@ import com.aresstack.aitrader.application.today.cards.EventsCard;
 import com.aresstack.aitrader.application.today.cards.FewAtATime;
 import com.aresstack.aitrader.application.today.cards.Headlines;
 import com.aresstack.aitrader.application.today.cards.IdeasCard;
+import com.aresstack.aitrader.application.today.cards.LastCloses;
 import com.aresstack.aitrader.application.today.cards.MarketEntry;
 import com.aresstack.aitrader.application.today.cards.MarketsCard;
 import com.aresstack.aitrader.application.today.cards.MoversCard;
@@ -87,6 +91,8 @@ public final class TodayFeature {
         quotes.online(online.get());
         connection.stateProperty().addListener((observable, before, state) -> {
             online.set(state == ConnectionController.State.CONNECTED);
+            // What the broker did not know before the login was only never asked.
+            if (online.get()) instruments.lookAgain();
             quotes.online(online.get());
         });
         Depots depots = context.accountOverview() == null ? null : new Depots(context.accountOverview(), services.find(PracticeDesk.class).orElse(null));
@@ -94,14 +100,15 @@ public final class TodayFeature {
         DepotSource practice = depots == null || depots.practice() == null ? DepotSource.none() : new PracticeDepot(depots.practice(), context.accountOverview());
         Underlyings underlyings = new ProductsBehind(services, worker, nanos);
         OwnValues values = new OwnValues(context.watchlists()::all, depot, practice, instruments, underlyings);
-        Headlines headlines = new Headlines(context.news(), () -> MarketIntel.get().news(), clock::instant, worker, nanos);
+        Headlines headlines = Headlines.of(() -> services.find(NewsDesk.class), () -> services.findOr(NewsInGerman.class, NewsInGerman.none()), clock::instant);
+        LastCloses closes = new LastCloses(() -> services.find(DailyHistory.class));
+        CurrencyRates currencies = services.findOr(CurrencyRates.class, CurrencyRates.none());
 
         TodayCards cards = services.find(TodayCards.class).orElseGet(TodayCards::new);
         TodayOverview overview = new TodayOverview(cards, store, clock, nanos, worker, online::get);
         services.provide(TodayOverview.class, overview);
         cards.register(new MarketsCard(DemoMode.active() ? DemoTodayMarkets.entries() : MarketEntry.all(), () -> overview.chosen(MarketsCard.KEY),
-                keys -> overview.choose(MarketsCard.KEY, keys), instruments, quotes, courses, rates(clock), worker, nanos));
-        CurrencyRates currencies = services.findOr(CurrencyRates.class, CurrencyRates.none());
+                keys -> overview.choose(MarketsCard.KEY, keys), instruments, quotes, courses, closes, currencies, rates(clock), worker, nanos));
         services.provide(TodayQuotes.class, quotes);
         services.provide(TodayInstruments.class, instruments);
         services.provide(DepotDays.class, new DepotDays(instruments, quotes, courses, underlyings, currencies));
@@ -110,7 +117,7 @@ public final class TodayFeature {
         services.find(EventCalendar.class).ifPresent(calendar -> {
             services.find(CalendarReader.class).ifPresent(dates -> cards.register(new EventsCard(dates,
                     day -> calendar.covered(EventKind.EARNINGS_RELEASE, day) || calendar.covered(EventKind.ECONOMIC_RELEASE, day), reports(services), values, nanos)));
-            cards.register(new MoversCard(values, quotes, courses, headlines, calendar));
+            cards.register(new MoversCard(values, quotes, courses, closes, headlines, calendar));
         });
         cards.register(new NewsCard(headlines, values));
         // Those whose service is not there yet have nothing to show and so do not appear.
