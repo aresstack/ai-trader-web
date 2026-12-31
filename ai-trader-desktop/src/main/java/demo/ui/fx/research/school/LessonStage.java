@@ -55,6 +55,17 @@ final class LessonStage {
             Act.Example.SHARE, "DE0007164600", Act.Example.US_SHARE, "US0378331005", Act.Example.INDEX, "DE0008469008");
     private static final Map<Act.Example, String> DEMO = Map.of(
             Act.Example.SHARE, "DEMOA1", Act.Example.US_SHARE, "DEMOU1", Act.Example.INDEX, "Demo-Index 12");
+    /** The search at the top, by the first words of its explanation. */
+    private static final String SEARCH = "Name, Symbol, ISIN oder WKN";
+    /** What is typed there: several companies begin like this, and only one has the number. */
+    private static final Map<Act.Example, Map<Act.By, String>> TYPED = Map.of(
+            Act.Example.SHARE, Map.of(Act.By.NAME, "Siem", Act.By.SYMBOL, "SIE", Act.By.WKN, "723610", Act.By.ISIN, "DE0007236101"),
+            Act.Example.US_SHARE, Map.of(Act.By.NAME, "Appl", Act.By.SYMBOL, "AAPL", Act.By.WKN, "865985", Act.By.ISIN, "US0378331005"),
+            Act.Example.INDEX, Map.of(Act.By.NAME, "DAX", Act.By.SYMBOL, "DAX", Act.By.WKN, "846900", Act.By.ISIN, "DE0008469008"));
+    private static final Map<Act.Example, Map<Act.By, String>> TYPED_IN_DEMO = Map.of(
+            Act.Example.SHARE, Map.of(Act.By.NAME, "Demo Ind", Act.By.SYMBOL, "DMA", Act.By.WKN, "DEMOA1", Act.By.ISIN, "DEMOA1"),
+            Act.Example.US_SHARE, Map.of(Act.By.NAME, "Demo US", Act.By.SYMBOL, "DMU", Act.By.WKN, "DEMOU1", Act.By.ISIN, "DEMOU1"),
+            Act.Example.INDEX, Map.of(Act.By.NAME, "Demo-Index", Act.By.SYMBOL, "Demo-Index", Act.By.WKN, "Demo-Index", Act.By.ISIN, "Demo-Index"));
     /** The windows orders are given and watched in. */
     private static final Set<String> ORDERS = Set.of("order", "orders");
     private static final Set<PanelKind> SEARCHES = Set.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES);
@@ -75,6 +86,8 @@ final class LessonStage {
     private final Map<Act.Draw, List<String>> drawn = new HashMap<>();
     /** Puts back what was changed besides settings, such as an indicator in a chart of the user's; on the JavaFX thread. */
     private final List<Runnable> undo = new ArrayList<>();
+    /** Everything the steps type into the search at the top. */
+    private final Set<String> searched = new HashSet<>();
     private final Instrument worksWith;
     /** Whether the lesson is about orders and is therefore given in the practice account. */
     private boolean orders;
@@ -108,6 +121,7 @@ final class LessonStage {
     private void note(Act act) {
         // Also what only points into the ticket: a button of the product search has filled it in and chosen the practice account.
         orders |= ORDERS.contains(act.window().toLowerCase());
+        if (act instanceof Act.Search search) searched.add(typed(search));
         if (act instanceof Act.Put put) kind(put.window()).ifPresent(kind -> script.computeIfAbsent(kind.window(), some -> new HashSet<>()).add(put.setting().toLowerCase()));
     }
 
@@ -188,6 +202,7 @@ final class LessonStage {
 
     /** Puts everything back as it was and returns to where the user came from, or leaves them where they went. */
     void leave() {
+        endSearch();
         away();
         if (own == null) {
             restore();
@@ -359,6 +374,7 @@ final class LessonStage {
             case Act.Open open -> Move.open(open.window(), security(open));
             case Act.Close close -> Move.close(close.window());
             case Act.Put put -> Move.set(put.window(), put.setting(), put.value());
+            case Act.Search search -> Move.set(search.window(), SEARCH, typed(search));
             case Act.Point point -> Move.point(point.window(), point.target(), point.table());
             case Act.Select select -> Move.select(select.window(), select.row(), select.table());
             case Act.Press press -> Move.press(press.window(), press.button());
@@ -371,6 +387,23 @@ final class LessonStage {
                 return null;
             });
         };
+    }
+
+    private static String typed(Act.Search search) {
+        return search.example() == null ? search.text() : (DemoMode.active() ? TYPED_IN_DEMO : TYPED).get(search.example()).get(search.by());
+    }
+
+    /** Whether a step types into the search at the top. */
+    static boolean searches(Move move) {
+        return move instanceof Move.Set set && set.setting().equals(SEARCH);
+    }
+
+    /** What was typed into the search at the top goes with the step it belongs to. What the user writes there is theirs. */
+    void endSearch() {
+        if (searched.isEmpty()) return;
+        // The step may have ended in the middle of a word.
+        hands.value(Act.MAIN, SEARCH).filter(now -> !now.isEmpty() && searched.stream().anyMatch(text -> text.startsWith(now)))
+                .ifPresent(ours -> hands.putBack(Act.MAIN, SEARCH, ""));
     }
 
     /** Frames where the user can do a task; null when it names no place. */

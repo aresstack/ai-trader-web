@@ -17,6 +17,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SchoolContentCheckTest {
@@ -38,6 +39,15 @@ class SchoolContentCheckTest {
         assertTrue(found.contains("lessons/chart/probe.json, Schritt 2: Einen Indikator „quatsch“ kennt der Chart nicht."), found.toString());
         assertTrue(found.contains("lessons/chart/probe.json, Schritt 2: Zu einer Aufgabe mit „until“ gehört ein „hint“."), found.toString());
         assertTrue(found.contains("lessons/chart/probe.json, Schritt 3: Das sind 3 Sätze am Stück, höchstens 2; teil den Schritt."), found.toString());
+    }
+
+    @Test void inTheMainWindowAnAdvisorPointsAndSearches() {
+        List<String> found = problems(lesson(List.of(
+                new LessonStep.Say("Hier oben.", List.of(new Act.Point(Act.MAIN, "Menü", ""), new Act.Search(Act.Example.SHARE, Act.By.NAME, "")), ""),
+                new LessonStep.Say("Und hier.", List.of(new Act.Put(Act.MAIN, "Perspektive", "Handel")), ""))), List.of(term("Volumen")));
+        assertEquals(List.of("lessons/chart/probe.json, Schritt 2: Im Hauptfenster kann ein Berater nur zeigen und suchen."), found);
+        assertThrows(IllegalArgumentException.class, () -> new Act.Search(null, Act.By.NAME, " "), "nothing to type");
+        assertThrows(IllegalArgumentException.class, () -> new Act.Search(Act.Example.INDEX, Act.By.NAME, "Kalender"), "two things at once");
     }
 
     @Test void whatIsNotWrittenYetIsOpenNotWrong() {

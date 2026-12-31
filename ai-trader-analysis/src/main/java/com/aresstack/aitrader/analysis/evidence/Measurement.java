@@ -80,6 +80,7 @@ final class Measurement {
     private final int[] border = new int[MARKETS];
     /** Per share and day the group of comparable shares it belongs to. */
     private final byte[][] cells;
+    /** Per market and day the ordinal of the phase it was in; 0 where that cannot be told. */
     private final byte[][] phases = new byte[MARKETS][];
     /** Per share and day how much it was expected to fluctuate, which is what a warrant is priced by; NaN before there are enough days. */
     private final float[][] fluctuation;
@@ -128,7 +129,11 @@ final class Measurement {
             if (market(share) != 0) count(market(share), share, prices[market(share)]);
         }
         for (int market = 0; market < MARKETS; market++) border[market] = border(prices[market]);
-        for (int market = 0; market < MARKETS; market++) phases[market] = phases(market);
+        MarketPhases known = new MarketPhases(this.shares);
+        for (int market = 0; market < MARKETS; market++) {
+            phases[market] = new byte[dates];
+            for (int date = 0; date < dates; date++) phases[market][date] = known.on(market, calendar[date]);
+        }
         cells = cells();
         fluctuation = this.shares.stream().map(share -> ExpectedFluctuation.of(share.close())).toArray(float[][]::new);
         all = new Purchases(CELLS * HORIZONS.length * dates);
@@ -209,7 +214,7 @@ final class Measurement {
     }
 
     /** Price move in percent when bought at the open after the day and sold at the close {@code days} trading days after it. */
-    private static double move(ShareSignals share, int index, int days) {
+    static double move(ShareSignals share, int index, int days) {
         return (share.close()[index + days] / (double) share.open()[index + 1] - 1) * 100;
     }
 
@@ -229,36 +234,6 @@ final class Measurement {
     }
 
     // ── What is known about each day ────────────────────────────
-
-    /** The phase of a market on each day, from the average move of its shares; 0 where that cannot be told yet. */
-    private byte[] phases(int market) {
-        byte[] phases = new byte[dates];
-        double[] sum = new double[dates];
-        int[] count = new int[dates];
-        for (ShareSignals share : shares) {
-            if (market(share) != market) continue;
-            for (int i = 1; i < share.size(); i++) {
-                double move = share.close()[i] / (double) share.close()[i - 1] - 1;
-                // A single share must not lift the average of the market; moves like these are deals or mistakes.
-                sum[at(share, i)] += Math.max(-0.5, Math.min(0.5, move));
-                count[at(share, i)]++;
-            }
-        }
-        int traded = 0;
-        int[] dateOf = new int[dates];
-        double[] level = new double[dates];
-        double value = 100;
-        for (int date = 0; date < dates; date++) {
-            if (count[date] == 0) continue;
-            value *= 1 + sum[date] / count[date];
-            dateOf[traded] = date;
-            level[traded++] = value;
-        }
-        // Same order: rising, mixed, falling like up, sideways, down.
-        byte[] trend = TrendState.of(Arrays.copyOf(level, traded));
-        for (int i = 0; i < traded; i++) phases[dateOf[i]] = trend[i];
-        return phases;
-    }
 
     private byte[][] cells() {
         byte[][] groups = new byte[shares.size()][];

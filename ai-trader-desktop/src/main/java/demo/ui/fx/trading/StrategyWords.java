@@ -3,6 +3,8 @@ package demo.ui.fx.trading;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import com.aresstack.aitrader.domain.trading.strategy.TryOut;
+import com.aresstack.aitrader.domain.trading.strategy.TryOutFigures;
 import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 
 import java.math.BigDecimal;
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -116,6 +119,20 @@ final class StrategyWords {
         return trial.enough() ? "War hier nur zeitweise besser als Halten" : "Zu selten gekauft, um es zu beurteilen";
     }
 
+    /**
+     * The judgement about a strategy that was tried out with rules of the user. With warrants the share decides, so that
+     * a rising price with a lever does not pass for a good strategy.
+     *
+     * @param index whether an index lies behind the warrants instead of a share
+     */
+    static String judgement(TryOut tryOut, boolean index) {
+        StrategyTrial bought = tryOut.trial().orElseThrow();
+        if (!tryOut.warrant() || bought.trades().isEmpty()) return judgement(bought, tryOut.review());
+        String with = index ? "Mit dem Index" : "Mit der Aktie";
+        if (tryOut.proven()) return bought.result() > 0 ? judgement(tryOut.share(), tryOut.review()) : with + " bewährt, mit Scheinen nicht";
+        return tryOut.share().result() <= tryOut.review().hold() ? with + " selbst brachte Halten mehr" : judgement(tryOut.share(), tryOut.review());
+    }
+
     /** The answer for the selling strategies. */
     static String sellVerdict(List<String> selling) {
         if (selling.isEmpty()) return "Gerade kein Verkaufssignal";
@@ -143,6 +160,27 @@ final class StrategyWords {
         usual.ifPresent(way -> text.append(" Käufe, die aufgingen, brachten meist ").append(share(way.rise())).append(" und lagen unterwegs selten mehr als ")
                 .append(share(way.dip())).append(" zurück. Gehalten wurde meist ").append(way.days() == 1 ? "einen Börsentag." : way.days() + " Börsentage."));
         return text.toString();
+    }
+
+    /** What a purchase usually brought and cost, in euro. */
+    static String inMoney(StrategyTrial trial, TryOutFigures figures) {
+        if (trial.trades().isEmpty()) return "In dieser Zeit kein einziges Mal gekauft.";
+        List<String> said = new ArrayList<>();
+        String gain = TradingText.aboutEuro(rounded(figures.gain())), loss = TradingText.aboutEuro(rounded(figures.loss()));
+        if (figures.gain() > 0 && figures.loss() < 0) said.add("Ein Gewinn brachte im Schnitt " + gain + ", ein Verlust kostete " + loss + ".");
+        else if (figures.gain() > 0) said.add("Jeder abgeschlossene Kauf ging auf und brachte im Schnitt " + gain + ".");
+        else if (figures.loss() < 0) said.add("Kein abgeschlossener Kauf ging auf, im Schnitt kostete einer " + loss + ".");
+        if (figures.duration() > 0) {
+            long days = Math.max(1, Math.round(figures.duration()));
+            said.add("Gehalten wurde im Schnitt " + (days == 1 ? "einen Tag." : days + " Tage."));
+        }
+        if (figures.setback() >= 1) said.add("Unterwegs waren einmal " + TradingText.aboutEuro(rounded(figures.setback())) + " wieder weg.");
+        if (trial.open().isPresent()) said.add(trial.closed() == 0 ? "Der erste Kauf läuft noch." : "Der letzte Kauf läuft noch.");
+        return String.join(" ", said);
+    }
+
+    private static BigDecimal rounded(double euro) {
+        return BigDecimal.valueOf(Math.rint(euro));
     }
 
     private static String share(double part) {

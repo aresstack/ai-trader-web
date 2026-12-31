@@ -423,13 +423,47 @@
     "lesson": "pruefen/fallzahl-und-zufall"
   },
   {
+    "id": "strategie-in-euro",
+    "question": "Was hätte mir eine Strategie in Euro gebracht?",
+    "also": ["Rücktest in Euro", "was wäre aus meinem Geld geworden", "Strategie nachrechnen", "wie viel Geld hätte ich damit gemacht"],
+    "window": "evaluation",
+    "answer": "Öffne „Auswertung“. Dort steht, was aus deinem Einsatz geworden wäre, nach Gebühren, und gleich daneben, was einfaches Halten gebracht hätte.\nWelche Strategie, wie viele Jahre und ob mit Aktie oder Schein, stellst du in der Zeile darüber ein.",
+    "steps": [
+      {"say": "Hier wählst du die Strategie. Das Ergebnis darunter rechnet sich von selbst neu.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Strategie"}}]}
+    ],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "id": "stopp-ausprobieren",
+    "question": "Welcher Stopp hätte am meisten gebracht?",
+    "also": ["Stopp ausprobieren", "Ziel ausprobieren", "bester Stopp im Rücktest", "was wenn ich länger gehalten hätte", "Haltedauer ausprobieren", "mit Stopp nachrechnen"],
+    "window": "evaluation",
+    "answer": "In der „Auswertung“ steht unter „Anders verkaufen“ zu jedem Stopp, jedem Ziel und jeder Haltedauer, was herausgekommen wäre. Ein Klick rechnet alles damit neu.\nTrau nur einem Wert, dessen Nachbarn auch gut aussehen. Ein einzelner Spitzenwert ist meistens Zufall.",
+    "steps": [
+      {"say": "Hier stehen die Beträge für jeden Stopp nebeneinander.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Stopp"}}]},
+      {"say": "Und hier für jedes Ziel.", "do": [{"point": {"window": "evaluation", "target": "Ziel"}}]}
+    ],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "id": "strategie-mit-schein",
+    "question": "Lohnt sich eine Strategie auch mit einem Optionsschein?",
+    "also": ["Strategie mit Hebel", "Rücktest mit Optionsschein", "Schein statt Aktie im Rücktest"],
+    "window": "evaluation",
+    "answer": "Stell die „Auswertung“ auf „Typischer Optionsschein“. Dann wird jeder Kauf mit einem Schein nachgerechnet, mit Spanne, Gebühr und dem Zeitwert, der jeden Tag verloren geht.\nOb die Strategie etwas taugt, entscheidet trotzdem die Aktie. Ein Hebel macht aus einer schwachen Regel keine gute.",
+    "steps": [
+      {"say": "Hier wechselst du zwischen Aktie und Schein.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Womit gekauft wird"}}]}
+    ],
+    "lesson": "derivate/zeitwert"
+  },
+  {
     "id": "echtes-ergebnis",
     "question": "Wie viel habe ich wirklich verdient?",
     "also": ["Gewinn nach Gebühren", "Bilanz meiner Käufe", "meine Verluste", "echte Geschäfte auswerten", "Ergebnis im Jahr"],
-    "window": "evaluation",
-    "answer": "Speicher bei comdirect die Umsätze als CSV-Datei und lies sie im Fenster „Auswertung“ ein. Die Datei bleibt auf deinem Rechner.\nDanach steht jeder Handel mit seinem Ergebnis da, Gebühren eingerechnet, auch im Handelstagebuch.",
+    "window": "journal",
+    "answer": "Das steht oben im „Handelstagebuch“, Gebühren eingerechnet, und darunter jeder Handel mit seinem Ergebnis.\nFrühere Käufe liest du dort mit dem Plus aus einer Datei von comdirect ein. Die Datei bleibt auf deinem Rechner.",
     "steps": [
-      {"say": "Mit diesem Knopf liest du die Datei ein.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Exportdatei einlesen …"}}]}
+      {"say": "Hier steht, was unter dem Strich übrig geblieben ist.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Ergebnis"}}]}
     ],
     "lesson": "risiko/handelstagebuch"
   },
@@ -440,7 +474,7 @@
     "window": "evaluation",
     "answer": "Die Bank behält gut sechsundzwanzig Prozent des Gewinns ein, mit Kirchensteuer etwas mehr. Tausend Euro im Jahr sind frei, bei Ehepaaren zweitausend, wenn die Bank einen Freistellungsauftrag hat.\nMaßgeblich ist immer die Abrechnung der Bank.",
     "steps": [
-      {"say": "In der Auswertung stehen Ergebnis und Steuer nebeneinander.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Steuern"}}]}
+      {"say": "Hinter diesem Eintrag stehen zu jedem Handel Ergebnis und Steuer nebeneinander.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Optionen > Buchungen und genaue Rücktests …"}}]}
     ],
     "lesson": "steuern/was-die-bank-einbehaelt"
   },
@@ -451,7 +485,7 @@
     "window": "evaluation",
     "answer": "Ja, die Bank verrechnet sie von allein. Verluste aus Aktien zählen dabei zurzeit nur gegen Gewinne aus Aktien, Verluste aus Optionsscheinen gegen alle Kapitalerträge.\nBei zwei Banken brauchst du eine Verlustbescheinigung, und die beantragst du bis Mitte Dezember.",
     "steps": [
-      {"say": "Hier steht für jeden Verkauf, welches Ergebnis für die Steuer zählt.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Steuerliches Ergebnis laut Datei"}}]}
+      {"say": "Hinter diesem Eintrag steht zu jedem Verkauf, welches Ergebnis für die Steuer zählt.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Optionen > Buchungen und genaue Rücktests …"}}]}
     ],
     "lesson": "steuern/verluste-verrechnen"
   },

@@ -73,6 +73,11 @@ class H2EvidenceStoreTest {
             assertArrayEquals(new float[] {10.75f, 11.5f, 11.25f}, share.close());
             assertArrayEquals(new byte[] {0, 1, 3}, share.trend());
             assertArrayEquals(new int[] {0, 2}, share.signals().get("pattern/hammer"));
+            ShareSignals single = store.share("rules-1", "us/DEMO2").orElseThrow();
+            assertEquals(8, single.stamp());
+            assertArrayEquals(new int[] {1}, single.signals().get("pullback/day-loss-3"));
+            assertTrue(store.share("rules-2", "us/DEMO2").isEmpty(), "worked through by other rules");
+            assertTrue(store.share("rules-1", "de/DEMO2").isEmpty());
         }
     }
 
