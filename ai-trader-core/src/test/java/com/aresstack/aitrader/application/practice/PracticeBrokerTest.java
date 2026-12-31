@@ -593,6 +593,24 @@ class PracticeBrokerTest {
         assertTrue(broker.suiting(account, piece, d("95"), limits).isEmpty());
     }
 
+    /** Whoever buys at 80 or at 125, whatever comes first, may have paid 125. */
+    @Test void aPurchaseAtTwoPricesReckonsWithTheDearerOne() {
+        TraderProfile limits = TraderProfile.standard().withLossPerTrade(Money.eur("100"));
+        for (OrderDraft.Builder waiting : List.of(draft(BUY, OrderDraft.Type.OCO, "10").limit(d("80")).stop(d("125")),
+                draft(BUY, OrderDraft.Type.TRAILING_STOP, "10").trailingOffset(new TrailingOffset(d("25"), TrailingOffset.Unit.ABSOLUTE)))) {
+            OrderDraft order = waiting.build();
+            OrderOutlook outlook = broker.check(account, order, new PracticeExit(d("75"), d("150"))).outlook();
+            same("-520", outlook.atStop());
+            same("230", outlook.atTarget());
+            // 50 euros for the piece, and 10 for each of the two orders.
+            assertEquals(new PracticeSize(d("1"), PracticeSize.Limit.LOSS), broker.suiting(account, order, d("75"), limits).orElseThrow());
+            assertEquals("Das Ziel muss über dem Einstieg liegen.", broker.check(account, order, new PracticeExit(null, d("120"))).refusal());
+        }
+        // Bought at 80, a stop at 90 would sell at once.
+        assertEquals("Der Stopp muss unter dem Einstieg liegen.",
+                broker.check(account, draft(BUY, OrderDraft.Type.OCO, "10").limit(d("80")).stop(d("125")).build(), new PracticeExit(d("90"), null)).refusal());
+    }
+
     /** A purchase that waits for a higher price has to have the money for that one, not for the present one. */
     @Test void theWholeMoneyIsEnoughForThePriceThePurchaseWaitsFor() {
         for (OrderDraft.Builder waiting : List.of(draft(BUY, OrderDraft.Type.STOP, "1").stop(d("125")),

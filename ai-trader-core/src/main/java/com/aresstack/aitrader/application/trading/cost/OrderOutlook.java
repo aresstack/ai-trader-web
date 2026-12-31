@@ -120,18 +120,22 @@ public record OrderOutlook(BigDecimal atTarget, BigDecimal atStop, BigDecimal so
      * Whole pieces of a purchase that lose no more than an amount in euros when they are sold at the stop, the fees of both
      * orders included; zero when even one loses more.
      *
+     * @param pieces   not more than these
+     * @param possible whether the user can have so many, for instance pay for them with their fee
      * @return empty without a stop below the entry, and while the fee or the exchange rate is not known
      */
-    public static Optional<BigDecimal> losing(BigDecimal most, OrderDraft.Type type, BigDecimal entry, BigDecimal stop, Charges charges) {
+    public static Optional<BigDecimal> losing(BigDecimal most, OrderDraft.Type type, BigDecimal entry, BigDecimal stop, Charges charges, BigDecimal pieces,
+                                              Predicate<BigInteger> possible) {
         if (entry == null || stop == null || stop.compareTo(entry) >= 0) return Optional.empty();
         Optional<Charge> bought = charges.of(OrderDraft.Side.BUY, type, MANY, entry), sold = charges.of(OrderDraft.Side.SELL, OrderDraft.Type.STOP, MANY, stop);
         if (bought.isEmpty() || sold.isEmpty()) return Optional.empty();
         BigDecimal piece = bought.get().value().subtract(sold.get().value()).divide(MANY, MathContext.DECIMAL64);
         if (piece.signum() <= 0) return Optional.empty();
-        return Optional.of(new BigDecimal(largest(most.max(BigDecimal.ZERO).divide(piece, 0, RoundingMode.DOWN).toBigInteger(), pieces -> {
-            BigDecimal quantity = new BigDecimal(pieces);
-            return charges.of(OrderDraft.Side.BUY, type, quantity, entry).map(paid -> result(OrderDraft.Type.STOP, quantity, stop, paid.spent(), charges))
-                    .filter(result -> result.negate().compareTo(most) <= 0).isPresent();
+        BigDecimal withoutFees = most.max(BigDecimal.ZERO).divide(piece, 0, RoundingMode.DOWN);
+        return Optional.of(new BigDecimal(largest(withoutFees.min(pieces).toBigInteger(), number -> {
+            BigDecimal quantity = new BigDecimal(number);
+            return possible.test(number) && charges.of(OrderDraft.Side.BUY, type, quantity, entry)
+                    .map(paid -> result(OrderDraft.Type.STOP, quantity, stop, paid.spent(), charges)).filter(result -> result.negate().compareTo(most) <= 0).isPresent();
         })));
     }
 

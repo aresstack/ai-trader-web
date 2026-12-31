@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.practice.OrderConditions;
 import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
 
 import java.math.BigDecimal;
@@ -42,8 +43,10 @@ public final class BankOutlook {
         return (side, type, quantity, price) -> {
             Money volume = new Money(quantity.multiply(price).multiply(listing.priceFactor()), listing.currency());
             Optional<Money> value = rates.convert(volume, EURO);
-            Optional<Money> fee = desk.costs().fee(new FeeRequest("", "", DirectTrading.names(listing, instrument.issuer()), instrument.issuer(),
-                    ProductGroups.of(null, instrument), side, type, quantity, volume, desk.environment().clock().instant(), 1)).total().flatMap(total -> rates.convert(total, EURO));
+            // Abroad the price list leaves the costs of the exchange open, and a result without them would promise too much.
+            Optional<Money> fee = Optional.of(desk.costs().fee(new FeeRequest("", "", DirectTrading.names(listing, instrument.issuer()), instrument.issuer(),
+                    ProductGroups.of(null, instrument), side, type, quantity, volume, desk.environment().clock().instant(), 1))).filter(FeeQuote::complete)
+                    .flatMap(FeeQuote::total).flatMap(total -> rates.convert(total, EURO));
             return value.isEmpty() || fee.isEmpty() ? Optional.empty() : Optional.of(new OrderOutlook.Charge(value.get().amount(), fee.get().amount()));
         };
     }
