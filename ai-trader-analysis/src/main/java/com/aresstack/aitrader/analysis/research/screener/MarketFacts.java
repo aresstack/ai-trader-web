@@ -37,7 +37,7 @@ public final class MarketFacts {
     /** Fewer shares than this are no sector to compare with. */
     private static final int SECTOR_MINIMUM = 3;
     /** Sizes count when nearly all of them are known; otherwise every share counts the same. */
-    private static final double SIZES_KNOWN = 0.8;
+    public static final double SIZES_KNOWN = 0.8;
 
     private record Span(Object group, int sessions, int back) {
     }
