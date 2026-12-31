@@ -71,8 +71,8 @@
   },
   {
     "window": "indices",
-    "purpose": "Alle wichtigen Indizes auf einen Blick, und dahinter die Aktien, die in ihnen stecken.",
-    "howto": ["markt-heute", "land-auswaehlen", "index-chart", "index-als-watchlist"],
+    "purpose": "Alle wichtigen Indizes auf einen Blick, und zu jedem die Aktien, die ihn heute ziehen oder bremsen.",
+    "howto": ["markt-heute", "index-gewinner", "land-auswaehlen", "index-chart", "index-als-watchlist"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Index", "S&P 500", "Marktbreite"]
   },

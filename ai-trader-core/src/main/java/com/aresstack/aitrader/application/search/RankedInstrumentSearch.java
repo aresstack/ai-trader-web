@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.search;
 
+import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
@@ -77,7 +78,11 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
     }
 
     @Override public Optional<String> commonName(Instrument instrument) {
-        return known(instrument).map(KnownInstrument::name);
+        // An index is called the same in every window as in the list of all indexes.
+        IndexGuide indexes = IndexGuide.bundled();
+        return indexes.about(instrument.isin()).or(() -> indexes.about(instrument.id())).map(IndexGuide.About::name)
+                .or(() -> known(instrument).map(KnownInstrument::name))
+                .or(() -> listed(instrument).filter(share -> !share.isIndex()).map(share -> PlainName.of(instrument.name())));
     }
 
     @Override public Optional<String> commonSign(Instrument instrument) {
@@ -85,8 +90,12 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
     }
 
     private Optional<KnownInstrument> known(Instrument instrument) {
+        return listed(instrument).filter(KnownInstrument::wellNamed);
+    }
+
+    private Optional<KnownInstrument> listed(Instrument instrument) {
         InstrumentDirectory known = directory.join();
-        return known.byIsin(instrument.isin()).or(() -> known.byIsin(instrument.id())).filter(KnownInstrument::wellNamed);
+        return known.byIsin(instrument.isin()).or(() -> known.byIsin(instrument.id()));
     }
 
     @Override public boolean means(String text, Instrument instrument) {

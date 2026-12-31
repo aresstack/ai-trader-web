@@ -47,7 +47,8 @@ dass die Titelleiste auch das Programm selbst durchsucht (nächster Abschnitt).
   bleibt, während man weitertippt, und gilt bis zum Ende der Suche; gibt es gerade nichts davon, stehen alle da.
   ETFs stehen bei den Fonds; die App unterscheidet beide noch nicht.
 - Bei jedem Treffer steht oben der Name, unter dem man den Wert kennt (`MarketOverview.commonName`), darunter Art, WKN und
-  der Name beim Broker, falls er anders lautet.
+  der Name beim Broker, falls er anders lautet. Ein Index heißt überall wie in der [Marktübersicht](../oberflaeche/marktuebersicht.md),
+  und was der Broker in Großbuchstaben mit Kürzeln schreibt, wird lesbar (`PlainName`).
 - Pfeiltasten wählen, Enter nimmt den markierten Treffer. Einen Treffer zu einem anderen Text als dem im Feld nimmt Enter
   nie.
 - Enter vor den ersten Treffern sucht sofort und öffnet den Treffer von selbst, wenn kein Zweifel besteht

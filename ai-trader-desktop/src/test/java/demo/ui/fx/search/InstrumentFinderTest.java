@@ -169,7 +169,7 @@ class InstrumentFinderTest {
         assertEquals(List.of("GERMANY DAX(TR)", "GERMANY MDAX(TR)", "TURBO LONG DAX 24.100", "DAXOR BEISPIEL CORP. DL-,01"),
                 fx(() -> finder.hits().stream().map(Instrument::name).limit(4).toList()));
         List<String> rows = fx(this::rows);
-        assertEquals("DAX Performance-Index | Index · 846900 · GERMANY DAX(TR)", rows.get(0), "the name everybody knows, below it the broker's");
+        assertEquals("DAX | Index · 846900 · GERMANY DAX(TR)", rows.get(0), "the name everybody knows, below it the broker's");
         assertEquals("DAXOR BEISPIEL CORP. DL-,01 | Aktie · DEMO02", rows.get(3));
         assertEquals("[Alle 8] Aktien 2 Indizes 5 Scheine 1 (Fonds 0) (Anleihen 0) (Weitere 0)", fx(this::tabs));
         assertEquals("4 weitere Treffer ohne Angaben vom Broker", fx(() -> status().getText()));
@@ -398,7 +398,7 @@ class InstrumentFinderTest {
 
         click(fx(() -> row("Marktübersicht")), MouseButton.SECONDARY);
         assertNull(fx(InstrumentFinderTest::menu), "a window is no security");
-        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        click(fx(() -> row("DAX")), MouseButton.SECONDARY);
         await(() -> menu() != null);
         assertEquals(List.of("Chart öffnen", "Alarm …"), fx(() -> menu().getItems().stream().map(MenuItem::getText).filter(Objects::nonNull).toList()));
         assertTrue(fx(finder::isShowing));
@@ -411,7 +411,7 @@ class InstrumentFinderTest {
         press(KeyCode.LEFT);
         assertEquals(2, fx(field::getCaretPosition));
 
-        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        click(fx(() -> row("DAX")), MouseButton.SECONDARY);
         await(() -> menu() != null);
         click(fx(() -> entry("Alarm …")));
         await(() -> !chosen.isEmpty());
@@ -422,7 +422,7 @@ class InstrumentFinderTest {
 
         type("dax");
         await(() -> finder.isShowing() && !finder.hits().isEmpty());
-        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        click(fx(() -> row("DAX")), MouseButton.SECONDARY);
         await(() -> menu() != null);
         click(fx(() -> entry("Chart öffnen")));
         await(() -> chosen.size() == 2);
@@ -433,7 +433,7 @@ class InstrumentFinderTest {
     @Test void withoutActionsThereIsNoMenu() throws Exception {
         type("dax");
         await(() -> finder.isShowing() && !finder.hits().isEmpty());
-        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        click(fx(() -> row("DAX")), MouseButton.SECONDARY);
         assertNull(fx(InstrumentFinderTest::menu));
         assertTrue(fx(finder::isShowing));
         assertEquals(List.of(), chosen);
@@ -498,7 +498,7 @@ class InstrumentFinderTest {
         type("dax");
         await(() -> finder.isShowing() && !finder.hits().isEmpty());
         List<String> rows = fx(this::rows);
-        assertTrue(rows.get(0).startsWith("DAX Performance-Index |"), rows.toString());
+        assertTrue(rows.get(0).startsWith("DAX |"), rows.toString());
         assertTrue(rows.get(1).startsWith("Marktübersicht |"), rows.toString());
         press(KeyCode.ENTER);
         await(() -> !chosen.isEmpty());
