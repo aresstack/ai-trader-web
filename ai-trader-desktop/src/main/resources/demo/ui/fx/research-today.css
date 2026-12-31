@@ -56,6 +56,8 @@
 .today-head > .note, .today-head > .lead { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 .today.roomy .today-line > .text, .today.roomy .today-line > .value, .today.roomy .today-line > .change { -fx-font-size: 13.5px; }
 .today.roomy .today-line > .note { -fx-font-size: 12px; }
+.today.spacious .today-line > .text, .today.spacious .today-line > .value, .today.spacious .today-line > .change { -fx-font-size: 15px; }
+.today.spacious .today-line > .lead, .today.spacious .today-line > .note { -fx-font-size: 13px; }
 
 .today-lead > .sparkline.unmeasured .line { -fx-stroke: -at-text-muted; }
 .today-lead > .sparkline.unmeasured .area { -fx-fill: transparent; }

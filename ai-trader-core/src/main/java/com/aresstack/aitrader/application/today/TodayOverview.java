@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -27,6 +28,9 @@ import java.util.logging.Logger;
  * The page "Heute" without its window: asks the registered cards for what they have to show, keeps the last content of
  * each, puts them in the order of the time of day or of the user, and remembers all of it for the next start.
  *
+ * <p>Without a connection a card that needs the broker keeps what it showed last. One that has nothing of its own yet, or
+ * only something from an earlier day, is asked what it can say without the broker ({@link TodayCard#offline}).
+ *
  * <p>While somebody looks at the page ({@link #watch}) every card is asked again at its own pace. An advisor reads the
  * same page without a window ({@link #read}).
  */
@@ -40,6 +44,8 @@ public final class TodayOverview implements AutoCloseable {
     private static final Duration PATIENCE = Duration.ofSeconds(8);
     /** A card that has had nothing to show for this long gives its place away until it has. */
     private static final Duration GIVE_UP = Duration.ofSeconds(20);
+    /** Without a connection hardly anything changes but the time of day. */
+    private static final Duration OFFLINE = Duration.ofMinutes(1);
     /** The last content is written at most this often. */
     private static final Duration SAVE_EVERY = Duration.ofSeconds(30);
 
@@ -82,6 +88,8 @@ public final class TodayOverview implements AutoCloseable {
         private Instant at;
         /** Its content was read in this session and since the last loss of the connection. */
         private boolean fresh;
+        /** Its content is what the card could say without the broker. */
+        private boolean offline;
         private boolean loading;
         private boolean due = true;
         private long askAt;
@@ -109,7 +117,12 @@ public final class TodayOverview implements AutoCloseable {
     private String shownHead = "";
     /** The cards somebody looks at, by their keys. */
     private final Set<String> open = new HashSet<>();
-    private boolean unsaved;
+    /** So many lines of a card the page has room for. */
+    private int room = TodayMoment.FEW;
+    /** Counts the changes of the contents: those up to {@code asked} are with the worker, those up to {@code written} on the disk. */
+    private long changes;
+    private long asked;
+    private long written;
     private long saveAt;
 
     /**
@@ -140,7 +153,21 @@ public final class TodayOverview implements AutoCloseable {
     // ── What the page shows ────────────────────────────────────
 
     public TodayMoment moment() {
-        return TodayMoment.at(clock.instant());
+        int lines;
+        synchronized (this) {
+            lines = room;
+        }
+        return TodayMoment.at(clock.instant()).room(lines);
+    }
+
+    /** The page tells how many lines of a card it has room for. The cards are asked again when that has changed. */
+    public void room(int lines) {
+        synchronized (this) {
+            if (room == lines) return;
+            room = lines;
+            slots.values().forEach(slot -> slot.due = true);
+        }
+        ask(false);
     }
 
     /** The page as it stands now; never waits and starts nothing. */
@@ -157,7 +184,6 @@ public final class TodayOverview implements AutoCloseable {
             Slot slot = slots.get(card.key());
             TodayContent content = slot == null || slot.content == null ? TodayContent.NOTHING : slot.content;
             if (sentence.isEmpty()) sentence = content.sentence();
-            if (card.needsBroker() && slot != null && slot.at != null && (newest == null || slot.at.isAfter(newest))) newest = slot.at;
             if (settings.hidden().contains(card.key())) {
                 hidden.add(new Hidden(card.key(), title(card, content)));
                 continue;
@@ -168,7 +194,9 @@ public final class TodayOverview implements AutoCloseable {
             boolean waiting = first(card) && reachable && !watchers.isEmpty() && (slot == null || (slot.at == null || content.pending())
                     && (slot.emptySince == 0 || now - slot.emptySince < GIVE_UP.toNanos()));
             if (!content.visible() && !waiting) continue;
+            if (card.needsBroker() && content.visible() && slot != null && slot.at != null && (newest == null || slot.at.isAfter(newest))) newest = slot.at;
             boolean old = slot == null || !slot.fresh || !reachable;
+            if (old && slot != null && slot.at != null && card.needsBroker()) content = dated(content, slot.at, moment.today());
             shown.add(new Shown(card.key(), title(card, content), card.meaning(), card.target(), content, slot == null ? null : slot.at,
                     reachable && (old || content.pending()), old && content.visible(), slot == null ? "" : slot.problem));
         }
@@ -355,10 +383,11 @@ public final class TodayOverview implements AutoCloseable {
                 if (turned) {
                     for (TodayCard card : cards.all()) {
                         Slot slot = slots.get(card.key());
-                        if (slot == null || !card.needsBroker()) continue;
-                        slot.fresh = false;
+                        if (slot == null) continue;
+                        // Every card may know more now: with the depot come the news and dates of what is in it.
                         slot.due = true;
                         slot.emptySince = 0;
+                        if (card.needsBroker()) slot.fresh = false;
                     }
                 }
             }
@@ -374,7 +403,7 @@ public final class TodayOverview implements AutoCloseable {
             if (turned || moved || gaveUp()) changed();
             boolean save;
             synchronized (this) {
-                save = unsaved && nanos.getAsLong() - saveAt >= 0;
+                save = changes != asked && nanos.getAsLong() - saveAt >= 0;
             }
             if (save) saveNow();
         } catch (RuntimeException failure) {
@@ -394,7 +423,7 @@ public final class TodayOverview implements AutoCloseable {
         TodayMoment moment = moment();
         boolean connected = online.getAsBoolean();
         for (TodayCard card : cards.all()) {
-            if (card.needsBroker() && !connected) continue;
+            boolean offline = card.needsBroker() && !connected;
             Slot slot;
             synchronized (this) {
                 if (!read(card)) continue;
@@ -405,7 +434,7 @@ public final class TodayOverview implements AutoCloseable {
                 if (slot.emptySince == 0 && (slot.content == null || !slot.content.visible())) slot.emptySince = Math.max(1, nanos.getAsLong());
             }
             try {
-                worker.execute(() -> load(card, slot, moment));
+                worker.execute(() -> load(card, slot, moment, offline));
             } catch (RuntimeException rejected) {
                 synchronized (this) {
                     slot.loading = false;
@@ -414,43 +443,77 @@ public final class TodayOverview implements AutoCloseable {
         }
     }
 
-    private void load(TodayCard card, Slot slot, TodayMoment moment) {
+    /** @param offline the card needs the broker, and there is no connection */
+    private void load(TodayCard card, Slot slot, TodayMoment moment, boolean offline) {
         TodayContent loaded = null;
+        Instant at = null;
         String problem = "";
         try {
-            loaded = card.load(moment);
-            if (loaded == null) loaded = TodayContent.NOTHING;
+            if (offline) {
+                TodayStore.Stored kept = card.offline(moment).orElse(null);
+                loaded = kept == null ? TodayContent.NOTHING : kept.content();
+                at = kept == null ? null : kept.at();
+            } else {
+                loaded = card.load(moment);
+                if (loaded == null) loaded = TodayContent.NOTHING;
+                at = clock.instant();
+            }
         } catch (Exception failure) {
-            problem = failure.getMessage() == null || failure.getMessage().isBlank() ? failure.getClass().getSimpleName() : failure.getMessage();
+            // Without a connection nobody expects an answer, so its lack is no problem to tell of.
+            if (!offline) problem = failure.getMessage() == null || failure.getMessage().isBlank() ? failure.getClass().getSimpleName() : failure.getMessage();
             LOG.log(Level.FINE, "Karte „" + card.title() + "“", failure);
         }
         boolean news;
         synchronized (this) {
             long now = nanos.getAsLong();
             slot.loading = false;
-            slot.due = false;
+            // The connection came or went meanwhile: this answer is none to the question that stands now.
+            boolean outdated = card.needsBroker() && offline == online.getAsBoolean();
+            slot.due = outdated;
             news = !problem.equals(slot.problem);
             slot.problem = problem;
             boolean more = loaded != null && loaded.pending();
             if (more && slot.pendingSince == 0) slot.pendingSince = Math.max(1, now);
             if (!more) slot.pendingSince = 0;
             boolean patient = more && now - slot.pendingSince < PATIENCE.toNanos();
-            slot.askAt = now + (patient ? SOON : more ? LATER : loaded == null ? Duration.ofSeconds(20) : card.every(moment.phase())).toNanos();
-            // What the last start showed stays until the new content is complete, or at least worth more than waiting.
-            boolean keep = patient && !slot.fresh && slot.content != null && slot.content.visible();
-            if (loaded != null && !keep) {
-                news |= !loaded.equals(slot.content) || !slot.fresh;
+            slot.askAt = now + (patient ? SOON : more ? LATER : loaded == null ? Duration.ofSeconds(20) : offline ? OFFLINE : card.every(moment.phase())).toNanos();
+            if (loaded != null && !(outdated && offline) && !keep(slot, loaded, at, offline, patient)) {
+                news |= !loaded.equals(slot.content) || !slot.fresh && !offline;
                 slot.content = loaded;
-                slot.at = clock.instant();
-                slot.fresh = !more || loaded.visible();
+                slot.at = at;
+                slot.offline = offline;
+                slot.fresh = !offline && (!more || loaded.visible());
                 if (loaded.visible()) slot.emptySince = 0;
-                if (news && !unsaved) {
-                    unsaved = true;
-                    saveAt = now + SAVE_EVERY.toNanos();
+                if (news) {
+                    if (changes == asked) saveAt = now + SAVE_EVERY.toNanos();
+                    changes++;
                 }
             }
         }
         if (news) changed();
+    }
+
+    /** Whether what a card shows stays although it has given a new answer. */
+    private static boolean keep(Slot slot, TodayContent loaded, Instant at, boolean offline, boolean patient) {
+        if (slot.content == null || !slot.content.visible()) return false;
+        if (offline) {
+            // What the last login showed says more than what is kept of the same day.
+            return !loaded.visible() || !slot.offline && slot.at != null && (at == null || !day(at).isAfter(day(slot.at)));
+        }
+        // What stands there stays until the new content is complete, or at least worth more than waiting. Nothing takes its
+        // place as long as the new content has nothing to show yet.
+        return loaded.pending() && (!loaded.visible() || patient && !slot.fresh);
+    }
+
+    /** What a card called "heute" when it was asked on an earlier day is the news of that day. */
+    private static TodayContent dated(TodayContent content, Instant at, LocalDate today) {
+        TodayLine head = content.head();
+        if (head == null || !"heute".equals(head.lead()) || !day(at).isBefore(today)) return content;
+        return content.head(head.lead(TodayText.ago(day(at), today)));
+    }
+
+    private static LocalDate day(Instant at) {
+        return at.atZone(TodayMoment.ZONE).toLocalDate();
     }
 
     /**
@@ -473,9 +536,8 @@ public final class TodayOverview implements AutoCloseable {
     }
 
     private synchronized boolean settled() {
-        boolean connected = online.getAsBoolean();
         for (TodayCard card : cards.all()) {
-            if (card.needsBroker() && !connected || !read(card)) continue;
+            if (!read(card)) continue;
             Slot slot = slots.get(card.key());
             if (slot == null || slot.loading || slot.due || slot.pendingSince != 0) return false;
         }
@@ -486,39 +548,53 @@ public final class TodayOverview implements AutoCloseable {
         watchers.forEach(Runnable::run);
     }
 
-    private void saveNow() {
-        Map<String, TodayStore.Stored> contents = toSave();
-        worker.execute(() -> save(contents));
+    /** Contents on their way to the disk, with the number of the last change in them. */
+    private record Saving(Map<String, TodayStore.Stored> contents, long change) {
     }
 
-    private synchronized Map<String, TodayStore.Stored> toSave() {
+    private void saveNow() {
+        Saving saving = toSave();
+        worker.execute(() -> save(saving));
+    }
+
+    private synchronized Saving toSave() {
         Map<String, TodayStore.Stored> contents = new LinkedHashMap<>();
-        unsaved = false;
         slots.forEach((key, slot) -> {
-            if (slot.content != null && slot.at != null && slot.content.visible()) {
+            // What a card says without the broker it can say again at the next start, and then with the right day.
+            if (slot.content != null && slot.at != null && slot.content.visible() && !slot.offline) {
                 contents.put(key, new TodayStore.Stored(slot.content.pending(false), slot.at));
             }
         });
-        return contents;
+        asked = changes;
+        return new Saving(contents, changes);
     }
 
-    private void save(Map<String, TodayStore.Stored> contents) {
+    private void save(Saving saving) {
         synchronized (store) {
-            store.save(contents);
+            synchronized (this) {
+                if (saving.change() < written) return;
+            }
+            store.save(saving.contents());
+            synchronized (this) {
+                written = saving.change();
+            }
         }
     }
 
     /** Stops everything and writes what has not been written yet before it returns; the program may end right after. */
     @Override public void close() {
         registrations.close();
-        boolean save;
         synchronized (this) {
             if (ticker != null) ticker.shutdownNow();
             ticker = null;
             watchers.clear();
-            save = unsaved;
         }
         look();
+        boolean save;
+        synchronized (this) {
+            // The worker of a program that ends may never come to what it was asked for.
+            save = changes != written;
+        }
         if (save) save(toSave());
     }
 }
