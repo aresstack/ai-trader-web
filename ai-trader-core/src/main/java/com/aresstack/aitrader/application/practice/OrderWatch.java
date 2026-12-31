@@ -52,7 +52,7 @@ final class OrderWatch {
 
     static Verdict judge(PracticeOrder order, QuoteSnapshot quote, TradingCalendar calendar, Instant now) {
         if (!calendar.inSession(now)) {
-            return Verdict.hindered(order, "Der Handelsplatz hat geschlossen. Weiter geht es " + opening(calendar, now) + ".", true);
+            return Verdict.hindered(order, closed(calendar, now), true);
         }
         if (quote == null) return Verdict.hindered(order, "Wartet auf einen Kurs.", false);
         boolean buy = order.terms().side() == OrderDraft.Side.BUY;
@@ -121,6 +121,11 @@ final class OrderWatch {
             if (open.isBefore(to) && calendar.sessionEnd(day).isAfter(from)) return true;
         }
         return false;
+    }
+
+    /** That a venue is closed and until when, in German; empty while it is open. */
+    static String closed(TradingCalendar calendar, Instant now) {
+        return calendar.inSession(now) ? "" : "Der Handelsplatz hat geschlossen. Weiter geht es " + opening(calendar, now) + ".";
     }
 
     private static String opening(TradingCalendar calendar, Instant now) {

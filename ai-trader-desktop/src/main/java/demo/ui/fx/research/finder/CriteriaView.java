@@ -2,6 +2,7 @@ package demo.ui.fx.research.finder;
 
 import com.aresstack.aitrader.application.DerivativeFinder;
 import com.aresstack.aitrader.application.finder.FittingProducts.Numbered;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
@@ -15,6 +16,8 @@ import com.aresstack.aitrader.domain.finder.FinderQuery;
 import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.informer.FinderDefaults;
@@ -95,13 +98,14 @@ public final class CriteriaView extends Region implements AutoCloseable {
     private final HBox line;
     private final CriteriaHits hits = new CriteriaHits(this::sorted, this::turnedTo);
     private final PauseTransition soon = new PauseTransition(SHARE_PAUSE);
+    private final Subscription login;
 
     private Instrument share;
     private FinderForm sheet;
     private String type, sort = "", issuer = "";
     /** Of several underlyings with the name of the share, those the user can choose from. */
     private List<FinderOption> candidates = List.of();
-    private boolean everywhere, filling, working, again, anyway, waiting, closed;
+    private boolean everywhere, filling, working, again, anyway, waiting, signedOut, closed;
     private int number = 1;
     /** What the number stands for; null as long as none is looked for or it is not known. */
     private Numbered one;
@@ -154,6 +158,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
             if (scene != null && waiting) ask();
         });
         addEventFilter(MouseEvent.MOUSE_ENTERED, event -> refreshWhenOld());
+        login = Offline.follow(bank(), this::login);
         busy(false);
         offer();
         ask();
@@ -547,7 +552,20 @@ public final class CriteriaView extends Region implements AutoCloseable {
             status.setTooltip(new Tooltip(why));
             return;
         }
-        hits.nothing(Icons.ALERT, "Die Suche hat nicht geklappt.").reason(why).action("Erneut suchen", this::refresh);
+        signedOut = Offline.is(bank());
+        if (signedOut) Offline.show(hits.nothing(Icons.PLUG, ""), bank(), kind.label());
+        else hits.nothing(Icons.ALERT, "Die Suche hat nicht geklappt.").reason(why).action("Erneut suchen", this::refresh);
+    }
+
+    private ConnectionController bank() {
+        return desk.context().connection();
+    }
+
+    /** Somebody logs in or out: what was looked for in vain without the login is looked for again after it. */
+    private void login() {
+        if (closed || page != null) return;
+        if (!Offline.is(bank())) refresh();
+        else if (signedOut && !working) Offline.show(hits.nothing(Icons.PLUG, ""), bank(), kind.label());
     }
 
     private void problem(String text) {
@@ -733,5 +751,6 @@ public final class CriteriaView extends Region implements AutoCloseable {
     @Override public void close() {
         closed = true;
         soon.stop();
+        login.close();
     }
 }

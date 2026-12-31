@@ -11,6 +11,8 @@ import javafx.application.Platform;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,6 +42,8 @@ final class WorldDesk {
     private final Executor worker;
     private final Map<String, Instrument> instruments = new ConcurrentHashMap<>();
     private final Map<String, Long> looked = new ConcurrentHashMap<>();
+    /** Who waits for the broker's answer about a share, by its ISIN; interface thread only. */
+    private final Map<String, List<Runnable>> waiting = new HashMap<>();
     private final List<Consumer<Question>> listeners = new CopyOnWriteArrayList<>();
     private final List<WorldPanel> windows = new CopyOnWriteArrayList<>();
     private Question asked;
@@ -108,9 +112,17 @@ final class WorldDesk {
         });
     }
 
-    /** Hands over the instrument on the interface thread, when need be after the broker was asked. */
+    /**
+     * Hands over the instrument on the interface thread, where it is also called from, when need be after the broker was
+     * asked. Whoever asks while the broker is still being asked waits for the same answer.
+     */
     void find(Company company, Consumer<Instrument> found) {
         String isin = company.isin();
+        List<Runnable> others = waiting.get(isin);
+        if (others != null) {
+            others.add(() -> found.accept(instrument(company)));
+            return;
+        }
         Long before = looked.get(isin);
         long now = System.nanoTime();
         if (instruments.containsKey(isin) || before != null && now - before < ANOTHER_TRY) {
@@ -118,13 +130,15 @@ final class WorldDesk {
             return;
         }
         looked.put(isin, now);
+        waiting.put(isin, new ArrayList<>(List.of(() -> found.accept(instrument(company)))));
         worker.execute(() -> {
             try {
                 broker.apply(isin).ifPresent(instrument -> instruments.put(isin, instrument));
             } catch (RuntimeException unreachable) {
                 // Without the broker the share keeps its ISIN; the chart says itself when it has no prices.
+            } finally {
+                Platform.runLater(() -> waiting.remove(isin).forEach(Runnable::run));
             }
-            Platform.runLater(() -> found.accept(instrument(company)));
         });
     }
 

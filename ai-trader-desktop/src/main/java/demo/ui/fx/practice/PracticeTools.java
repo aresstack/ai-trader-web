@@ -185,13 +185,14 @@ final class PracticeTools {
         if (!refusal.isEmpty()) throw new IllegalArgumentException(refusal);
         String reason = text(arguments, "reason");
         desk.prepare(new PracticeTicket(instrument, listing, side, pieces, limit, stop, target, reason == null ? "" : "Berater: " + reason, from, null));
-        String currency = listing.currency();
+        String currency = listing.currency(), closed = broker.closed(listing);
         return "Die Ordermaske ist für das Übungskonto „" + broker.name(account) + "“ ausgefüllt: " + (sale ? "Verkauf" : "Kauf") + " "
                 + (pieces == null ? "ohne Stückzahl" : PracticeWords.pieces(pieces)) + " " + instrument.name() + " an " + listing.venue()
                 + (limit == null ? "" : ", Limit " + PracticeWords.price(limit, currency))
                 + (from == null ? "" : ", sobald der Kurs auf " + PracticeWords.price(from, currency) + " gestiegen ist") + (stop == null ? "" : ", Stopp " + PracticeWords.price(stop, currency))
                 + (target == null ? "" : ", Ziel " + PracticeWords.price(target, currency))
-                + ". Gesendet ist noch nichts, das macht der Nutzer mit „Übungsorder senden“.";
+                + ". Gesendet ist noch nichts, das macht der Nutzer mit „Übungsorder senden“."
+                + (closed.isEmpty() ? "" : " " + closed);
     }
 
     private static boolean sale(String side) {
