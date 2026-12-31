@@ -229,6 +229,9 @@ class AlertsWindowTest {
         await("it has a row of its own", () -> onFx(() -> item(part).isPresent()));
         assertEquals(AlertView.State.ARMED, view(each).state(), "the others go on being watched");
         assertTrue(names().indexOf(next.alert().name()) < names().indexOf(each), "on top of the one for the list: " + names());
+        await("another one is the nearest now", () -> view(each).parts().getFirst().alert().name().equals(next.alert().name()) ? false
+                : shown(".alert-name .label").contains("−8 % heute  ·  am nächsten: " + view(each).parts().getFirst().alert().name()));
+        await("there is room for all of it", () -> cut().isEmpty());
         program.shot("alerts-window-list.png");
 
         // Seen, it is only the list again, until somebody asks for what has gone off.

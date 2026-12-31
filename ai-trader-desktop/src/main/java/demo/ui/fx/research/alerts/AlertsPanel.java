@@ -385,7 +385,7 @@ final class AlertsPanel implements WorkspacePanel {
             setTooltip(there ? new Tooltip(all(view)) : null);
             setGraphic(asks ? answers : null);
             getStyleClass().remove("alert-close");
-            if (there && view.state() == AlertView.State.ARMED && view.distance() != null && view.mark() != null && view.distance().percent() < CLOSE) {
+            if (there && view.state() == AlertView.State.ARMED && view.distance() != null && view.mark() != null && !view.beyond() && view.distance().percent() < CLOSE) {
                 getStyleClass().add("alert-close");
             }
         }

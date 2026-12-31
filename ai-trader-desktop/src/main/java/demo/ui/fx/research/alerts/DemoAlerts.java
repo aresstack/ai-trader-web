@@ -170,7 +170,8 @@ final class DemoAlerts {
         // An average goes along with the price for a part of the way, so the price has to go further.
         double far = view.alert().condition() instanceof AverageCondition ? 0.012 : 0.002;
         boolean back = view.beyond(), up = back ? now.compareTo(mark) >= 0 : mark.compareTo(now) > 0;
-        if (back) quote(view.follows(), beyond(mark, !up, far));
+        // A change that has been told counts again once a quarter of it is made up for.
+        if (back) quote(view.follows(), beyond(mark, !up, view.alert().condition() instanceof ChangeCondition ? 0.03 : far));
         after(back ? TURN : Duration.millis(1), () -> quote(view.follows(), beyond(mark, up, far)));
         after(STAY, () -> market.release(view.follows()));
     }

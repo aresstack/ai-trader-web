@@ -7,9 +7,6 @@ import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import demo.ui.fx.DemoDesk;
-import javafx.scene.Node;
-import javafx.scene.control.ButtonBase;
-import javafx.scene.control.Labeled;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,12 +20,10 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static demo.ui.fx.DemoDesk.await;
-import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -85,22 +80,12 @@ class AlertToolsTest {
     }
 
     private static List<String> cards() throws Exception {
-        return onFx(() -> program.stage().getScene().getRoot().lookupAll(".notice-card").stream()
-                .map(card -> String.join(" | ", card.lookupAll(".label").stream().filter(Labeled.class::isInstance).map(label -> ((Labeled) label).getText())
-                        .filter(Objects::nonNull).map(text -> text.replace('\u00a0', ' ')).toList())).toList());
+        return new Cards(program).all();
     }
 
     /** Presses a button on the card that says this. */
     private static void press(String card, String button) throws Exception {
-        await("a card says: " + card, () -> cards().stream().anyMatch(words -> words.contains(card)));
-        onFx(() -> {
-            Node on = program.stage().getScene().getRoot().lookupAll(".notice-card").stream()
-                    .filter(one -> one.lookupAll(".label").stream().anyMatch(label -> label instanceof Labeled words && words.getText() != null && words.getText().contains(card)))
-                    .findFirst().orElseThrow();
-            on.lookupAll(".notice-action").stream().filter(node -> node instanceof ButtonBase action && button.equals(action.getText()))
-                    .map(ButtonBase.class::cast).findFirst().orElseThrow().fire();
-            return null;
-        });
+        new Cards(program).press(card, button);
     }
 
     @Test void whatTheUserAsksForIsSetAtOnce() throws Exception {
@@ -167,7 +152,7 @@ class AlertToolsTest {
         String answer = call("alarm_change", "id", "[" + alert.id() + "]", "price", part(share, "1.1"), "asked", true);
         assertTrue(answer.startsWith("Geändert: [" + alert.id() + "] Demo Industrie AG über ") && answer.contains("Vorher: " + alert.text()), answer);
         assertEquals("Dann nachkaufen.", only().note());
-        press("Alarm geändert", "Rückgängig");
+        press("Vorher: " + alert.text(), "Rückgängig");
         await("it is as it was", () -> only().text().equals(alert.text()));
 
         call("alarm_change", "id", alert.id(), "note", "-", "every_time", true, "until", "2026-03-31", "asked", true);

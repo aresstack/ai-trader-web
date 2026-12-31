@@ -1,5 +1,7 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.analysis.alerts.AverageCondition;
+import com.aresstack.aitrader.analysis.alerts.DrawingCondition;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertLists;
 import com.aresstack.aitrader.application.alerts.AlertOutlook;
@@ -105,6 +107,11 @@ final class AlertInput extends VBox {
     private static final String WHOM = "Für welchen Wert der Alarm gilt";
     /** The setting that says from which side the price has to come. */
     private static final String SIDE = "side";
+    /**
+     * What asks the same from either side of a line, so that the side may follow the price. A new high is another wish than
+     * a new low, and a number of percent belongs to the loss or the gain it was meant for.
+     */
+    private static final Set<String> EITHER_SIDE = Set.of(PriceCondition.KIND, AverageCondition.KIND, DrawingCondition.KIND);
 
     /** Until when an alarm counts. */
     private enum End { NEVER, TODAY, WEEK, MONTH, EXPIRY, DAY }
@@ -977,11 +984,11 @@ final class AlertInput extends VBox {
 
     /**
      * Where the price stands above the average already, the next thing to happen is that it falls below. The proposed
-     * side follows, until the user says otherwise; not where a number belongs to the side, as for the RSI.
+     * side follows, until the user says otherwise.
      */
     private AlertPreview ahead(AlertPreview preview) {
         Input side = input(SIDE).orElse(null);
-        if (!preview.already() || side == null || sideChosen.contains(kind.id()) || fields.stream().anyMatch(field -> !field.presets().isEmpty())) return preview;
+        if (!preview.already() || side == null || sideChosen.contains(kind.id()) || !EITHER_SIDE.contains(kind.id())) return preview;
         String before = side.value.get();
         filling = true;
         try {
