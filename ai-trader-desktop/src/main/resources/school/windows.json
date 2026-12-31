@@ -198,14 +198,14 @@
   {
     "window": "warrants",
     "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
-    "howto": ["optionsschein-finden", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
+    "howto": ["optionsschein-finden", "suche-behalten", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
     "lesson": "derivate/optionsschein-auswaehlen",
     "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spanne", "Implizite Volatilität"]
   },
   {
     "window": "certificates",
     "purpose": "Findet Zertifikate und Knock-outs, vom Discount bis zum Kapitalschutz.",
-    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "produkte-vergleichen", "emittent-pruefen"],
+    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "suche-behalten", "produkte-vergleichen", "emittent-pruefen"],
     "lesson": "derivate/zertifikat-finden",
     "terms": ["Zertifikat", "Discount-Zertifikat", "Bonus-Zertifikat", "Knock-out-Zertifikat", "Barriere"]
   },

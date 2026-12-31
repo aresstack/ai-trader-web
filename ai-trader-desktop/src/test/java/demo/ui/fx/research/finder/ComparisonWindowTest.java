@@ -271,6 +271,39 @@ class ComparisonWindowTest extends FinderProgram {
         assertEquals(View.FALLS, onFx(() -> shared().opinion(desk.instrument(SHARE)).view()), "The search windows speak of the same expectation.");
     }
 
+    @Test void whoeverTurnsBackToAnIssuerSeesItsProductsAgain() throws Exception {
+        String panel = open(PanelKind.PRODUCT_COMPARISON, desk.instrument(SHARE));
+        List<String> first = of(panel, "Musterbank"), others = of(panel, "Beispiel Securities");
+        assertTrue(first.stream().noneMatch(others::contains), first + " and " + others);
+        assertEquals(first, of(panel, "Musterbank"), "What was found a moment ago stands there again, not the products of the issuer in between.");
+    }
+
+    /** The products beside each other once only those of this issuer are looked for. */
+    private static List<String> of(String panel, String issuer) throws Exception {
+        onFx(() -> {
+            shared().issuer(issuer);
+            return null;
+        });
+        List<Column> products = products(panel);
+        assertTrue(products.stream().allMatch(column -> column.tip().contains(issuer)), "Products of " + issuer + " are wanted: " + products);
+        return products.stream().map(Column::key).toList();
+    }
+
+    @Test void whatALessonLooksAtStaysWithTheLesson() throws Exception {
+        String finder = open(PanelKind.WARRANTS, desk.instrument(SHARE));
+        List<ProductRow> found = found(finder).stream().filter(ProductRow::buyable).toList();
+        // No window is about this share, so only what is remembered counts.
+        Instrument share = desk.instrument("DEMO-QNDL");
+        List<String> looked = onFx(() -> {
+            shared().look(FinderKind.WARRANTS, share, found.get(0).product(), 0);
+            Runnable home = shared().rehearse(false);
+            shared().look(FinderKind.WARRANTS, share, found.get(1).product(), 1);
+            home.run();
+            return shared().looked(share).stream().map(FinderDesk.Held::key).toList();
+        });
+        assertEquals(List.of(found.get(0).key()), looked);
+    }
+
     @Test void theWindowFollowsTheDeskAndKnowsWhatWasThere() throws Exception {
         String panel = desk.run(WorkspaceCommand.OpenPanel.fresh(PanelKind.PRODUCT_COMPARISON));
         opened.add(panel);
