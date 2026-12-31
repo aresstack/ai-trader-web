@@ -55,7 +55,8 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Vergleich", "Szenario", "Optionsscheine vergleichen", "Zertifikate vergleichen");
             case POSITIONS -> about("Behält im Auge, was du hältst: Plan, Grenzen und Zeichen zum Ausstieg.", "Überwachung", "Ausstieg", "Limits");
             case STRATEGIES -> about("Feste Regeln für Kauf und Verkauf, geprüft an früheren Kursen.", "Backtest", "Handelssystem", "Regeln", "Signale");
-            case EVALUATION -> about("Was deine Geschäfte gebracht haben und was andere Regeln gebracht hätten.", "Statistik", "Trefferquote", "Ergebnis", "Historie");
+            case EVALUATION -> about("Was eine Strategie an einer Aktie in Euro gebracht hätte, und was ein anderer Stopp oder ein anderes Ziel geändert hätte.",
+                    "Rücktest", "Backtest", "Ergebnis", "Stopp ausprobieren", "Haltedauer", "Historie");
             case SCREENER -> about("Findet Aktien nach Kennzahlen, Kurs und Bewegung.", "Filter", "Aktien finden", "Finviz");
             case SECTORS -> about("Welche Branchen gerade steigen und welche fallen.", "Sektoren", "Industrie");
             case MARKET_MAP -> about("Der Markt als Karte: Große Felder sind große Firmen, die Farbe zeigt, wohin der Kurs läuft.",

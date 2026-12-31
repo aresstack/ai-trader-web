@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.SellRules;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 
@@ -254,7 +255,17 @@ public final class PlanEditor {
         usual = strategy.usual();
         marks = null;
         if (usual != null && holdingDays == null) holdingDays = horizon(usual.days());
+        if (strategy.rules() != null) leave(strategy.rules());
         changedSize();
+    }
+
+    /** Stop, target and holding time as they were tried out. They are measured from the entry, which goes on with the price. */
+    private void leave(SellRules rules) {
+        if (rules.days() > 0) holdingDays = rules.days();
+        if (entry() == null) return;
+        double at = entry().doubleValue();
+        if (rules.stop() > 0) stop = PlanMarks.price(at * (1 - rules.stop() / 100));
+        if (rules.target() > 0) target = PlanMarks.price(at * (1 + rules.target() / 100));
     }
 
     /** The usual holding time closest to a number of trading days. */

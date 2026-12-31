@@ -6,7 +6,7 @@
     "window": "search",
     "answer": "Tipp oben rechts den Namen, das Kürzel, die WKN oder die ISIN ein. Enter öffnet den ersten Treffer als Chart.\nMit Strg und K springst du von überall in das Suchfeld.",
     "steps": [
-      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"search": {"instrument": "aktie"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -88,6 +88,18 @@
       {"say": "Hinter diesem Trichter stehen alle Kriterien der Bank.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Alle Kriterien"}}]}
     ],
     "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "id": "suche-behalten",
+    "question": "Wie behalte ich eine Suche, während ich mir andere Aktien ansehe?",
+    "also": ["Reiter festhalten", "Tab anpinnen", "Basiswert festhalten", "mehrere Suchen gleichzeitig", "Optionsscheine wechseln mit der Watchlist", "Kette vor dem Reiter"],
+    "window": "warrants",
+    "answer": "Vor dem Namen jedes Reiters steht eine Kette. Klick darauf, dann ist sie durchgestrichen, und der Reiter behält seine Aktie und alles, was du eingestellt hast. Noch ein Klick, und er geht wieder mit.\nMit dem Plus daneben öffnest du die nächste Suche. Die zeigt wieder die Aktie, die du gerade ansiehst.",
+    "steps": [
+      {"say": "Diese Kette gehört zum Reiter, der vorn ist. Ein Klick hält ihn bei seiner Aktie fest.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Verknüpfung"}}]},
+      {"say": "Und das Plus öffnet daneben die nächste Suche.", "do": [{"point": {"window": "warrants", "target": "Neuer Reiter"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
   },
   {
     "id": "schein-rechnen",

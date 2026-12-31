@@ -456,9 +456,11 @@ public final class StepCard {
             places.add(new double[] {work.getMaxX() + GAP, y});
             places.add(new double[] {work.getMinX() - width - GAP, y});
         }
-
         List<Bounds> above = above();
         for (Bounds other : above) {
+            places.add(new double[] {other.getCenterX() - width / 2, other.getMaxY() + GAP});
+            places.add(new double[] {other.getMaxX() + GAP, other.getMinY()});
+            places.add(new double[] {other.getMinX() - width - GAP, other.getMinY()});
             double below = frame == null ? 60 : frame.getMaxY() + GAP, over = frame == null ? bottom : frame.getMinY() - height - GAP;
             for (double x : new double[] {other.getMinX() - width - EDGE, other.getMaxX() + EDGE}) {
                 places.add(new double[] {x, below});
@@ -506,15 +508,17 @@ public final class StepCard {
         return Math.max(left, scene.getWidth() - right) - 2 * EDGE;
     }
 
-    /** What lies over this window: an open menu, the settings beside it. */
+    /** What lies over the windows and is to be read as well: an open menu, the hits of a search, the settings, the cards of the notices. */
     private List<Bounds> above() {
         List<Bounds> above = new ArrayList<>();
         Window own = scene.getWindow();
         for (Window other : Window.getWindows()) {
-            boolean over = other instanceof ContextMenu || other instanceof Stage stage && stage.getOwner() == own;
+            boolean over = other instanceof ContextMenu || Stagehand.hits(other) || other instanceof Stage stage && stage.getOwner() == own;
             if (!over || !other.isShowing() || own == null) continue;
             above.add(new BoundingBox(other.getX() - own.getX() - scene.getX(), other.getY() - own.getY() - scene.getY(), other.getWidth(), other.getHeight()));
         }
+        Node notices = scene.getRoot().lookup(".notice-cards");
+        if (notices != null && seen(notices) && notices.getLayoutBounds().getHeight() > 1) above.add(notices.localToScene(notices.getLayoutBounds()));
         return above;
     }
 

@@ -98,12 +98,12 @@ class PullbackWindowTest {
 
     // ---- what is on screen
 
-    @SuppressWarnings("unchecked") private static TableView<Pullback> table() {
+    @SuppressWarnings("unchecked") private static TableView<PullbackTable.Line> table() {
         return control("pullback-table", TableView.class).orElseThrow();
     }
 
     private static List<Pullback> rows() throws Exception {
-        return onFx(() -> control("pullback-table", TableView.class).isEmpty() ? List.of() : List.copyOf(table().getItems()));
+        return onFx(() -> control("pullback-table", TableView.class).isEmpty() ? List.of() : table().getItems().stream().map(PullbackTable.Line::getValue).toList());
     }
 
     private static Optional<PullbackCase> shown() throws Exception {

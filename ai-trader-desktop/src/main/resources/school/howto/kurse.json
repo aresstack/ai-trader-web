@@ -6,7 +6,7 @@
     "window": "chart",
     "answer": "Tipp den Namen, die WKN oder die ISIN oben in das Suchfeld und drück Enter.\nAus der Watchlist geht es mit einem Doppelklick auf den Wert.",
     "steps": [
-      {"say": "Hier oben tippst du den Namen ein und drückst Enter.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]},
+      {"say": "Hier oben tippst du den Namen ein und drückst Enter.", "do": [{"search": {"instrument": "aktie"}}]},
       {"say": "Und so sieht das Ergebnis aus: der Verlauf des Kurses, Kerze für Kerze.", "do": [{"open": {"window": "chart"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
