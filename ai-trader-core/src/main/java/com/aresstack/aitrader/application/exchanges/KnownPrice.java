@@ -75,12 +75,12 @@ public record KnownPrice(String source, Optional<Listing> listing, boolean direc
                 ? Freshness.STALE : quote.freshness();
         boolean direct = VenueOffers.direct(venue, VenueOffers.issuer(link));
         VenueSession session = VenueOffers.session(link.instrument(), quote, now);
-        String closed = "geschlossen" + VenueText.opens(session, now, zone).map(when -> ", öffnet " + when).orElse("");
+        Optional<String> opens = VenueText.opens(session, now, zone).map(when -> "öffnet " + when);
         String remark = switch (freshness) {
             case FAILED -> "nicht erreichbar";
             case WAITING -> LOADING;
             case DELAYED -> price.isEmpty() ? "kein Kurs" : "kommt verzögert";
-            case STALE -> session.closed() ? closed : price.isEmpty() ? "kein Kurs" : direct ? "stellt keine Kurse" : link.product() ? "lange kein neuer Kurs" : "lange kein Handel";
+            case STALE -> session.closed() ? opens.orElse("geschlossen") : price.isEmpty() ? "kein Kurs" : direct ? "stellt keine Kurse" : link.product() ? "lange kein neuer Kurs" : "lange kein Handel";
             case CURRENT -> price.isEmpty() ? "kein Kurs" : "";
         };
         List<String> details = new ArrayList<>();
@@ -92,7 +92,7 @@ public record KnownPrice(String source, Optional<Listing> listing, boolean direc
             }
             facts.flatMap(QuoteFacts::pieces).ifPresent(pieces -> details.add(QuoteText.pieces(pieces) + " Stück an diesem Tag gehandelt"));
         }
-        if (session.closed()) details.add(Character.toUpperCase(closed.charAt(0)) + closed.substring(1));
+        if (session.closed()) details.add("Geschlossen" + opens.map(when -> ", " + when).orElse(""));
         quote.error().ifPresent(details::add);
         BigDecimal width = ALIKE.max(quote.spreadPercent().orElse(ALIKE));
         // A cent up or down is nothing, but for a cheap warrant it is a lot in percent.

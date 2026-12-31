@@ -17,6 +17,8 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextInputDialog;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.stage.WindowEvent;
 
 import java.util.ArrayList;
@@ -42,6 +44,9 @@ final class WatchMenus {
         void chart(WatchRow row);
 
         void order(WatchRow row);
+
+        /** Let the user write down what he wants to remember about a value. */
+        void note(WatchRow row);
 
         void remove();
 
@@ -107,9 +112,11 @@ final class WatchMenus {
         Supplier<Optional<WatchRow>> one = () -> owner.marked().size() == 1 ? Optional.of(owner.marked().getFirst()) : Optional.empty();
         MenuItem chart = item("Im neuen Chart zeigen", () -> one.get().ifPresent(owner::chart));
         MenuItem order = item("Order vorbereiten", () -> one.get().ifPresent(owner::order));
-        chart.setDisable(!single);
-        order.setDisable(!single);
-        ContextMenu menu = new ContextMenu(chart, order, InstrumentActions.place());
+        MenuItem note = item("Notiz und Wunschkurs …", () -> one.get().ifPresent(owner::note));
+        // Only to be read here: the window itself listens to the key.
+        note.setAccelerator(new KeyCodeCombination(KeyCode.F2));
+        for (MenuItem each : List.of(chart, order, note)) each.setDisable(!single);
+        ContextMenu menu = new ContextMenu(chart, order, note, InstrumentActions.place());
         Menu elsewhere = owner.automatic() == null ? moving(marked) : null;
         if (elsewhere != null) {
             menu.getItems().add(elsewhere);

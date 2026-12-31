@@ -83,10 +83,11 @@ final class OrderQuestion implements AutoCloseable {
         return new Node[] {side, amount, unit};
     }
 
-    /** The window shows another security now, or null. */
+    /** The window shows another security now, or null. Nobody can order an index. */
     void about(Instrument next) {
         instrument = next;
         own = null;
+        for (Node control : controls()) control.setDisable(next != null && next.isIndex());
         write();
     }
 

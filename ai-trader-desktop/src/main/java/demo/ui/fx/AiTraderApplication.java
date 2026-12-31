@@ -441,7 +441,7 @@ public final class AiTraderApplication extends Application {
     private void startDemo(Stage stage, com.aresstack.aitrader.adapter.demo.app.DemoBroker broker) {
         stage.setTitle(stage.getTitle() + " · Demo-Modus (erfundene Daten, keine Anmeldung)");
         if (DemoMode.clockRuns()) broker.start(java.time.Duration.ofSeconds(2));
-        Platform.runLater(connection::connect);
+        if (DemoMode.connects()) Platform.runLater(connection::connect);
     }
 
     /**
@@ -558,16 +558,27 @@ public final class AiTraderApplication extends Application {
         }
     }
 
-    /** Switch through the built-in perspectives, open the order tool, then exit with a verdict. */
+    /** Shows every perspective with all of its windows, opens the order tool, then exits with a verdict. */
     private void smokeTest(Stage stage) {
         try {
+            // A window that cannot be built is an error the user would read; the others come all the same.
+            var broken = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+            var told = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> {
+                broken.add(thread.getName() + ": " + failure);
+                told.uncaughtException(thread, failure);
+            });
             // A stored set may predate newer templates; only the perspective added here is counted.
             int before = perspectives.ids().size();
-            fxPerspectives.execute(new WorkspaceCommand.ActivatePerspective("trading"))
+            java.util.concurrent.CompletableFuture<?> shown = java.util.concurrent.CompletableFuture.completedFuture(null);
+            for (String id : perspectives.ids()) {
+                shown = shown.thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.ActivatePerspective(id)))
+                        .thenRunAsync(() -> host.active().complete(), Platform::runLater);
+            }
+            shown.thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.ActivatePerspective("trading")))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.CreatePerspective("Smoke", "analysis")))
                     .whenComplete((result, failure) -> Platform.runLater(() -> {
-                        // One that cannot be built is missing below.
                         host.active().complete();
                         host.applyCss();
                         host.layout();
@@ -575,6 +586,7 @@ public final class AiTraderApplication extends Application {
                         var failed = new java.util.ArrayList<String>();
                         if (failure != null) failed.add("command failed: " + failure);
                         else if (!result.ok()) failed.add("command refused: " + result.message());
+                        if (!broken.isEmpty()) failed.add("errors: " + broken);
                         if (!stage.isShowing()) failed.add("stage not showing");
                         if (stage.getIcons().isEmpty()) failed.add("main window without the program icon");
                         if (!"Smoke".equals(state.name())) failed.add("active perspective is " + state.name());

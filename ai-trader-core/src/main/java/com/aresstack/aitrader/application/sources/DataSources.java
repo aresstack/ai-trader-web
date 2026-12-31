@@ -338,6 +338,15 @@ public final class DataSources {
         for (Entry entry : known) waiting(entry.source.id(), needOf(entry));
     }
 
+    /** Looks up again what one provider waits for. Only for those that know it at once; the others belong on a worker. */
+    public void look(String id) {
+        Entry entry;
+        synchronized (this) {
+            entry = entries.get(id);
+        }
+        if (entry != null) waiting(id, needOf(entry));
+    }
+
     private static SourceNeed needOf(Entry entry) {
         try {
             SourceNeed need = entry.need.get();
@@ -478,7 +487,9 @@ public final class DataSources {
             entry.told = text;
         }
         StringBuilder line = new StringBuilder("Datenquelle ").append(status.source().name()).append(": ").append(text);
-        List<String> parts = status.parts().stream().filter(part -> part.state() == State.DELIVERS)
+        // What a provider gave before says nothing while it waits for the user.
+        boolean asked = status.state() != State.WAITS && status.state() != State.OFF;
+        List<String> parts = status.parts().stream().filter(part -> asked && part.state() == State.DELIVERS)
                 .map(part -> part.text() + (part.took().toMillis() < 50 ? "" : " in " + seconds(part.took()) + " s")).toList();
         if (!parts.isEmpty()) line.append(" (").append(String.join(", ", parts)).append(')');
         LOG.log(status.state() == State.FAILED || status.state() == State.PARTLY ? System.Logger.Level.WARNING : System.Logger.Level.INFO, line.toString());

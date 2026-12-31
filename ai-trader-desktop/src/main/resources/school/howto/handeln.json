@@ -339,7 +339,7 @@
     "window": "positions",
     "answer": "Das sagt dir die „Positionsüberwachung“. Sie zeigt alles, was du im Depot und im Übungskonto hältst, das Dringende zuerst, mit einem Satz dazu und dem Knopf, der hilft. Steht oben „Alles ruhig“, musst du nichts tun.\nEin Klick auf eine Karte zeigt mehr: was am Stopp und am Ziel unterm Strich bleibt, den Kursverlauf und was gerade dafür und dagegen spricht.",
     "steps": [
-      {"say": "Hier steht alles, was du hältst, das Dringende ganz oben. Bei Alles ruhig kannst du Feierabend machen.", "do": [{"open": {"window": "positions"}}]}
+      {"say": "Hier steht alles, was du hältst, das Dringende ganz oben. Bei Alles ruhig kannst du Feierabend machen.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Zeile 1"}}]}
     ],
     "lesson": "derivate/halten-oder-wechseln"
   },
@@ -449,7 +449,7 @@
     "window": "ideas",
     "answer": "Öffne „Handelsideen“. Dort stehen wenige Vorschläge, jeder mit Grund, Stopp, Ziel und dem, was dagegen spricht.\nSteht dort nichts, ist das auch eine Antwort: Heute drängt sich nichts auf.",
     "steps": [
-      {"say": "Links stehen die Vorschläge von heute. Klick einen an, dann siehst du daneben Chart, Grund und Rechnung.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Zeile 2"}}]}
+      {"say": "Links stehen die Vorschläge von heute. Klick einen an, dann siehst du daneben Chart, Grund und Rechnung.", "do": [{"open": {"window": "ideas"}}, {"set": {"window": "ideas", "setting": "Was das Fenster zeigt", "value": "Ideen"}}, {"point": {"window": "ideas", "target": "Zeile 2"}}]}
     ],
     "lesson": "pruefen/handelsideen"
   },
@@ -460,7 +460,7 @@
     "window": "ideas",
     "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp? Kaufst du einen Schein, schau noch, ob er als „teuer bewertet“ gilt.\nBist du unsicher, drück „Abwägen“, dann spricht ein Berater dafür und einer dagegen. Zum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
     "steps": [
-      {"say": "Fang mit dem an, was dagegen spricht.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Dagegen"}}]},
+      {"say": "Fang mit dem an, was dagegen spricht.", "do": [{"open": {"window": "ideas"}}, {"set": {"window": "ideas", "setting": "Was das Fenster zeigt", "value": "Ideen"}}, {"point": {"window": "ideas", "target": "Dagegen"}}]},
       {"say": "Und hier erfährst du, warum das Programm ausgerechnet diese Aktie zeigt.", "do": [{"point": {"window": "ideas", "target": "Warum steht das hier?"}}]},
       {"say": "Dieser Knopf holt zwei Berater dazu. Einer ist dafür, einer dagegen.", "do": [{"point": {"window": "ideas", "target": "Abwägen"}}]}
     ],

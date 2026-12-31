@@ -55,6 +55,8 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         listingPreference = preference == null ? ListingPreference.first() : preference;
     }
 
+    /** Asks the last question again, as long as it has not been answered. */
+    private Runnable unanswered = () -> { };
     private boolean closed;
 
     public InstrumentPicker(MarketOverview overview, String idPrefix) {
@@ -221,6 +223,14 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         }
         onStatus.accept("Suche läuft …");
         submit(request, () -> overview.findInstruments(text), result -> showInstruments(text, result));
+    }
+
+    /**
+     * Asks again for what could not be read: call it when the connection is there, e.g. for the other venues of a
+     * security that was opened before the login. What is chosen stays.
+     */
+    public void askAgain() {
+        unanswered.run();
     }
 
     /** Show a known instrument and load its listings without searching again. */
@@ -435,6 +445,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     }
 
     private <T> void submit(long request, Supplier<T> action, Consumer<T> success) {
+        unanswered = () -> { };
         executor.submit(() -> {
             try {
                 T result = action.get();
@@ -443,7 +454,13 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
                 });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> {
-                    if (!closed && version == request) onStatus.accept(InstrumentText.failure(failure));
+                    if (closed || version != request) return;
+                    unanswered = () -> {
+                        if (closed || version != request) return;
+                        onStatus.accept("");
+                        submit(request, action, success);
+                    };
+                    onStatus.accept(InstrumentText.failure(failure));
                 });
             }
         });

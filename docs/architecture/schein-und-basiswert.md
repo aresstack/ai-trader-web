@@ -126,6 +126,33 @@ Handelsplatz für den Schein, etwa ohne Verbindung, wird alle zehn Sekunden wied
 mit Text, Erklärung für den Tooltip und Vorzeichen für die Farbe. Was sich nicht berechnen lässt, steht als „–“ da und sagt im
 Tooltip, warum. Eine Tabelle oder ein Werkzeug nimmt diese Texte und schreibt keine eigenen.
 
+### Was die Quartalszahlen aus einem Schein machen
+
+Vor den Zahlen rechnen alle mit einem Sprung, und das macht einen Optionsschein teurer. Am nächsten Morgen ist dieser Aufschlag
+weg, egal was die Firma gemeldet hat. Deshalb kann ein Call fallen, obwohl die Aktie gestiegen ist. `ReportOutcome` rechnet das aus:
+
+```java
+Optional<ReportOutcome> outcome = upcomingEvent.outcome(situation);          // ein Termin aus UpcomingEvents
+ReportOutcome.of(situation, ersterTagMitReaktion, ueblicherSprungInProzent); // dasselbe ohne Termin
+```
+
+| Text | Beispiel |
+|---|---|
+| `sentence()` | „Erst wenn die Aktie danach um etwa 1 % steigt, ist der Schein mehr wert als jetzt.“ Vor einem Kauf: „Kaufst du vorher, muss die Aktie danach um etwa 1,5 % steigen, damit du im Plus bist.“ |
+| `amounts()` | „jetzt 996 €, danach bei +6,9 % etwa 1.248 €, ohne Bewegung etwa 951 €, bei −6,9 % etwa 693 €“ |
+| `rows()` | dieselben drei Fälle als Tabelle, mit dem Unterschied zu jetzt |
+| `reason()` | warum er auch ohne Bewegung verliert; leer bei einem Schein, der das nicht tut |
+
+- Der übliche Sprung ist der mittlere der letzten acht Berichte, also ist jeder zweite größer.
+- Wie viel von der erwarteten Schwankung wegfällt, hängt vom Sprung und von der Restlaufzeit ab: Bis zum letzten Tag zählen die
+  Quadrate aller Schwankungen zusammen, die des Berichtstags ist eine davon. Je kürzer der Schein läuft, desto mehr fällt weg, höchstens
+  die Hälfte. Das ist eine Schätzung, und alle Sätze sagen „etwa“.
+- Liegt der Knock-out in Reichweite, steht das zuerst da.
+- Es gibt keine Antwort, wenn niemand den üblichen Sprung kennt, ein Kurs fehlt oder der Schein vorher ausläuft.
+
+Die Rechnung steht im Ereigniskalender („Was das für dich heißt“), im Orderfenster, in der Meldung „Quartalszahlen in 3 Tagen“, in der
+Positionsüberwachung und bei `product_read`.
+
 ## Die kleine Ansicht
 
 `ProductView` (`demo.ui.fx.research.product`) zeigt das alles in jedem Fenster:
@@ -185,10 +212,16 @@ other.words(preis, währung);   // „Aktie dann bei etwa 97,60 €“ oder „D
 
 ## Marken im Chart der Aktie
 
-`ProductLines` (`application/product`) meldet sich bei `PriceLines` als Quelle an. Im Chart der Aktie stehen damit die
-Marken der Scheine, die der Nutzer hält, und des Scheins, den er zuletzt angesehen hat, in einem Fenster oder in der Karte
-„Lage des Scheins“. Die übrigen Scheine seiner Watchlists lassen sich dazunehmen (siehe unten). Nach dem letzten Tag
-verschwinden die Marken von selbst.
+`ProductLines` (`application/product`) meldet sich bei `PriceLines` als Quelle an. Wessen Marken zu sehen sind, hängt davon
+ab, wem das Fenster gehört:
+
+| Fenster | Marken von selbst |
+|---|---|
+| eines Scheins, das den Chart der Aktie zeigt | nur die dieses Scheins |
+| der Aktie | die aller Scheine, die der Nutzer hält, und die des Scheins, von dem er zuletzt kam: im Rechtsklick-Menü „Zur Aktie …“ oder die Karte „Lage des Scheins“ |
+
+Einen Schein nur in einem Fenster anzusehen hinterlässt im Chart der Aktie nichts. Die übrigen Scheine der Watchlists lassen
+sich dazunehmen (siehe unten). Nach dem letzten Tag verschwinden die Marken von selbst.
 
 - Basispreis, Höchstbetrag, Barriere oder Knock-out aus den Bedingungen, sofort
 - die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute; fehlen die Kurse für eine
@@ -200,8 +233,19 @@ verschwinden die Marken von selbst.
 Eigene Käufe und Verkäufe eines Scheins stehen im Chart der Aktie an der Zeitachse, bei der Kerze von damals (`TradeEvents`).
 
 Sind es mehrere Scheine, steht die WKN davor. Zeigt der Chart eine andere Währung als der Basispreis, wird umgerechnet, und
-die Linie nennt den ursprünglichen Kurs. Welche Marken zu sehen sind, stellt der Nutzer im Chart der Aktie unter „Marken im
-Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `ProductMemory`).
+die Linie nennt den ursprünglichen Kurs. „bei Kauf jetzt“ steht hinter der Gewinnschwelle, wenn der Nutzer den Schein hat, sein
+Kaufkurs aber unbekannt ist.
+
+Einzelne Scheine schaltet der Nutzer mit der rechten Maustaste unter „Marken im Chart“ dazu oder weg. Für einen Schein in
+seinem eigenen Fenster gilt das nur dort, sonst in allen übrigen Charts der Aktie. Gespeichert wird nur, was vom Üblichen
+abweicht (`research/product/settings.json`, `ProductMemory`): Ein verkaufter Schein nimmt seine Marken also mit.
+
+Wer selbst einen Chart zu einem Schein zeichnet, nennt `PriceLines.lines(aktie, handelsplatz, schein)` als Drittes, wem das
+Fenster gehört, und bekommt dieselben Marken.
+
+Wie viele Linien ein Chart auch bekommt, die Kurse bleiben zu sehen (`PriceLineLayer`): Schilder auf einer Höhe stehen
+nebeneinander, aber höchstens bis zur Mitte des Bildes, die übrigen erscheinen unter der Maus. Hat ein Kurs an der Preisachse
+keinen Platz, weil dort schon einer steht, nennt ihn das Schild. Die Symbole der Muster liegen hinter den Schildern.
 
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 
@@ -291,7 +335,7 @@ Nutzers darauf gemeint, ohne Angabe alle, auch die im Übungskonto.
 
 | Werkzeug | Antwortet auf |
 |---|---|
-| `product_read` | Wie steht mein Schein da? Bedingungen, Bestand, der Satz zur Lage, nächste Quartalszahlen, Kennzahlen, „was wäre, wenn“ |
+| `product_read` | Wie steht mein Schein da? Bedingungen, Bestand, der Satz zur Lage, nächste Quartalszahlen und was sie aus dem Schein machen, Kennzahlen, „was wäre, wenn“ |
 | `product_what_if` | Was wird daraus, wenn die Aktie 5 % fällt (`change_percent`) oder bei 95 € steht (`price`)? Und wo muss sie stehen, damit der Schein 2 € bringt (`product_price`)? |
 | `product_switch` | Halten, verkaufen oder wechseln? Die drei Wege nebeneinander, mit bis zu drei Nachfolgern und den Kosten |
 
@@ -312,7 +356,7 @@ einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit de
 |---|---|---|
 | Der letzte Tag rückt näher | „Noch 10 Tage: Call auf Demo Chemie AG“ mit dem Satz zur Lage | 30, 10 und 3 Tage vorher |
 | Der Zeitwert schmilzt schnell | „Zeitwert schmilzt: …“ mit dem Verlust je Tag in Euro und Prozent | ab 1,5 % am Tag |
-| Quartalszahlen vor dem letzten Tag | Termin, üblicher Kurssprung und was der Schein danach in beide Richtungen wert wäre | 3 Tage vorher |
+| Quartalszahlen vor dem letzten Tag | Termin, üblicher Kurssprung und [was der Schein danach bringt](#was-die-quartalszahlen-aus-einem-schein-machen): nach oben, nach unten und ohne Bewegung | 3 Tage vorher |
 | Niemand stellt einen Geldkurs | „Kein Geldkurs: …“; bleibt stehen, bis es wieder einen gibt | an, nach 5 Minuten in der Handelszeit |
 | Der Knock-out ist nah | ein gewöhnlicher [Kursalarm](kursalarme.md) der Art `knock_out`, mit Linie im Chart der Aktie | ab 5 % Abstand |
 

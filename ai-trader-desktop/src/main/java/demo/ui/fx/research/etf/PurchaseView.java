@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.research.etf.EtfCostComparison;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.ListPick;
@@ -206,10 +207,7 @@ final class PurchaseView extends TitledPane implements AutoCloseable {
     void read() {
         if (closed || fund == null || !isExpanded()) return;
         if (!online.getAsBoolean()) {
-            if (table.getItems().isEmpty()) {
-                empty.show(Icons.PLUG, "Nach der Anmeldung stehen hier die Kurse.")
-                        .action("Anmelden", context == null || context.connection() == null ? null : () -> context.connection().connect());
-            }
+            if (table.getItems().isEmpty()) Offline.say(empty, context.connection(), "Nach der Anmeldung stehen hier die Kurse.");
             return;
         }
         if (table.getItems().isEmpty()) empty.loading("Kurse werden gelesen …").action(null, null);

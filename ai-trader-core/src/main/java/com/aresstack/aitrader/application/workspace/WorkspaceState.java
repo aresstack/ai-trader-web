@@ -108,6 +108,11 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return panels.stream().filter(panel -> group != null && group.equals(panel.group())).toList();
     }
 
+    /** Whether any window belongs to this group, or a tab, be it in front or not; see {@link PanelState#wears}. */
+    boolean wears(String group, String except) {
+        return panels.stream().anyMatch(panel -> panel.wears(group, except));
+    }
+
     /** The windows as they lie over each other, the one in front last. */
     public List<PanelState> fromBackToFront() {
         return panels.stream().sorted(Comparator.comparingInt(panel -> stack.indexOf(panel.panelId()))).toList();
@@ -146,6 +151,10 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return new WorkspaceState(perspectiveId, name, tools, updated, scopes, panels, stack, connection, version + 1);
     }
 
+    WorkspaceState withSelections(Map<String, Selection> updated) {
+        return new WorkspaceState(perspectiveId, name, tools, updated, scopes, panels, stack, connection, version + 1);
+    }
+
     WorkspaceState withScope(String group, MarketScope scope) {
         Map<String, MarketScope> updated = new LinkedHashMap<>(scopes);
         if (scope == null || scope.everything()) updated.remove(group);
@@ -156,6 +165,14 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
     /** Selection a panel shows: its linked group's or its own. */
     public Optional<Selection> selectionOf(String panelId) {
         return panel(panelId).flatMap(panel -> selection(panel.selectionGroup()));
+    }
+
+    /**
+     * Selection a tab shows, also one that is not in front: its own, else what its group shows. For a tab that goes by the
+     * other windows its own is what they showed before its window took the lead; without one it shows what they show.
+     */
+    public Optional<Selection> selectionOf(String panelId, String tabId) {
+        return panel(panelId).flatMap(panel -> panel.selectionGroups(tabId).stream().flatMap(key -> selection(key).stream()).findFirst());
     }
 
     WorkspaceState withPanels(List<PanelState> updated) {

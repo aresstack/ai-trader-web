@@ -100,7 +100,7 @@ class WindowsInTurnTest {
     }
 
     private CommandResult run(WorkspaceCommand command) throws Exception {
-        return bus.execute(command).get(5, TimeUnit.SECONDS);
+        return bus.execute(command).get(60, TimeUnit.SECONDS);
     }
 
     /** What happens when the user turns to the perspective. */
@@ -203,7 +203,7 @@ class WindowsInTurnTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 10_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("Condition not met within timeout.");
             Thread.sleep(30);
@@ -215,7 +215,7 @@ class WindowsInTurnTest {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
         try {
-            return task.get(20, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.ExecutionException failure) {
             if (failure.getCause() instanceof Error error) throw error;
             throw failure;

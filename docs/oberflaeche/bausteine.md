@@ -34,7 +34,7 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `items()` | dieselben Einträge für einen eigenen Knopf „Spalten“ |
 | `choose(ja/nein, spalten)` | der Nutzer hat Spalten über einen Befehl des Fensters gewählt; wird gemerkt wie ein Haken im Menü |
 | `show(spalte, ja/nein)` | die Anwendung schaltet eine Spalte selbst, z. B. je nach Art der Treffer |
-| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein |
+| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein; mit `scrolls()` rollt die Tabelle zu ihr |
 | `wanted()` | alle gewünschten Spalten, auch die, für die gerade kein Platz ist (für die Berater) |
 | `refresh()` | nach Änderungen, die die Tabelle nicht selbst meldet |
 | `reload()` | die Einstellungen des Fensters kamen von außen (ein Berater, eine andere Ansicht) |
@@ -95,7 +95,9 @@ empty.show(Icons.PLUG, "Keine Verbindung.").reason("Die Sitzung ist um 22:00 Uhr
 
 - Der Satz spricht den Nutzer in seinen Worten an: keine Technik, keine Punkte am Ende einer Aufzählung von
   Fehlern. Ein längerer Grund gehört in `reason` und erscheint als Tooltip.
-- In einem niedrigen Fenster verschwindet zuerst das Symbol, Satz und Knopf bleiben.
+- Ein Knopf sagt ein oder zwei Wörter. Ein Weg woandershin, der mehr braucht („Umsätze von Demo Industrie zeigen“), steht als
+  Link darunter: `empty.getChildren().add(link)`.
+- In einem niedrigen Fenster verschwindet zuerst das Symbol. Der Satz und was darunter steht bleiben.
 - Ein leeres Fenster ist die Ausnahme. Beim Nachladen bleibt der alte Inhalt stehen.
 
 ## Titelleiste eines Fensters: `PanelHeader`
@@ -259,15 +261,18 @@ gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
 
 Jeder `Tooltip` ist ein eigenes kleines Fenster, dessen Stil beim Anlegen nachgeschlagen wird. `setTooltip(new Tooltip(…))` in
 `updateItem` kostet darum mehr als der ganze Rest der Tabelle, bei jedem Öffnen und bei jedem Scrollen. Mit `CellTip` teilen
-sich alle Zellen einen einzigen, und gefragt wird erst, wenn die Maus auf der Zelle steht:
+sich alle Zeilen und Zellen einen einzigen, und gefragt wird erst, wenn die Maus darauf steht:
 
 ```java
 private final CellTip tips = new CellTip();                                  // einer je Tabelle
 
-tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle
+tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle oder der Zeile
 ```
 
-Ein leerer Text heißt: kein Tooltip. Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst.
+- Ein leerer Text heißt: kein Tooltip.
+- Zeile, Zelle und ein Knopf darin dürfen jeweils etwas sagen; es spricht immer, was am weitesten innen liegt. Das gilt im
+  ganzen Programm, auch für gewöhnliche Tooltips (`TooltipDelay`); JavaFX selbst zeigt immer nur den äußeren.
+- Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst, `CellTip` stellt ihn vor die eigenen Worte.
 
 ## Karte eines Wertpapiers: `InstrumentCard`
 
@@ -374,6 +379,18 @@ Die Zeile zeigt nur, was `show` ihr gibt, und meldet Klicks; was dann gilt, sagt
 eng, stehen hinten zuerst die Kurznamen, vorn zuletzt; was dann noch keinen Platz hat, steht in einer Liste am Ende. Der
 vordere Reiter bleibt immer zu sehen. `lead` ist das, was vor dem Namen steht, etwa die Kette. `setMore` ergänzt das
 Rechtsklickmenü. Ist nur ein Reiter offen, hat er kein Kreuz.
+
+- **Reiter mit je einem Wertpapier und einer Kette** (Fenster mit `PanelKind.tabbed()`): `WindowTabs` füllt die Zeile fertig aus.
+
+```java
+WindowTabs tabs = new WindowTabs(state.panelId(), workspace, context);
+layout.setTop(tabs.row());      // beim Schließen des Fensters: tabs.close()
+```
+
+Namen, Ketten, Plus, Kreuz, Rechtsklickmenü mit den Farben und der Neustart kommen damit von selbst. Ein Klick auf die Kette löst den Reiter,
+der nächste verknüpft ihn wieder. Was der vordere Reiter zeigt, hört das Fenster wie immer über `selectionChanged`; welcher es ist, sagt
+`PanelState.tab()` in `apply`. Ein Reiter über einen Schein heißt wie die Aktie dahinter. Die Regeln stehen unter
+[Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster).
 
 ## Formular in Spalten: `FieldGrid`
 

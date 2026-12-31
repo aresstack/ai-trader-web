@@ -162,6 +162,12 @@ public final class TicketPractice implements AutoCloseable {
         return accounts.practising();
     }
 
+    /** What the chosen account has for an order: pieces to sell, or euros to spend. */
+    public BigDecimal there(OrderDraft order) {
+        AccountId account = accounts.selectedProperty().get();
+        return order.side() == OrderDraft.Side.SELL ? broker.held(account, order.listing().instrumentId()) : broker.available(account);
+    }
+
     /** Say where the order's idea came from; empty for an order of the user's own. */
     public void origin(String text) {
         origin.setText(text == null ? "" : text);

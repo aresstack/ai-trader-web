@@ -43,6 +43,15 @@ public final class PriceLines {
          */
         List<Line> lines(Instrument instrument, Listing listing);
 
+        /**
+         * The same in the window of another security: that of a warrant shows the chart of its share.
+         *
+         * @param window whose window it is; the security itself where a window shows its own prices
+         */
+        default List<Line> lines(Instrument instrument, Listing listing, Instrument window) {
+            return lines(instrument, listing);
+        }
+
         /** The user dragged a movable line and let it go at this price. */
         default void moved(Line line, Instrument instrument, Listing listing, BigDecimal price) {
         }
@@ -77,11 +86,20 @@ public final class PriceLines {
 
     /** Every line for this security; a source that fails is left out. */
     public List<Shown> lines(Instrument instrument, Listing listing) {
+        return lines(instrument, listing, instrument);
+    }
+
+    /**
+     * Every line for this security in the window of another one, e.g. for a share in the window of a warrant on it.
+     *
+     * @param window whose window it is; null when nobody knows, then it counts as that of the security itself
+     */
+    public List<Shown> lines(Instrument instrument, Listing listing, Instrument window) {
         if (instrument == null) return List.of();
         List<Shown> all = new ArrayList<>();
         for (Source source : sources) {
             try {
-                for (Line line : source.lines(instrument, listing)) all.add(new Shown(source, line));
+                for (Line line : source.lines(instrument, listing, window == null ? instrument : window)) all.add(new Shown(source, line));
             } catch (RuntimeException failure) {
                 System.getLogger(PriceLines.class.getName()).log(System.Logger.Level.WARNING, "Preislinien fehlen", failure);
             }

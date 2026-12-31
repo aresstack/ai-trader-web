@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.daily;
 
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
@@ -30,7 +31,8 @@ final class WatchPart {
     private static final int POINTS = 4;
     /** Below this weight a date is worth a line among the dates, not a look ahead. */
     private static final int LEAST_DATE = 6;
-    private static final int WORDS_THAT_SAY_IT = 10;
+    /** "Der Leitzins bestimmt, was Kredite kosten und was sicheres Geld abwirft." does not say yet what that means for a price. */
+    private static final int WORDS_THAT_SAY_IT = 12;
 
     /** The part and the points it names. */
     record Outlook(PartDraft draft, List<WatchPoint> points) {
@@ -48,7 +50,7 @@ final class WatchPart {
     private WatchPart(DailyInputs in) {
         this.in = in;
         names = ValuePart.names(in);
-        day = DatePart.span(in.kind(), in.today())[0];
+        day = DatePart.ahead(in.kind(), in.today());
         closing = MarketHours.closing(day, in.zone());
     }
 
@@ -67,11 +69,8 @@ final class WatchPart {
         lows();
         idea();
         if (draft.lines().isEmpty()) {
-            draft.say(DailyFact.of(DailySection.WATCH, switch (in.kind()) {
-                case MORNING, BEFORE_NEW_YORK -> "Heute drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
-                case EVENING -> "Für den nächsten Handelstag drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
-                case WEEK -> "Für die nächste Woche drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
-            }, 1), 5);
+            String when = in.kind() == DailyKind.WEEK ? "Für die nächste Woche" : day.equals(in.today()) ? "Heute" : "Für den nächsten Handelstag";
+            draft.say(DailyFact.of(DailySection.WATCH, when + " drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.", 1), 5);
         }
     }
 
@@ -106,6 +105,8 @@ final class WatchPart {
         if (asia) from.add("Asien");
         if (dax.ahead() != null) from.add("dem Handel vor der Eröffnung");
         if (Math.abs(average) < HINT || !oneWay) return;
+        // Whoever trades the index before the opening knows what the others did. Against their price it would be no hint.
+        if (dax.ahead() != null && dax.ahead().percent() * Math.signum(average) < HINT / 2) return;
         market(dax, average > 0, "Die Vorgaben aus " + DailyText.list(from) + " sind ");
     }
 
@@ -147,7 +148,9 @@ final class WatchPart {
                         new WatchPoint(WatchPoint.Kind.RESULTS, subject, DatePart.called(due, names), due.item().key(), null, statement, "Zahlen", due.day(), DatePart.latest(due.item())), 8);
                 told++;
             } else if (due.item().topic() != null && due.weight() >= LEAST_DATE) {
-                String why = why(due.item().topic().why());
+                // What this summit is about says more than what politics does to prices in general.
+                String story = due.item().group() == CalendarItem.Group.POLITICS ? CalendarText.story(due.item()) : "";
+                String why = story.isEmpty() ? why(due.item().topic().why()) : story;
                 if (why.isEmpty()) continue;
                 EventDetails.Economic figure = CalendarText.keyFigure(due.item());
                 EventDetails.Reading expected = figure == null ? null : figure.consensus();

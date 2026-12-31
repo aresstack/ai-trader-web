@@ -15,6 +15,10 @@ nicht, entsteht er in diesem Moment aus den Daten; das kostet nichts.
 | Abendbericht | Handelstage | 22:15 | Bilanz des Tages, Depot, was aus dem Morgen wurde, was morgen kommt |
 | Wochenbericht | Samstag | 10:00 | Rückblick, Ausblick, was aus den Handelsideen wurde |
 
+Sind an einem Feiertag beide Börsen geschlossen, kommt von selbst kein Bericht. Wer trotzdem hineinsieht, bekommt den
+Morgenbericht, und der gilt den ganzen Tag: Er sagt, was geschlossen ist, und blickt auf den nächsten Handelstag voraus. Ruht nur
+New York, gilt er bis zum Abend (`DailySchedule.fitting`).
+
 | Element | Wirkung |
 |---|---|
 | Großer runder Knopf, Leertaste | Vorlesen mit den Stimmen der Berater, Pause, weiter im selben Satz |
@@ -76,9 +80,21 @@ Ist ein Bericht von selbst entstanden, meldet er sich über `Notifications`, mit
 
 Unter „Worauf ich achten würde“ nennt ein Bericht Punkte, an denen man später sehen kann, ob sie eingetreten sind (`WatchPoint`):
 eine Konjunkturzahl mit ihrer Erwartung, Quartalszahlen, die Richtung eines Marktes, eine Kursmarke, die halten soll, ein
-gefallener Wert, der sich erholt. Punkte und Marken folgen aus Regeln, nie aus einer Vermutung des Modells. Der Abendbericht schlägt die Punkte vom Morgen nach und sagt, was eingetreten ist
-und was nicht; der Wochenbericht zählt sie zusammen. Es gilt, was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den
-Morgen nicht mehr verbessern (`WatchBook`).
+gefallener Wert, der sich erholt. Punkte und Marken folgen aus Regeln, nie aus einer Vermutung des Modells. Der Abendbericht
+schlägt die Punkte vom Morgen nach und sagt, was eingetreten ist und was nicht; der Wochenbericht zählt sie zusammen. Es gilt,
+was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den Morgen nicht mehr verbessern (`WatchBook`).
+
+Für einen Gipfel oder eine Wahl nennt nie jemand eine Zahl, und Destatis und comdirect nennen zu deutschen Zahlen nur den Tag.
+Solche Termine sagt der Bericht mit dem an, worum es geht (`politics-dates.tsv`), zählt sie aber nicht mit. Gibt es abends
+Meldungen dazu, steht ihr Thema unter „Weltlage und Politik“: was im Kalender stand, wohin die Meldungen deuten und die
+Überschrift, die es am besten sagt (`DailyInputs.Occasion`).
+
+Was zwischen zwei Handelstagen geschieht, bewegt erst die nächste Eröffnung und steht deshalb im Bericht davor: Eine Wahl am
+Sonntag nennen der Abendbericht vom Freitag und der Wochenbericht (`DatePart.span`). Eine Wahl, die für Kurse kaum zählt, nennt
+keiner.
+
+Auf die Richtung eines Index weist ein Bericht nur hin, wenn die Vorgaben deutlich sind und der Index vor der Eröffnung nicht
+selbst schon in die andere Richtung steht (`WatchPart`).
 
 ## Optionsscheine
 

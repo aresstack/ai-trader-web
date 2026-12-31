@@ -35,7 +35,7 @@ final class ReviewPart {
      */
     static Review of(DailyInputs in, List<WatchPoint> points, List<WatchOutcome> settled) {
         PartDraft draft = new PartDraft(DailySection.REVIEW);
-        List<WatchOutcome> outcomes = points.stream().map(point -> outcome(in, point)).toList();
+        List<WatchOutcome> outcomes = points.stream().filter(point -> known(in, point)).map(point -> outcome(in, point)).toList();
         int weight = 100;
         List<WatchOutcome> all = new ArrayList<>(settled);
         all.addAll(outcomes);
@@ -85,8 +85,10 @@ final class ReviewPart {
         if (came > 0) pieces.add(came + (came == 1 ? " ist" : " sind") + " eingetreten");
         if (other > 0) pieces.add(other + (other == 1 ? " kam" : " kamen") + " anders");
         if (open > 0) pieces.add(open + (open == 1 ? " ist" : " sind") + " offen");
-        draft.say(DailyFact.of(DailySection.REVIEW, "Die Woche", "Von " + all.size() + " Punkten, auf die wir geachtet haben: " + DailyText.list(pieces) + ".", weight)
-                .from("Vergleich mit den früheren Berichten", in.now(), ""), 9);
+        String text = came == all.size() || other == all.size() || open == all.size()
+                ? (all.size() == 2 ? "Beide" : "Alle " + all.size()) + " Punkte, auf die wir geachtet haben, " + (came > 0 ? "sind eingetreten." : other > 0 ? "kamen anders." : "sind noch offen.")
+                : "Von " + all.size() + " Punkten, auf die wir geachtet haben: " + DailyText.list(pieces) + ".";
+        draft.say(DailyFact.of(DailySection.REVIEW, "Die Woche", text, weight).from("Vergleich mit den früheren Berichten", in.now(), ""), 9);
         return weight - 1;
     }
 
@@ -115,6 +117,14 @@ final class ReviewPart {
 
     private static Optional<CalendarItem> date(DailyInputs in, WatchPoint point) {
         return in.dates().stream().map(DailyInputs.Appointment::item).filter(item -> item.key().equals(point.key())).findFirst();
+    }
+
+    /**
+     * Whether the calendar can say at all what came of it. Nobody publishes a figure for a summit or an election, and some
+     * sources name the day of a release and nothing more: where the news about those point is told with the world's affairs.
+     */
+    private static boolean known(DailyInputs in, WatchPoint point) {
+        return point.kind() != WatchPoint.Kind.RELEASE || point.mark() != null || date(in, point).map(CalendarText::keyFigure).isPresent();
     }
 
     private static WatchOutcome release(DailyInputs in, WatchPoint point) {

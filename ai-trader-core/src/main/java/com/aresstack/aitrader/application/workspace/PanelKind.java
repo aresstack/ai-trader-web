@@ -137,28 +137,30 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY, STRATEGIES -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, PRODUCT_COMPARISON,
+                 VOLATILITY, STRATEGIES -> true;
             default -> false;
         };
     }
 
     /**
      * What the list of such a window can be narrowed to: to a place, to a line of business, to both or, like every
-     * window that shows one instrument only, to neither. A choice in one window narrows all windows linked with it as
-     * far as they are named here; the desktop hands it to the window with {@code WorkspacePanel.scopeChanged}.
+     * window that shows one instrument only, to neither. The news are both, a list and the news of one instrument. A
+     * choice in one window narrows all windows linked with it as far as they are named here; the desktop hands it to the
+     * window with {@code WorkspacePanel.scopeChanged}.
      */
     public Set<MarketScope.Part> narrowedBy() {
         return switch (this) {
-            case INDICES, WORLD -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
+            case INDICES, WORLD, NEWS -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
             default -> Set.of();
         };
     }
 
-    /** Kinds with a list to pick an instrument from: a pick goes where the window's link leads. */
+    /** Kinds with a list to pick an instrument from, such as the companies named in the news: a pick goes where the window's link leads. */
     public boolean lists() {
         return switch (this) {
-            case WATCHLIST, PORTFOLIO, ORDERS, SEARCH, INDICES, POSITIONS, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
-                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL -> true;
+            case NEWS, WATCHLIST, PORTFOLIO, ORDERS, SEARCH, INDICES, POSITIONS, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
+                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, HIT_RATES -> true;
             default -> false;
         };
     }
@@ -166,6 +168,14 @@ public enum PanelKind {
     /** Whether the windows of this kind can be linked with others. */
     public boolean linkable() {
         return instrumentBound() || lists() || !narrowedBy().isEmpty();
+    }
+
+    /**
+     * Kinds with tabs the user opens and closes, each for an instrument and with a chain of its own, see {@link PanelTab}.
+     * The views of the window "Unternehmen" are something else: they all show the same company ({@link CompanyTab}).
+     */
+    public boolean tabbed() {
+        return this == WARRANTS || this == CERTIFICATES;
     }
 
     /**

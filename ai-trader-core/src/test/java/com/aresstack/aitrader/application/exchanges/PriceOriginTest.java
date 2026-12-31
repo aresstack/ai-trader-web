@@ -67,6 +67,9 @@ class PriceOriginTest {
         PriceOrigin closed = origin(ProductLink.itself(SHARE), XETRA, NIGHT, share(XETRA, "50.00", 9000, NIGHT.minusSeconds(4 * 3600 + 45 * 60)), share(STUTTGART, "50.02", 10, evening));
         assertEquals("Von 17:35:00. Dort ist geschlossen, weiter geht es morgen um 09:00.", closed.age());
         assertEquals("Gerade hat kein anderer Platz einen aktuellen Kurs.", closed.agreement());
+        KnownPrice silent = closed.rows().stream().filter(row -> row.source().equals("Xetra")).findFirst().orElseThrow();
+        assertEquals("öffnet morgen um 09:00", silent.remark(), "short enough for a table");
+        assertTrue(silent.details().contains("Geschlossen, öffnet morgen um 09:00"), silent.details().toString());
         MarketDataSnapshot late = new MarketDataSnapshot(STUTTGART, "delayed", quote("50.00", NOW.minusSeconds(900)), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty(), Optional.empty(), NOW);
         assertEquals("Vor 15 Minuten. Dieser Platz liefert seine Kurse verzögert.", origin(ProductLink.itself(SHARE), STUTTGART, NOW, late).age());

@@ -29,12 +29,14 @@ import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
 import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.TradingMode;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.BrokerInstruments;
 import demo.ui.fx.informer.CompanyDesk;
 import demo.ui.fx.informer.JsonIndexDataStore;
@@ -67,10 +69,14 @@ final class DemoLab {
     final Prices prices = new Prices();
     /** What the broker was asked for. */
     final List<HistoryRequest> requests = new ArrayList<>();
+    /** By ISIN, the names people know that the broker writes differently. */
+    final Map<String, String> commonNames = new HashMap<>();
     final DesktopContext context;
     final LabData data;
     /** While true, nobody has logged in to the broker. */
     boolean offline;
+    /** What the broker makes of a candle. */
+    UnaryOperator<Candle> candles = UnaryOperator.identity();
     private final Path home;
     private final TradingEnvironment environment;
     private final DemoBroker broker;
@@ -95,10 +101,16 @@ final class DemoLab {
             @Override public Optional<Instrument> resolve(String instrumentId) {
                 return search.resolve(instrumentId);
             }
+
+            @Override public Optional<String> commonName(Instrument instrument) {
+                return Optional.ofNullable(commonNames.get(instrument.isin()));
+            }
         }, broker.listingPort(), new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
                 requests.add(request);
-                return history.load(listing, request);
+                HistoricalDataSnapshot loaded = history.load(listing, request);
+                return new HistoricalDataSnapshot(loaded.listing(), loaded.period(), loaded.candles().stream().map(candles).toList(),
+                        loaded.expectedClosingTime(), loaded.lastAggregateEndTime());
             }
 
             @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,
@@ -130,6 +142,11 @@ final class DemoLab {
         }, Runnable::run, environment.clock(), () -> !offline);
         services.provide(ProductSituations.class, new ProductSituations(links, Holdings.of(broker.tradingData()), broker.tradingData(), analysis,
                 MarketDataModule.create(environment, broker.tradingData()), ListingPreference.first(), environment));
+    }
+
+    /** A product of this kind on a share or an index, by its ISIN. */
+    String product(String underlying, ProductType type) {
+        return broker.derivatives().example(underlying, type).orElseThrow().isin();
     }
 
     /** The program without a single window open: what the user looks at is what a test selects. */

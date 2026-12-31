@@ -127,14 +127,14 @@ final class DailyFixtures {
     static DailyInputs.World world() {
         String machines = "Teurere Einfuhr trifft Hersteller, die viel in die USA liefern.";
         return new DailyInputs.World(41, List.of(
-                new DailyInputs.Affair("handelsstreit@CN", "Handelsstreit zwischen den USA und China", 5, "Neue Zölle und Gegenzölle", true,
+                new DailyInputs.Affair("handelsstreit@CN", "Handelsstreit zwischen den USA und China", 5, null, "Neue Zölle und Gegenzölle", true,
                         List.of(headline("n1", TUESDAY, 6, "USA drohen China mit neuen Zöllen auf Maschinen", true, "Demo-Agentur"),
                                 headline("n2", TUESDAY, 5, "China says it will answer new tariffs", false, "Demo Wire")),
                         List.of(effect("Maschinenbau außerhalb der USA", "", false, false, machines, "Demo-Institut: Handel (2026)"),
                                 effect("Stahl aus den USA", "", true, true, "Billiger Stahl aus dem Ausland fällt weg.", "")),
                         List.of(effect("Demo Industrie AG", "DE000DEMO018", false, false, machines, "Demo-Institut: Handel (2026)"),
                                 effect("Demo Autobau AG", "DE000DEMO042", false, true, "Autos werden in China teurer.", ""))),
-                new DailyInputs.Affair("ezb", "Zinspolitik der EZB", 1, "Zinsen sinken", false, List.of(headline("n4", MONDAY, 20, "Bundesbank sieht wenig Spielraum für niedrigere Zinsen", true, "Demo-Agentur")),
+                new DailyInputs.Affair("ezb", "Zinspolitik der EZB", 1, null, "Zinsen sinken", false, List.of(headline("n4", MONDAY, 20, "Bundesbank sieht wenig Spielraum für niedrigere Zinsen", true, "Demo-Agentur")),
                         List.of(effect("Banken aus dem Euroraum", "", false, false, "Kredite werden schneller billiger als Einlagen.", "Demo-Aufsicht (2026)")), List.of())));
     }
 
@@ -164,8 +164,13 @@ final class DailyFixtures {
         return appointments(prices(day, null), results(day, null),
                 entry("eg", EventKind.EARNINGS_RELEASE, EventSubject.company("DEMOX", "", "Demo Großkonzern Inc.").withMarketCap(new BigDecimal("812000000000"), "USD"),
                         EventTiming.us(day, MarketPhase.BEFORE_OPEN), EventDetails.NONE),
-                entry("ifo", EventKind.ECONOMIC_RELEASE, EventSubject.country("DE"), EventTiming.at(day, LocalTime.of(10, 0), MarketSession.BERLIN),
-                        new EventDetails.Economic("ifo Geschäftsklimaindex", new EventDetails.Reading(new BigDecimal("88.4"), "Punkte", ""), null, null)));
+                ifo(day));
+    }
+
+    /** A figure whose last reading is known and nobody's expectation. */
+    static CalendarEntry ifo(LocalDate day) {
+        return entry("ifo", EventKind.ECONOMIC_RELEASE, EventSubject.country("DE"), EventTiming.at(day, LocalTime.of(10, 0), MarketSession.BERLIN),
+                new EventDetails.Economic("ifo Geschäftsklimaindex", new EventDetails.Reading(new BigDecimal("88.4"), "Punkte", ""), null, null));
     }
 
     static List<DailyInputs.Rate> rates() {
@@ -191,8 +196,7 @@ final class DailyFixtures {
                 false, false, 1.32, -5.0, 1.4, new BigDecimal("126.10"), List.of(), null, null, "", "comdirect", at(TUESDAY, 22, 0));
         List<DailyInputs.Value> values = List.of(industrie, chips(), warrant(industrie, 45, null));
         return new DailyInputs(DailyKind.EVENING, at(TUESDAY, 22, 15), BERLIN, markets, rates(), values, new DailyInputs.Depot(false, TUESDAY, 0.8, new BigDecimal("96.40"), "EUR", List.of()), world(),
-                appointments(prices(TUESDAY, "3.3"), results(TUESDAY, null), entry("ifo2", EventKind.ECONOMIC_RELEASE, EventSubject.country("DE"),
-                        EventTiming.at(TUESDAY.plusDays(1), LocalTime.of(10, 0), MarketSession.BERLIN), new EventDetails.Economic("ifo Geschäftsklimaindex", new EventDetails.Reading(new BigDecimal("88.4"), "Punkte", ""), null, null))),
+                appointments(prices(TUESDAY, "3.3"), results(TUESDAY, null), ifo(TUESDAY.plusDays(1))),
                 List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht.")), List.of());
     }
 
@@ -211,6 +215,11 @@ final class DailyFixtures {
                 List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.NEW, "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 €.")), List.of());
     }
 
+    /** The same data read for another report at another moment. */
+    static DailyInputs read(DailyInputs in, DailyKind kind, Instant now) {
+        return new DailyInputs(kind, now, in.zone(), in.markets(), in.rates(), in.values(), in.depot(), in.world(), in.dates(), in.ideas(), in.gaps());
+    }
+
     static DailyInputs with(DailyInputs in, List<DailyInputs.Value> values) {
         return new DailyInputs(in.kind(), in.now(), in.zone(), in.markets(), in.rates(), values, in.depot(), in.world(), in.dates(), in.ideas(), in.gaps());
     }
@@ -221,6 +230,10 @@ final class DailyFixtures {
 
     static DailyInputs withDates(DailyInputs in, List<DailyInputs.Appointment> dates) {
         return new DailyInputs(in.kind(), in.now(), in.zone(), in.markets(), in.rates(), in.values(), in.depot(), in.world(), dates, in.ideas(), in.gaps());
+    }
+
+    static DailyInputs withWorld(DailyInputs in, DailyInputs.World world) {
+        return new DailyInputs(in.kind(), in.now(), in.zone(), in.markets(), in.rates(), in.values(), in.depot(), world, in.dates(), in.ideas(), in.gaps());
     }
 
     static DailyInputs.Value renamed(DailyInputs.Value value, String key, String name) {
@@ -234,7 +247,10 @@ final class DailyFixtures {
         List<DailyInputs.Market> markets = List.of(market("US", "S&P 500", SATURDAY.minusDays(1), false, "5866.3", 0.21, 1.4), market("US", "Nasdaq 100", SATURDAY.minusDays(1), false, "20702", 0.33, 2.1),
                 market("DE", "DAX", SATURDAY.minusDays(1), false, "24012.8", -0.4, -1.7), market("JP", "Nikkei 225", SATURDAY.minusDays(1), false, "38590", 0.7, 1.0));
         LocalDate wednesday = SATURDAY.plusDays(4);
-        return new DailyInputs(DailyKind.WEEK, at(SATURDAY, 10, 0), BERLIN, markets, rates(), values(), null, world(), dates(wednesday),
+        // The calendar still holds the days that have passed.
+        List<DailyInputs.Appointment> dates = new ArrayList<>(appointments(ifo(TUESDAY.plusDays(1))));
+        dates.addAll(dates(wednesday));
+        return new DailyInputs(DailyKind.WEEK, at(SATURDAY, 10, 0), BERLIN, markets, rates(), values(), null, world(), dates,
                 List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht."),
                         new DailyInputs.Idea("Demo Reederei AG", DailyInputs.Idea.State.STOP, "Die Idee zu Demo Reederei wurde bei 12,10 € ausgestoppt.")), List.of());
     }

@@ -78,7 +78,7 @@ public record AlertPreset(String label, BigDecimal price, boolean above) {
      * The next number people look at: 100 and 110 around 101, 45 and 50 around 48.20, 24,000 and 25,000 around 24,300.
      * The more zeros the better, then a five at the end, then the nearer one.
      */
-    static BigDecimal round(BigDecimal now, boolean up) {
+    public static BigDecimal round(BigDecimal now, boolean up) {
         BigDecimal from = now.multiply(BigDecimal.valueOf(up ? 1 + NEAR : 1 - NEAR));
         BigDecimal to = now.multiply(BigDecimal.valueOf(up ? 1 + WITHIN : 1 - WITHIN));
         for (BigDecimal unit = BigDecimal.ONE.movePointRight(now.precision() - now.scale()); ; unit = unit.movePointLeft(1)) {

@@ -98,6 +98,7 @@ hands.window("news");                                      // die Id, solange da
   ist das Hauptfenster.
 - Was öffnet, stellt oder zeigt, wartet, bis es zu sehen ist, und gehört deshalb auf einen eigenen Thread, nie auf den
   JavaFX-Thread. Nachsehen (`value`, `selected`, `missing`, `window`) geht von überall.
+- Zurückstellen geht ohne Warten: `putBack(fenster, einstellung, wert)`. Was das Fenster daraus lädt, will dann niemand sehen.
 - Was nicht geht, sagt eine `IllegalArgumentException` in Worten für den Nutzer. `missing`, `missingSetting` und
   `missingButton` prüfen dasselbe vorher, ohne etwas zu rahmen oder zu ändern. So findet ein Test, dass ein Fenster
   umgebaut wurde und eine Lektion ins Leere zeigt.
@@ -125,12 +126,15 @@ player.start();                                                                 
   Fenstern tut: ein Fenster öffnen, eine Einstellung stellen, eine Zeile wählen, einen Knopf drücken, `when(…)` für den Rest.
   Einen Wert versteht der Ablauf wie `view_set`: Der Anfang einer Auswahl genügt, 0,5 und 0,50 sind dasselbe. Gibt es den Wert
   nicht, sagt er das vor dem Satz. Schließt der Nutzer die Einstellungen, in denen er etwas tun sollte, geht es weiter.
+- **Ohne Stille**: Auf ein Fenster, das nur geöffnet und eingerahmt wird, wartet der Satz höchstens gut eine Sekunde; der Rest
+  darf währenddessen nachladen. Wird im selben Schritt darin gearbeitet, wartet der Ablauf bis zu sechs Sekunden, bis alles da ist.
 - **Mit Geduld**: Weiter, zurück, anhalten und beenden gehen jederzeit, auf der Karte oder aus dem Programm. Während eines
   Ablaufs bleibt der Rahmen stehen, wenn der Nutzer klickt.
 - **Was es nicht gibt**: Ein Handgriff ohne Ziel wird ausgelassen und steht mit Grund in `problems()`; mit
   `stopAtProblem(true)` endet der Ablauf dort, bevor der Satz gesagt ist. `Walkthrough.problems()` prüft einen Ablauf vorher,
   ohne etwas zu sagen oder zu rahmen, etwa in einem Test.
-- **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs und das Beraterfenster. Der Nutzer
+- **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs und das Beraterfenster. Ist das
+  Fenster kaum breiter als sie, etwa eine Liste in der Seitenspalte, steht sie daneben und nicht darauf. Der Nutzer
   kann sie wegschieben, Esc beendet. Wer den Ablauf spielt, kann je Schritt etwas Eigenes daraufstellen, etwa ein Bild oder
   eine Frage: `StepCard.show(player, now -> knoten)`. Geht der Rahmen, bleibt sie, wo sie steht. Ist gar kein Fenster offen, kann
   sie mit dem Bild dessen, der spricht, zur Tafel in der Mitte werden: `StepCard.showBeside(player, knoten, now -> sprecher)`.
@@ -159,6 +163,7 @@ und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen, auch he
 die gerade kein Platz ist), Auswahlfelder, Text- und Datumsfelder, Schalter, Auswahlmenüs, aufklappbare Bereiche und
 Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen. Zeigt ein Berater auf eine
 Spalte, für die kein Platz ist, nimmt sie in einem schmalen Fenster den Platz weniger wichtiger ein, bis der Rahmen geht.
+Eine Tabelle, die der Nutzer seitlich rollt (Depot, Aufträge), rollt zu ihr, bis die ganze Spalte neben der ersten zu sehen ist.
 
 Ein Bedienelement heißt so, wie der Nutzer es liest (`Captions`): nach der Beschriftung davor oder darüber, auch
 „Laufzeit bis“ für das zweite Datum einer Zeile; sonst nach der ersten Zeile seines Tooltips, seinem Platzhalter oder
@@ -182,6 +187,9 @@ seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit o
    geht ihr Wert wie beim Doppelklick des Nutzers an alle verknüpften Fenster, nur öffnet sich dabei kein Chart.
 6. **`AdvisorMay.refuses(feld, grund)` an einem Feld, das nicht alles annimmt.** Der Berater erfährt dann in deinen Worten,
    was daran nicht stimmt, und kann es richtigstellen.
+7. **`setAccessibleRole(AccessibleRole.LIST_ITEM)` an jeder Karte, wenn das Fenster seine Zeilen als Karten zeichnet**, wie
+   die Positionsüberwachung. Karten lesen sich dann wie die Zeilen einer Tabelle, `Zeile 2` zeigt auf die zweite, und
+   Auswählen wirkt wie ein Klick darauf.
 
 Jedes Fenster mit Wertpapier hat zwei Einstellungen in der Titelleiste, um die es sich nicht kümmern muss:
 „Verknüpfung“ (die Kette) und „Instrument“ (das Kürzel, `InstrumentTitle`). `view_set` mit „Instrument“ nimmt Name, WKN
@@ -307,7 +315,7 @@ Der umgekehrte Weg: Der Nutzer gibt dem Berater etwas aus dem Programm mit, wie 
   wurde (nie das Beraterfenster selbst; gemeldet von `PanelRegistry`).
 - `Suggestions`: die kurzen Fragen im leeren Eingabefeld, je Art des Anhangs und je Fensterart. Der Anhang geht
   vor. Eine neue Art von Anhang braucht: eine Konstante mit ihren Fragen dort und einen Aufruf von
-  `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`).
+  `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`, `LabPage.attachment`).
 - Hängen die Fragen am einzelnen Ding statt an seiner Art, bringt es sie mit: `attach(anhang, fragen)`. Ein Fenster nennt sie
   in `AdvisorComposer.View` (`AskAboutInstrument.view`), zum Beispiel die Fragen zu einem Schein (`ProductQuestions`). Wird
   etwas anderes ausgewählt, ziehen die Vorschläge nach (`AdvisorComposer.refresh`). Neben dem Porträt in der Seitenspalte ist

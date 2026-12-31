@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.daily;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.world.WorldDates;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPart;
@@ -17,10 +19,16 @@ import com.aresstack.aitrader.domain.events.MarketSession;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -175,6 +183,17 @@ class DailyDraftTest {
                 "Auf den DAX: Die Vorgaben aus New York, Asien und dem Handel vor der Eröffnung sind schwach, ein Tag im Minus liegt nahe.");
     }
 
+    /** Whoever trades the index before the opening knows what New York and Asia did. */
+    @Test
+    void theOutlookNeverContradictsThePriceOfTheIndexItself() {
+        DailyInputs early = DailyFixtures.morning();
+        for (double percent : new double[] {0.15, 0.0, -0.1}) {
+            List<DailyInputs.Market> markets = new ArrayList<>(early.markets());
+            markets.set(2, DailyFixtures.ahead(markets.get(2), "24360", percent, early.now()));
+            silent(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.withMarkets(early, markets))), "Auf den DAX");
+        }
+    }
+
     @Test
     void theEveningComparesWithTheMorning() {
         DailyDraft evening = DailyFixtures.draft(DailyFixtures.evening(), DailyFixtures.draft(DailyFixtures.morning()).points(), List.of());
@@ -202,6 +221,19 @@ class DailyDraftTest {
     }
 
     @Test
+    void aWeekWithOneAnswerToEverythingSaysItInOneSentence() {
+        List<WatchOutcome> came = DailyFixtures.draft(DailyFixtures.evening(), DailyFixtures.draft(DailyFixtures.morning()).points(), List.of()).outcomes().stream()
+                .filter(outcome -> outcome.state() == WatchOutcome.State.CAME_TRUE).toList();
+        assertEquals(2, came.size());
+        says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.week(), List.of(), came)), "Beide Punkte, auf die wir geachtet haben, sind eingetreten.");
+        List<WatchOutcome> more = new ArrayList<>(came);
+        more.add(came.getFirst());
+        says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.week(), List.of(), more)), "Alle 3 Punkte, auf die wir geachtet haben, sind eingetreten.");
+        List<WatchOutcome> other = more.stream().map(outcome -> new WatchOutcome(outcome.point(), WatchOutcome.State.CAME_DIFFERENTLY, outcome.text())).toList();
+        says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.week(), List.of(), other)), "Alle 3 Punkte, auf die wir geachtet haben, kamen anders.");
+    }
+
+    @Test
     void anEventWithoutAClearDirectionIsToldAsACase() {
         DailyDraft morning = DailyFixtures.draft(DailyFixtures.morning());
         List<String> world = morning.facts().stream().filter(fact -> fact.section() == DailySection.WORLD).map(fact -> DailyText.plain(fact.statement())).toList();
@@ -222,6 +254,136 @@ class DailyDraftTest {
     void aDateSaysHowFarThePriceUsuallyJumps() {
         says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.morning())), "Auf die Zahlen von Demo Halbleiter: Der Kurs springt danach meist um 6,2 %, nach oben oder nach unten.",
                 "Auf „US-Inflation“ um 14:30 Uhr: Steigen die Preise schneller als erwartet, hält die Notenbank die Zinsen eher hoch.");
+    }
+
+    /** What a source lists that knows the day and no figure: a summit from the list of politics, a release of the statistical office. */
+    private static CalendarEntry bare(String id, EventKind kind, String country, LocalDate day, String title, String story) {
+        return DailyFixtures.entry(id, kind, EventSubject.country(country), EventTiming.on(day, MarketPhase.UNKNOWN, MarketSession.BERLIN).withRawText(story), new EventDetails.Economic(title, null, null, null));
+    }
+
+    private static final String SUMMIT = "NATO-Gipfel zu den Verteidigungsausgaben";
+
+    private static CalendarEntry summit(LocalDate day) {
+        return bare("nato", EventKind.POLITICS, "Belgien", day, SUMMIT, "Die Staaten wollen 4 Prozent ihrer Wirtschaftsleistung zusagen. Mehr Geld hieße mehr Aufträge für Rüstungsfirmen.");
+    }
+
+    @Test
+    void aDateOfPoliticsIsToldWithWhatItIsAbout() {
+        DailyInputs in = DailyFixtures.withDates(DailyFixtures.morning(), DailyFixtures.appointments(summit(DailyFixtures.TUESDAY)));
+        DailyDraft morning = DailyFixtures.draft(in);
+        says(DailyFixtures.text(morning), "Heute: NATO-Gipfel zu den Verteidigungsausgaben.",
+                "Auf „NATO-Gipfel zu den Verteidigungsausgaben“: Die Staaten wollen 4 Prozent ihrer Wirtschaftsleistung zusagen. Mehr Geld hieße mehr Aufträge für Rüstungsfirmen.");
+        // A date nobody wrote anything about keeps the words of its topic.
+        says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.withDates(in, DailyFixtures.appointments(bare("g20", EventKind.POLITICS, "USA", DailyFixtures.TUESDAY, "G20 Summit", ""))))),
+                "Auf „G20-Gipfel“: Zölle, Gesetze und Wahlen ändern, wie viel Firmen verdienen.");
+    }
+
+    @Test
+    void aMeetingOfACentralBankSaysWhatIsSpecialAboutItAndWhatItDoesToShares() {
+        CalendarEntry meeting = bare("fed", EventKind.CENTRAL_BANK, "USA", DailyFixtures.TUESDAY, "Zinsentscheid der Fed", "Zuletzt hat die Fed im Dezember erhöht. Eine halbe Stunde später spricht ihr Chef vor der Presse.");
+        DailyInputs in = DailyFixtures.morning();
+        says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.withDates(in, DailyFixtures.appointments(meeting)))),
+                "Heute: Zinsentscheid der Fed. Zuletzt hat die Fed im Dezember erhöht. Eine halbe Stunde später spricht ihr Chef vor der Presse.",
+                "Auf „Zinsentscheid der Fed“: Der Leitzins bestimmt, was Kredite kosten und was sicheres Geld abwirft. Höhere Zinsen drücken oft auf Aktien, vor allem auf Technologiewerte, niedrigere helfen ihnen.");
+        // Once a source names the rate, the figures say it shorter.
+        EventDetails.Reading rate = new EventDetails.Reading(new BigDecimal("4.25"), "%", "");
+        CalendarEntry figure = DailyFixtures.entry("rate", EventKind.ECONOMIC_RELEASE, EventSubject.country("USA"), EventTiming.on(DailyFixtures.TUESDAY, MarketPhase.UNKNOWN, MarketSession.BERLIN),
+                new EventDetails.Economic("Fed Interest Rate Decision", rate, rate, null));
+        String known = DailyFixtures.text(DailyFixtures.draft(DailyFixtures.withDates(in, DailyFixtures.appointments(meeting, figure))));
+        says(known, "Heute: Zinsentscheid der Fed. Erwartet werden 4,25 %, beim letzten Mal waren es 4,25 %.");
+        silent(known, "Zuletzt hat die Fed");
+    }
+
+    @Test
+    void whatHasNoFigureIsNotLookedUpInTheEvening() {
+        CalendarEntry orders = bare("orders", EventKind.ECONOMIC_RELEASE, "DE", DailyFixtures.TUESDAY, "Verbraucherpreisindex Februar", "");
+        List<DailyInputs.Appointment> dates = DailyFixtures.appointments(summit(DailyFixtures.TUESDAY), orders);
+        List<WatchPoint> named = DailyFixtures.draft(DailyFixtures.withDates(DailyFixtures.morning(), dates)).points().stream().filter(point -> point.kind() == WatchPoint.Kind.RELEASE).toList();
+        assertEquals(2, named.size(), named.toString());
+        DailyDraft evening = DailyFixtures.draft(DailyFixtures.withDates(DailyFixtures.evening(), dates), named, List.of());
+        assertEquals(List.of(), evening.outcomes());
+        silent(DailyFixtures.text(evening), "Im Kalender steht noch kein Ergebnis");
+        // Neither does the week count them among what came true.
+        DailyDraft week = DailyFixtures.draft(DailyFixtures.withDates(DailyFixtures.week(), dates), named, List.of());
+        assertEquals(List.of(), week.outcomes());
+        silent(DailyFixtures.text(week), "Punkten, auf die wir geachtet haben", "Im Kalender steht noch kein Ergebnis");
+
+        // Where a figure was expected, its absence is worth a word.
+        List<WatchPoint> expected = DailyFixtures.draft(DailyFixtures.withDates(DailyFixtures.morning(), DailyFixtures.appointments(DailyFixtures.prices(DailyFixtures.TUESDAY, null)))).points().stream()
+                .filter(point -> point.kind() == WatchPoint.Kind.RELEASE).toList();
+        says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.withDates(DailyFixtures.evening(), DailyFixtures.appointments(DailyFixtures.prices(DailyFixtures.TUESDAY, null))), expected, List.of())),
+                "US-Inflation: Im Kalender steht noch kein Ergebnis.");
+    }
+
+    @Test
+    void theEveningSaysWhereTheNewsAboutADateOfPoliticsPoint() {
+        DailyInputs in = DailyFixtures.evening();
+        List<DailyInputs.Affair> affairs = new ArrayList<>(in.world().affairs());
+        affairs.set(1, new DailyInputs.Affair("ruestungsausgaben", "Rüstungsausgaben", 1, new DailyInputs.Occasion(SUMMIT, "Demo-Kanzlei", "https://example.org/gipfel"), "Ausgaben steigen", true,
+                List.of(DailyFixtures.headline("n7", DailyFixtures.TUESDAY, 17, "Staaten einigen sich auf höhere Ausgaben", true, "Demo-Agentur")), List.of(), List.of()));
+        DailyDraft evening = DailyFixtures.draft(DailyFixtures.withWorld(in, new DailyInputs.World(12, affairs)));
+        says(DailyFixtures.text(evening), "Dazu kommt „Rüstungsausgaben“ mit 1 Meldung heute. Die Meldung deutet darauf hin: Ausgaben steigen. "
+                + "Im Kalender stand dazu heute „NATO-Gipfel zu den Verteidigungsausgaben“. „Staaten einigen sich auf höhere Ausgaben“, meldet Demo-Agentur.");
+        DailyFact date = evening.facts().stream().filter(fact -> fact.statement().startsWith("Im Kalender stand dazu")).findFirst().orElseThrow();
+        assertEquals(List.of("Demo-Kanzlei", "https://example.org/gipfel"), List.of(date.source(), date.url()));
+    }
+
+    /** The data of another day with these dates, and with prices nobody looks at here. */
+    private static DailyInputs reading(DailyKind kind, LocalDate day, int hour, CalendarEntry... dates) {
+        return DailyFixtures.withDates(DailyFixtures.read(DailyFixtures.morning(), kind, DailyFixtures.at(day, hour, 0)), DailyFixtures.appointments(dates));
+    }
+
+    private static DailyDraft on(DailyKind kind, LocalDate day, int hour, CalendarEntry... dates) {
+        return DailyFixtures.draft(reading(kind, day, hour, dates));
+    }
+
+    @Test
+    void theEveningBeforeAHolidaySaysThatNothingOpens() {
+        says(DailyFixtures.text(on(DailyKind.EVENING, LocalDate.of(2026, 12, 31), 22)), "Morgen bleiben die Börsen in Frankfurt und New York geschlossen: Neujahr.");
+        // New York trades on Easter Monday, Frankfurt does not.
+        says(DailyFixtures.text(on(DailyKind.EVENING, LocalDate.of(2027, 3, 25), 22)), "Morgen bleiben die Börsen in Frankfurt und New York geschlossen: Karfreitag.",
+                "Am Montag bleibt die Börse in Frankfurt geschlossen: Ostermontag.");
+    }
+
+    @Test
+    void onAHolidayTheMorningLooksAheadToTheNextDayOfTrading() {
+        LocalDate newYear = LocalDate.of(2027, 1, 1), monday = LocalDate.of(2027, 1, 4);
+        DailyReport holiday = DailyFixtures.report(reading(DailyKind.MORNING, newYear, 9, DailyFixtures.prices(monday, null)));
+        String text = DailyText.plain(holiday.text());
+        says(text, "Heute bleiben die Börsen in Frankfurt und New York geschlossen: Neujahr.", "Am Montag um 14:30 Uhr: US-Inflation.",
+                "Worauf ich als Nächstes achten würde\n", "Auf „US-Inflation“ am Montag um 14:30 Uhr: ");
+        silent(text, "Auf den DAX", "Worauf ich heute achten würde");
+        // Whether a price holds is seen on Monday.
+        assertEquals(Set.of(monday), holiday.watch().stream().map(WatchPoint::day).collect(Collectors.toSet()));
+    }
+
+    /** Elections are held on Sundays, and some figures come out while the exchanges rest. */
+    @Test
+    void whatHappensBetweenTwoDaysOfTradingIsToldBefore() {
+        LocalDate sunday = LocalDate.of(2027, 4, 11);
+        CalendarEntry election = bare("fr", EventKind.POLITICS, "Frankreich", sunday, "Präsidentschaftswahl in Frankreich", "Gewählt wird in zwei Runden. Der Ausgang bewegt französische Aktien und den Euro.");
+        says(DailyFixtures.text(on(DailyKind.EVENING, sunday.minusDays(2), 22, election)), "Am Sonntag: Präsidentschaftswahl in Frankreich.",
+                "Auf „Präsidentschaftswahl in Frankreich“ am Sonntag: Gewählt wird in zwei Runden. Der Ausgang bewegt französische Aktien und den Euro.");
+        says(DailyFixtures.text(on(DailyKind.WEEK, sunday.minusDays(1), 10, election)), "Morgen: Präsidentschaftswahl in Frankreich.", "Auf „Präsidentschaftswahl in Frankreich“ morgen: Gewählt wird");
+        // On Good Friday the exchanges rest, the American figures still come.
+        LocalDate friday = LocalDate.of(2027, 3, 26);
+        says(DailyFixtures.text(on(DailyKind.EVENING, friday.minusDays(1), 22, DailyFixtures.prices(friday, null))), "Morgen um 13:30 Uhr: US-Inflation.");
+        // An evening without anything in between still speaks of the next day of trading.
+        says(DailyFixtures.text(on(DailyKind.EVENING, sunday.minusDays(2), 22)), "Am Montag steht kein Termin im Kalender, der die Märkte bewegen dürfte.");
+    }
+
+    /** The evening before says of an election on a Sunday what it can move, and nothing of one that moves nothing. */
+    @Test
+    void anElectionThatHardlyMovesPricesIsLeftOut() {
+        List<String> told = new ArrayList<>(), left = new ArrayList<>();
+        for (WorldDates.Entry entry : WorldDates.bundled(Clock.systemUTC()).entries()) {
+            if (!entry.dayKnown() || !entry.title().toLowerCase(Locale.ROOT).contains("wahl")) continue;
+            LocalDate friday = entry.first().with(TemporalAdjusters.previous(DayOfWeek.FRIDAY));
+            String text = DailyFixtures.text(on(DailyKind.EVENING, friday, 22, bare("w", entry.kind(), entry.country(), entry.first(), entry.title(), entry.meaning())));
+            (text.contains(entry.title()) ? told : left).add(entry.title() + ": " + entry.meaning());
+        }
+        assertTrue(told.stream().anyMatch(each -> each.contains("Frankreich")) && told.stream().noneMatch(each -> each.contains("kaum")), told.toString());
+        assertTrue(left.stream().anyMatch(each -> each.contains("Estland")), left.toString());
     }
 
     @Test

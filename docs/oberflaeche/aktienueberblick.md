@@ -19,7 +19,7 @@ Wert wissen will. Wer nur die fetten Zeilen liest, kennt das Wichtigste.
 | Nachrichten | die fünf wichtigsten, Listen und Doppeltes zuletzt | Nachrichtenbestand |
 | Stärken und Schwächen | je drei, aus Zahlen berechnet; auf Knopfdruck vom Berater mit Belegen | alles davor, `BackgroundModel` |
 | Ähnliche Werte | Firmen derselben Branche | `companies.tsv`, Tageskurse |
-| Meine Position | Depot, Scheine auf diese Aktie, Alarme | Depot, `ProductSituations`, `AlertDesk` |
+| Meine Position | Stücke, Scheine auf dieselbe Aktie, zum Schein auch die Aktie, je Konto eine eigene Zeile; Alarme | `PositionWatch.follow(security, …)`, `AlertDesk` |
 | Notizen | eigene und die der Berater | `SecurityNotes` |
 
 Beim Schein erzählen die Karten die Geschichte der Aktie dahinter. Solange der Basiswert nicht bekannt ist, stehen nur

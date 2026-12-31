@@ -7,30 +7,24 @@ import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.FittingProducts.State;
 import com.aresstack.aitrader.application.finder.Opinion;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.research.history.DailyHistory;
-import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.finder.ProductNames;
-import com.aresstack.aitrader.domain.product.ProductLink;
-import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
-import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
-import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.finder.Compared.Wanted;
 import demo.ui.fx.research.finder.FinderDesk.Held;
-import demo.ui.fx.research.finder.PayoffChart.Level;
 import demo.ui.fx.research.finder.TargetChart.Close;
 import demo.ui.fx.research.finder.TargetChart.Mark;
 import demo.ui.fx.research.finder.TargetChart.Picture;
-import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
@@ -41,7 +35,6 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
-import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -53,9 +46,7 @@ import javafx.stage.Popup;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -81,9 +72,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private static final double LOW = 330;
     /** What stands in no place opens as wide as this. */
     private static final double APART_WIDTH = 460;
-    private static final String KEEP = "Im Auszahlungsbild behalten", LET_GO = "Aus dem Auszahlungsbild nehmen";
+    private static final String KEEP = "Im Auszahlungsbild behalten", LET_GO = "Aus dem Auszahlungsbild nehmen", BESIDE_EACH_OTHER = "Nebeneinander vergleichen";
     private static final String FULL = "Mehr als fünf Produkte passen nicht in ein Bild. Nimm erst eines heraus.";
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY), DAY_AND_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMANY);
 
     private final FinderKind window;
     private final FinderDesk desk;
@@ -96,9 +86,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private final PayoffView payoff;
     private final ProductFigures figures = new ProductFigures();
     private final FinderPresentation presentation;
-    private final EmptyState empty = new EmptyState(Icons.SEARCH, "");
-    private final VBox nothing = new VBox(8, empty);
-    private final StackPane list = new StackPane();
+    private final ShareRoom room;
     private final HBox middle = new HBox();
     private final VBox left = new VBox(), right = new VBox();
     private final PauseTransition soon = new PauseTransition(SHARE_PAUSE);
@@ -106,9 +94,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private final StackPane popupChart = new StackPane();
     private final VBox apart = new VBox(6);
     private final Companion more = new Companion(this, apart);
-    private final Subscription changes, links;
+    private final Subscription changes, login;
 
-    private Instrument selected, share;
+    private Instrument share;
     private Request asked;
     private Result result;
     /** What the list shows: the result, or while the target is dragged what is known about the products there. */
@@ -124,10 +112,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private Subscription running = () -> { };
     private long asks, look;
     private boolean searching, looking, waiting, closed;
+    /** Nobody was logged in when the window asked last. */
+    private boolean offline;
     private Opinion next;
-    private ProductView asking;
-    private Node search;
-    private Runnable shareChanged = () -> { };
 
     public ProductFinderView(FinderKind window, FinderDesk desk, FxWorkspace workspace, String panelId) {
         this.window = window;
@@ -170,7 +157,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         table = new ProductTable("product-finder-" + window.name().toLowerCase(Locale.ROOT));
         chosen = new ProductPane(hand, this::openMore);
         payoff = new PayoffView(desk.context().worker(), analysis());
-        payoff.setOnFigures(figures::show);
+        payoff.setOnWorked(products -> figures.show(products.stream().filter(Compared::chosen).findFirst().map(Compared::figures).orElse(List.of())));
         payoff.setOnPick(table::choose);
         payoff.setOnRelease(key -> {
             if (share != null) desk.letGo(share, key);
@@ -178,12 +165,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         presentation = new FinderPresentation(this);
         table.setRings(this::ring);
         table.setOnSelected(this::choose);
-        menu();
-        nothing.setAlignment(javafx.geometry.Pos.CENTER);
-        nothing.setMinSize(0, 0);
-        list.getChildren().addAll(table, nothing);
-        list.setMinSize(0, 0);
-        VBox.setVgrow(list, Priority.ALWAYS);
+        room = new ShareRoom(desk, "Zu welcher Aktie suchst du ein Produkt?", table, this::share);
+        menu(workspace);
+        VBox.setVgrow(room, Priority.ALWAYS);
         left.setMinSize(0, 0);
         right.setMinSize(0, 0);
         right.getStyleClass().add("beside");
@@ -207,32 +191,27 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         });
         addEventFilter(javafx.scene.input.MouseEvent.MOUSE_ENTERED, event -> refreshWhenOld());
         changes = desk.onChange(this::changed);
-        links = desk.links().onChange(link -> Platform.runLater(() -> linked(link)));
+        login = Offline.follow(bank(), () -> {
+            if (offline && !searching && !closed && share != null) signedOut();
+        });
         chart.setMinWidth(0);
         arrange();
-        withoutShare();
         words();
     }
 
     /** What a share is chosen with while the window has none. */
     public void offer(Node field) {
-        search = field;
-        if (share == null && selected == null) withoutShare();
+        room.offer(field);
     }
 
     /** Told whenever the window is about another share, and when it has to ask for one. */
     public void setOnShare(Runnable listener) {
-        shareChanged = listener;
+        room.setOnChange(listener);
     }
 
     /** Whether the user has to say first which share a product belongs to. */
     public boolean asksForShare() {
-        return asking != null;
-    }
-
-    private void withoutShare() {
-        nothing("Zu welcher Aktie suchst du ein Produkt?");
-        if (search != null) nothing.getChildren().setAll(empty, search);
+        return room.asks();
     }
 
     public ObservableValue<String> titleProperty() {
@@ -243,52 +222,10 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** The security the window is about; for a product it looks for others on the same underlying. */
     public void follow(Instrument instrument) {
-        selected = instrument;
-        if (instrument == null) {
-            share(null);
-            return;
-        }
-        linked(desk.links().focus(instrument));
-    }
-
-    /** What moves the product shown elsewhere has become known. */
-    private void linked(ProductLink link) {
-        if (closed || selected == null || !InstrumentRef.of(link.instrument()).sameInstrument(InstrumentRef.of(selected))) return;
-        if (!link.product() || link.known()) {
-            share(link.subject());
-            return;
-        }
-        // What was there before stays until it is clear what the product belongs to.
-        if (link.state() == ProductLink.State.SEARCHING) {
-            if (share == null) loading("Der Basiswert von " + selected.name() + " wird gesucht …");
-            return;
-        }
-        share(null);
-        ask(link);
-    }
-
-    /** Nobody knows the underlying: the user says it once, and the whole program knows it from then on. */
-    private void ask(ProductLink link) {
-        nothing("Zu welcher Aktie gehört " + selected.name() + "?");
-        ProductView question = ProductView.of(desk.context().research(), ProductView.Size.SMALL);
-        question.setMaxWidth(360);
-        question.show(link.instrument());
-        asking = question;
-        nothing.getChildren().setAll(empty, question);
-        shareChanged.run();
-    }
-
-    /** The question for the underlying is over. */
-    private void answered() {
-        if (asking != null) asking.close();
-        asking = null;
+        room.follow(instrument);
     }
 
     private void share(Instrument next) {
-        if (next != null && share != null && InstrumentRef.of(next).sameInstrument(InstrumentRef.of(share))) {
-            share = next;
-            return;
-        }
         boolean first = share == null;
         share = next;
         title.set(next == null ? window.label() : window.label() + " – " + next.name());
@@ -312,14 +249,12 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         words();
         if (next == null) {
             soon.stop();
-            withoutShare();
             bar.state(false, "", "");
         } else if (!comeBack()) {
-            loading("Passende Produkte werden gesucht …");
+            room.loading("Passende Produkte werden gesucht …");
             if (first) ask();
             else later(SHARE_PAUSE);
         }
-        shareChanged.run();
     }
 
     /** What was found for this share before is there at once; only when it is old it is asked for again. */
@@ -387,8 +322,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             table.clear();
             chosen.clear();
             payoff.show(null);
-            nothing(kinds.refusal(request.view(), share.isIndex()).orElse("Dafür gibt es nichts Passendes."));
-            empty.action("Alle Arten", () -> bar.pick(Kinds.offered(window).getLast()));
+            room.nothing(kinds.refusal(request.view(), share.isIndex()).orElse("Dafür gibt es nichts Passendes.")).action("Alle Arten", () -> bar.pick(Kinds.offered(window).getLast()));
             bar.state(false, "", "");
             return;
         }
@@ -398,6 +332,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         running.close();
         long wanted = ++asks;
         searching = true;
+        offline = Offline.is(bank());
         bar.state(true, "", "Passende Produkte werden gesucht");
         running = desk.products().search(request, answer -> Platform.runLater(() -> {
             if (!closed && wanted == asks) heard(answer);
@@ -408,9 +343,27 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         return desk.kinds(window, share);
     }
 
+    private ConnectionController bank() {
+        return desk.context().connection();
+    }
+
+    /** The bank names the prices a search begins with: the window offers the login, and asks again by itself after it. */
+    private void signedOut() {
+        asked = null;
+        if (!Offline.is(bank())) ask();
+        else if (result == null) {
+            Offline.show(room.nothing(""), bank(), window.label());
+            bar.state(false, "", "");
+        }
+    }
+
     private void heard(Result answer) {
         heardFor = answer.request().opinion();
         searching = !answer.finished();
+        if (answer.state() == State.FAILED && offline && result == null) {
+            signedOut();
+            return;
+        }
         if (answer.expectation() != null && !answer.request().currency().isEmpty()) {
             desk.settle(share, answer.expectation());
             heardFor = desk.opinion(share);
@@ -421,24 +374,10 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         // While the search is under way what was there stays, until there is something new to show.
         if (answer.expectation() != null && (something || answer.finished() || result == null)) show(answer);
         else if (answer.state() == State.FAILED && result == null) {
-            nothing(answer.message().isEmpty() ? "Die Suche hat nicht geklappt." : answer.message());
-            empty.show(Icons.ALERT, empty.text()).action("Erneut suchen", this::refresh);
+            room.nothing("").show(Icons.ALERT, answer.message().isEmpty() ? "Die Suche hat nicht geklappt." : answer.message()).action("Erneut suchen", this::refresh);
         }
-        state(answer);
+        bar.state(answer);
         bar.issuers(desk.products().issuers(), desk.issuer());
-    }
-
-    private void state(Result answer) {
-        if (!answer.finished()) {
-            bar.state(true, answer.total() > 0 ? answer.done() + " von " + answer.total() : "", answer.message().isEmpty() ? "Passende Produkte werden gesucht" : answer.message());
-            return;
-        }
-        if (answer.state() == State.FAILED) {
-            bar.state(false, "Nicht aktuell", answer.message());
-            return;
-        }
-        Instant at = answer.at() == null ? desk.clock().instant() : answer.at();
-        bar.state(false, (at.atZone(desk.clock().getZone()).toLocalDate().equals(desk.today()) ? TIME : DAY_AND_TIME).format(at.atZone(desk.clock().getZone())), "Stand der Preise. Die Suche läuft von selbst wieder, sobald sie älter als fünf Minuten sind." + (answer.message().isEmpty() ? "" : "\n" + answer.message()));
     }
 
     // ── Showing ─────────────────────────────────────────────────
@@ -449,19 +388,18 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         boolean something = answer.products().values().stream().anyMatch(products -> !products.isEmpty());
         words();
         if (something) {
-            nothing.setVisible(false);
-            table.setVisible(true);
+            room.content();
             table.show(answer, desk.today());
         } else if (answer.finished()) {
             table.clear();
             chosen.clear();
             String reasons = String.join("\n", answer.gaps().stream().map(gap -> gap.family().plural() + ": " + gap.reason()).distinct().toList());
-            nothing(answer.message().isEmpty() ? answer.gaps().size() == 1 ? answer.gaps().getFirst().reason() : "Zu dieser Erwartung ist nichts Passendes zu finden." : answer.message());
-            empty.reason(reasons);
+            EmptyState empty = room.nothing(answer.message().isEmpty() ? answer.gaps().size() == 1 ? answer.gaps().getFirst().reason() : "Zu dieser Erwartung ist nichts Passendes zu finden." : answer.message())
+                    .reason(reasons);
             if (!desk.issuer().isEmpty()) empty.action("Alle Emittenten", () -> desk.issuer(""));
             else empty.action("Erneut suchen", this::refresh);
-        } else if (!table.isVisible() || table.getRoot().getChildren().isEmpty()) {
-            loading("Passende Produkte werden gesucht …");
+        } else if (!room.showsContent() || table.getRoot().getChildren().isEmpty()) {
+            room.loading("Passende Produkte werden gesucht …");
         }
         background(answer);
         draw();
@@ -482,22 +420,6 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     BigDecimal price() {
         return result == null || result.inputs() == null ? null : result.inputs().underlyingPrice().value();
-    }
-
-    private void nothing(String text) {
-        answered();
-        nothing.getChildren().setAll(empty);
-        empty.show(Icons.SEARCH, text).reason(null).action(null, null);
-        nothing.setVisible(true);
-        table.setVisible(false);
-    }
-
-    private void loading(String text) {
-        answered();
-        nothing.getChildren().setAll(empty);
-        empty.loading(text).reason(null).action(null, null);
-        nothing.setVisible(true);
-        table.setVisible(false);
     }
 
     private void problem(String text) {
@@ -534,8 +456,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         if (shown.share() != null) {
             wanted.add(new Wanted(ProductFamily.SHARE.name(), share.isIndex() ? "Der Index selbst" : "Die Aktie selbst", Compared.SHARE, row != null && !row.buyable(), false, shown.share().answer(), true));
         }
-        payoff.show(new PayoffView.Subject(wanted, shown.expectation(), shown.inputs(), shown.unit(), share.isIndex() ? "Index" : "Aktie", levels(row), desk.today()));
+        payoff.show(PayoffView.Subject.of(shown, wanted, row != null && row.buyable() ? row.product().answer().terms() : null, desk.today()));
         table.ringsChanged();
+        if (!key.isEmpty()) desk.look(window, share, row.product(), frontSlot);
     }
 
     private static String name(FittingProduct product) {
@@ -548,17 +471,6 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         if (own.isPresent()) frontSlot = own.get().slot();
         else if (!key.equals(front) || held.stream().anyMatch(each -> each.slot() == frontSlot)) frontSlot = desk.freeSlot(share, -1);
         front = key;
-    }
-
-    private List<Level> levels(ProductRow row) {
-        double now = shown.inputs().underlyingPrice().value().doubleValue(), target = shown.expectation().target().doubleValue();
-        boolean moves = Math.abs(target / now - 1) > 0.002;
-        List<Level> levels = new ArrayList<>();
-        levels.add(new Level("now", moves ? "heute" : "heute und Ziel", now));
-        if (moves) levels.add(new Level("target", "Ziel", target));
-        if (shown.expectation().stop() != null) levels.add(new Level("stop", "Stopp", shown.expectation().stop().doubleValue()));
-        marks(row).stream().filter(Mark::end).forEach(mark -> levels.add(new Level("barrier", mark.name(), mark.price().doubleValue())));
-        return levels;
     }
 
     /** The ring behind a product in the list: it stays in the picture, or it is there only while it is chosen. */
@@ -597,27 +509,13 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         if (key.equals(closesFor) || answer.unit().isEmpty()) return;
         closesFor = key;
         Instrument about = share;
-        desk.closes().of(about, answer.unit(), read -> {
+        desk.past().closes(about, answer.unit(), read -> {
             if (closed || !key.equals(closesFor)) return;
             closes = read;
             draw();
         });
-        SecurityStatistics statistics = desk.context().research().findOr(SecurityStatistics.class, SecurityStatistics.none());
-        desk.context().worker().execute(() -> {
-            Optional<VolatilityProfile> profile = Optional.empty();
-            try {
-                // Reads the days of a share nobody has looked at yet, so that there is something to compare with.
-                if (!about.isin().isBlank() && statistics.home(about.isin()).isEmpty()) {
-                    desk.context().research().find(DailyHistory.class).ifPresent(history -> ShareCloses.market(answer.currency()).ifPresent(market -> history.series(about.isin(), about.name(), market, 300)));
-                }
-                profile = about.isin().isBlank() ? Optional.empty() : statistics.volatility(about.isin());
-            } catch (RuntimeException unavailable) {
-                // Without the past the list does not judge the prices.
-            }
-            VolatilityProfile known = profile.orElse(null);
-            Platform.runLater(() -> {
-                if (!closed && key.equals(closesFor)) table.judge(known);
-            });
+        desk.past().fluctuation(about, answer.currency(), usual -> {
+            if (!closed && key.equals(closesFor)) table.judge(usual);
         });
     }
 
@@ -638,7 +536,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         DerivativeTerms terms = row.product().answer().terms();
         List<Mark> marks = new ArrayList<>();
         boolean leveraged = terms.type() == ProductType.TURBO_LONG || terms.type() == ProductType.TURBO_SHORT;
-        if (terms.barrier() != null) marks.add(new Mark("barrier", leveraged ? "Knock-out" : "Barriere", terms.barrier(), true));
+        if (terms.barrier() != null) marks.add(new Mark("barrier", PayoffView.barrier(terms), terms.barrier(), true));
         if (terms.strike() != null && !(leveraged && terms.barrier() != null) && row.family() != ProductFamily.FACTOR) marks.add(new Mark("strike", "Basispreis", terms.strike(), false));
         if (terms.cap() != null && (terms.strike() == null || terms.cap().compareTo(terms.strike()) != 0)) marks.add(new Mark("cap", "Obergrenze", terms.cap(), false));
         return marks;
@@ -676,8 +574,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
                 if (closed || share == null) return;
                 if (answer != null && wanted == look && answer.expectation() != null && next != null) {
                     shown = answer;
-                    table.setVisible(true);
-                    nothing.setVisible(false);
+                    room.content();
                     table.show(answer, desk.today());
                 }
                 // The mouse has gone on meanwhile.
@@ -721,7 +618,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         boolean figuresBelow = !roomy && height >= (beside ? FIGURES_BELOW : FIGURES_LAST);
         List<Node> first = new ArrayList<>(), second = new ArrayList<>(), rest = new ArrayList<>();
         if (above) first.add(chart);
-        first.addAll(List.of(list, chosen));
+        first.addAll(List.of(room, chosen));
         if (pictureBelow) first.add(payoff);
         if (figuresBelow) first.add(figures);
         if (beside) second.add(chart);
@@ -729,9 +626,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         if (roomy) second.add(figures);
         for (Node part : List.of(payoff, figures)) if (!first.contains(part) && !second.contains(part)) rest.add(part);
 
-        list.setMinHeight(roomy ? Math.round(height * 0.40) : 0);
-        list.setPrefHeight(roomy ? list.getMinHeight() : Region.USE_COMPUTED_SIZE);
-        list.setMaxHeight(roomy ? list.getMinHeight() : Double.MAX_VALUE);
+        room.setMinHeight(roomy ? Math.round(height * 0.40) : 0);
+        room.setPrefHeight(roomy ? room.getMinHeight() : Region.USE_COMPUTED_SIZE);
+        room.setMaxHeight(roomy ? room.getMinHeight() : Double.MAX_VALUE);
         chart.setMinHeight(beside || above ? 90 : 0);
         chart.setPrefHeight(Math.round(roomy ? height * 0.42 : beside ? pictureBeside ? height * 0.36 : 170 : Math.min(220, height * 0.3)));
         payoff.setPrefHeight(pictureBelow && !roomy ? Math.round(height * 0.3) : Region.USE_COMPUTED_SIZE);
@@ -761,28 +658,18 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     // ── What can be done with a product ─────────────────────────
 
-    private void menu() {
-        ContextMenu menu = new ContextMenu();
-        MenuItem open = new MenuItem("Chart öffnen"), page = new MenuItem("Seite bei comdirect öffnen");
-        open.setOnAction(event -> onProduct(product -> hand.chart(product.product(), share)));
-        page.setOnAction(event -> onProduct(product -> hand.page(product.product())));
-        MenuItem buy = new MenuItem("Kaufen …"), practise = new MenuItem("Üben …"), keep = new MenuItem(KEEP);
+    private void menu(FxWorkspace workspace) {
+        MenuItem compare = new MenuItem(BESIDE_EACH_OTHER), keep = new MenuItem(KEEP);
         keep.setId("finder-keep");
         keep.setOnAction(event -> onProduct(this::keep));
-        buy.setOnAction(event -> onProduct(product -> hand.order(product.product(), share)));
-        practise.setOnAction(event -> onProduct(product -> hand.practise(product.product(), share)));
-        menu.getItems().addAll(practise, buy, open, keep, InstrumentActions.place(), page);
-        menu.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING, event -> {
-            ProductRow row = table.selectedRow().orElse(null);
-            boolean there = row != null && row.product() != null, online = there && hand.online();
-            for (MenuItem item : List.of(open, buy, practise)) item.setDisable(!online);
-            practise.setVisible(hand.practice());
-            page.setDisable(!there || row.product().page().isBlank());
-            keep.setText(there && kept(row).isPresent() ? LET_GO : KEEP);
-            keep.setDisable(!there || !row.buyable() || full(row));
-        });
-        InstrumentActions.attach(desk.context().research(), menu, () -> table.selectedRow().filter(row -> row.product() != null)
-                .map(row -> new InstrumentActions.Target(hand.instrument(row.product(), share), null, null, window == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES, table)));
+        compare.setId("finder-compare");
+        compare.setOnAction(event -> desk.compare(workspace, share));
+        ProductMenu menu = new ProductMenu(desk, hand, window == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES, table, () -> table.selectedRow().orElse(null), () -> share, List.of(
+                new ProductMenu.Own(keep, row -> {
+                    keep.setText(kept(row).isPresent() ? LET_GO : KEEP);
+                    keep.setDisable(!row.buyable() || full(row));
+                }), new ProductMenu.Own(compare, row -> { })));
+        payoff.setOnCompare(BESIDE_EACH_OTHER, () -> desk.compare(workspace, share));
         table.setContextMenu(menu);
         table.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY && event.getTarget() instanceof Node node && inRow(node)) onProduct(product -> hand.chart(product.product(), share));
@@ -877,11 +764,11 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     @Override public void close() {
         chosen.close();
         closed = true;
-        answered();
+        room.close();
         soon.stop();
         running.close();
         changes.close();
-        links.close();
+        login.close();
         payoff.close();
         popup.hide();
         more.hide();

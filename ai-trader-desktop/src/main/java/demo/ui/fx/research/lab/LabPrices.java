@@ -72,6 +72,7 @@ final class LabPrices {
     }
 
     /**
+     * @param currency empty for an index, which is quoted in points
      * @param times    a {@link LocalDate} per daily candle, a {@link LocalDateTime} in the user's time zone per shorter one
      * @param finished how many of the candles no longer change
      */
@@ -208,11 +209,11 @@ final class LabPrices {
 
     /** Null when nothing of the wanted time is stored. */
     private Series daily(LabNames.Found found, DailySeries kept, LocalDate first) {
-        List<DailyBar> bars = kept.bars().stream().filter(bar -> !bar.session().isBefore(first)).toList();
+        List<DailyBar> bars = kept.bars().stream().filter(bar -> !bar.session().isBefore(first) && priced(bar.close())).toList();
         if (bars.isEmpty()) return null;
         LocalDate last = SessionTimes.lastFinalDay(found.market(), clock.instant());
         ZoneId zone = found.market().zone();
-        return new Series(kept.listing().venue(), kept.listing().currency(),
+        return new Series(kept.listing().venue(), currency(found, kept.listing()),
                 bars.stream().map(bar -> new Candle(bar.session().atStartOfDay(zone).toInstant(), bar.open(), bar.high(), bar.low(), bar.close(), bar.volume())).toList(),
                 bars.stream().map(bar -> (Object) bar.session()).toList(), (int) bars.stream().filter(bar -> !bar.session().isAfter(last)).count());
     }
@@ -249,11 +250,19 @@ final class LabPrices {
         int finished = 0;
         while (finished < candles.size() && (daily ? !((LocalDate) times.get(finished)).isAfter(last)
                 : !candles.get(finished).time().plus(length.length()).isAfter(now))) finished++;
-        return new Series(listing.venue(), listing.currency(), candles, times, finished);
+        return new Series(listing.venue(), currency(found, listing), candles, times, finished);
     }
 
     private static List<Candle> sound(List<Candle> candles) {
-        return candles.stream().filter(candle -> candle.time() != null && candle.close() != null).sorted(Comparator.comparing(Candle::time)).toList();
+        return candles.stream().filter(candle -> candle.time() != null && priced(candle.close())).sorted(Comparator.comparing(Candle::time)).toList();
+    }
+
+    /**
+     * No percentage and no logarithm goes over a price of nothing: a source has it where nobody traded, and oil stood below
+     * zero for one day in April 2020.
+     */
+    private static boolean priced(BigDecimal close) {
+        return close != null && close.signum() > 0;
     }
 
     /** The first day wanted, never earlier than the source has candles of this length. */
@@ -276,6 +285,16 @@ final class LabPrices {
         about.put("name", found.name());
         about.put("isin", found.isin());
         return about;
+    }
+
+    /** Empty for points; the sources have codes for them, and for prices in percent. */
+    private static String currency(LabNames.Found found, Listing listing) {
+        String written = listing.currency().strip();
+        return found.index() ? "" : switch (written.toUpperCase(Locale.ROOT)) {
+            case "PKT", "PKT.", "PTS", "XXP", "XXX" -> "";
+            case "PCT", "PRZ" -> "%";
+            default -> written;
+        };
     }
 
     /** The word the script used; for an ISIN or WKN, which nobody recognises in a table, the name. */

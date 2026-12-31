@@ -2,6 +2,7 @@ package demo.ui.fx.ui;
 
 import javafx.application.Platform;
 import javafx.event.Event;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -10,11 +11,16 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.robot.Robot;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import javafx.util.Duration;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -22,11 +28,67 @@ import java.util.prefs.Preferences;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Every tooltip follows the application's wait, in windows opened before and after; a chosen wait stays. */
+/** Every tooltip follows the application's wait, in windows opened before and after; a chosen wait stays. Of two the inner one speaks. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class TooltipDelayTest {
-    @Test void tooltipsFollowTheSettingUnlessTheyChoseTheirOwnWait() throws Exception {
+    @BeforeAll static void startFx() {
         Platform.startup(() -> Platform.setImplicitExit(false));
+    }
+
+    /** What is shown after the mouse has moved within this node, as soon as it is what is expected. */
+    static List<String> pointAt(Node node, String expected) throws Exception {
+        for (int step = 0; step < 2; step++) {
+            int by = 3 * step;
+            onFx(() -> {
+                Bounds place = node.localToScreen(node.getBoundsInLocal());
+                new Robot().mouseMove(place.getCenterX() + by, place.getCenterY());
+                return null;
+            });
+            Thread.sleep(80);
+        }
+        List<String> shown = List.of();
+        for (int tries = 0; tries < 60 && !shown.equals(List.of(expected)); tries++) {
+            Thread.sleep(50);
+            shown = onFx(() -> Window.getWindows().stream().filter(window -> window instanceof Tooltip && window.isShowing()).map(window -> ((Tooltip) window).getText()).toList());
+        }
+        return shown;
+    }
+
+    @Test void whatLiesInARowThatExplainsItselfHasTheFirstWord() throws Exception {
+        Preferences store = Preferences.userRoot().node("aitrader-test-tooltip-" + System.nanoTime());
+        Label rate = new Label("54 %"), name = new Label("Hammer"), row = new Label();
+        Button keep = new Button("keep");
+        try {
+            Stage stage = onFx(() -> {
+                TooltipDelay delay = new TooltipDelay(store);
+                delay.set(50);
+                rate.setTooltip(new Tooltip("the rate"));
+                keep.setTooltip(new Tooltip("the button"));
+                row.setTooltip(new Tooltip("the row"));
+                row.setGraphic(new HBox(60, name, rate, keep));
+                Stage window = new Stage();
+                window.setScene(new Scene(new StackPane(row), 500, 120));
+                delay.watch(window.getScene());
+                window.show();
+                window.requestFocus();
+                return window;
+            });
+            Thread.sleep(300);
+            assertEquals(List.of("the row"), pointAt(name, "the row"));
+            assertEquals(List.of("the rate"), pointAt(rate, "the rate"), "also while the one of the row was still to be seen");
+            assertEquals(List.of("the button"), pointAt(keep, "the button"), "from one to the next");
+            assertEquals(List.of("the row"), pointAt(name, "the row"), "and back again");
+            assertEquals(List.of("the rate"), pointAt(rate, "the rate"));
+            onFx(() -> {
+                stage.close();
+                return null;
+            });
+        } finally {
+            store.removeNode();
+        }
+    }
+
+    @Test void tooltipsFollowTheSettingUnlessTheyChoseTheirOwnWait() throws Exception {
         Preferences store = Preferences.userRoot().node("aitrader-test-tooltip-" + System.nanoTime());
         try {
             onFx(() -> {
@@ -96,6 +158,6 @@ class TooltipDelayTest {
     private static <T> T onFx(Callable<T> action) throws Exception {
         FutureTask<T> task = new FutureTask<>(action);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

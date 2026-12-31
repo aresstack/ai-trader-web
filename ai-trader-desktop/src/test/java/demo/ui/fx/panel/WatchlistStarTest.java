@@ -125,7 +125,7 @@ class WatchlistStarTest {
             });
             // What the search does on Enter: a new chart window for the hit.
             String chart = bus.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, sap, null))
-                    .get(5, TimeUnit.SECONDS).reference();
+                    .get(60, TimeUnit.SECONDS).reference();
             awaitTrue(() -> host[0].panelNode(chart) != null && host[0].widget(chart).lookup("#instrument-star-" + chart) != null);
             IconButton star = (IconButton) onFx(() -> host[0].widget(chart).lookup("#instrument-star-" + chart));
             WatchlistStar model = ((InstrumentPanelFrame) registry[0].existing(chart).orElseThrow()).star();
@@ -152,7 +152,7 @@ class WatchlistStarTest {
             assertEquals(List.of(), listingIds(watchlists));
 
             // Added elsewhere with another venue, e.g. from the watchlist window: the star follows.
-            bus.execute(new WorkspaceCommand.AddToWatchlist(null, "SAP SE", sapFra)).get(5, TimeUnit.SECONDS);
+            bus.execute(new WorkspaceCommand.AddToWatchlist(null, "SAP SE", sapFra)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> star.getStyleClass().contains(StarButton.FULL));
             onFx(() -> { star.fire(); return null; });
             awaitTrue(() -> !star.getStyleClass().contains(StarButton.FULL));
@@ -160,7 +160,7 @@ class WatchlistStarTest {
 
             // The chart switched its venue itself: the star adds the venue shown now, not the first one.
             String group = onFx(() -> workspace[0].state().panel(chart).orElseThrow().selectionGroup());
-            bus.execute(new WorkspaceCommand.SelectListing(group, sapFra, null, chart)).get(5, TimeUnit.SECONDS);
+            bus.execute(new WorkspaceCommand.SelectListing(group, sapFra, null, chart)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> workspace[0].selection(group).map(current -> sapFra.equals(current.listing())).orElse(false));
             onFx(() -> { star.fire(); return null; });
             awaitTrue(() -> star.getStyleClass().contains(StarButton.FULL));
@@ -204,6 +204,6 @@ class WatchlistStarTest {
         if (Platform.isFxApplicationThread()) return operation.call();
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

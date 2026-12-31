@@ -27,15 +27,22 @@ import java.util.Set;
  * @param price   latest market data; null before the first price
  * @param figures what its daily prices say; null while they are read
  * @param next    its next date; null when none is known
+ * @param own     what the user has noted down about it
  * @param hints   why it deserves a look, the most urgent first; empty while the sources are asked
  * @param now     the moment, in the user's time zone
  */
-public record Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigures figures, NextDate next,
+public record Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigures figures, NextDate next, Personal own,
                       List<WatchHint> hints, ZonedDateTime now) {
     public Watched {
         Objects.requireNonNull(entry, "entry");
         Objects.requireNonNull(now, "now");
+        own = own == null ? Personal.NOTHING : own;
         hints = hints == null ? List.of() : List.copyOf(hints);
+    }
+
+    /** A value about which the user has noted down nothing. */
+    public Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigures figures, NextDate next, List<WatchHint> hints, ZonedDateTime now) {
+        this(entry, price, figures, next, Personal.NOTHING, hints, now);
     }
 
     /** An entry and its price, nothing else known. */
@@ -44,7 +51,17 @@ public record Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigur
     }
 
     public Watched withHints(List<WatchHint> found) {
-        return new Watched(entry, price, figures, next, found, now);
+        return new Watched(entry, price, figures, next, own, found, now);
+    }
+
+    /** The same value with a price that has just come; its hints are thought over a little later. */
+    public Watched withPrice(MarketDataSnapshot latest, ZonedDateTime moment) {
+        return new Watched(entry, latest, figures, next, own, hints, moment);
+    }
+
+    /** The same value as if the user had noted this down about it. */
+    public Watched noted(Personal other) {
+        return new Watched(entry, price, figures, next, other, hints, now);
     }
 
     /** The same value with hints of these kinds before the others; what needs attention today stays in front. */
@@ -130,6 +147,11 @@ public record Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigur
         BigDecimal shown = last().orElse(figures == null ? null : figures.newest().close());
         if (shown == null) return null;
         return year().map(range -> BigDecimal.valueOf(range.position(shown) * 100).setScale(1, RoundingMode.HALF_UP)).orElse(null);
+    }
+
+    /** How it stands to the price its user waits for; empty when he waits for none. */
+    public Optional<WishWay> wish() {
+        return WishWay.of(this);
     }
 
     /** The change since the value was added to the list, in percent. */

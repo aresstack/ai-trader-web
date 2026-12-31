@@ -138,6 +138,28 @@ class CauseFinderTest {
     }
 
     @Test
+    void aNamesakeMayBeTheOneWhoIsBankrupt() {
+        String text = "Halden Micro files for bankruptcy";
+        assertEquals(CauseKind.INSOLVENCY, find(ALONE, headline(text, "2026-03-10T12:00:00Z")).causes().getFirst().kind());
+
+        CauseReport unsure = CauseReport.at("u", text, "Demo Wire", Instant.parse("2026-03-10T12:00:00Z"), NEW_YORK, "", "en", false);
+        CauseFinding finding = find(ALONE, CauseCandidate.headline(unsure));
+        assertEquals(CauseKind.REPORT, finding.causes().getFirst().kind(), "found through the name only");
+        assertEquals(text, finding.brief(), "but the headline is shown");
+    }
+
+    @Test
+    void thatEverythingMayBeLostComesFirstWhateverElseWasReported() {
+        CauseFinding finding = find(ALONE, headline("Halden Micro misses quarterly estimates", "2026-03-10T12:00:00Z"),
+                CauseCandidate.headline(CauseReport.at("y", "Halden Micro reports wider loss, shares fall", "Third Wire", Instant.parse("2026-03-10T12:40:00Z"), NEW_YORK, "", "en", true)),
+                headline("Halden Micro warns of possible bankruptcy", "2026-03-10T21:30:00Z"));
+
+        assertEquals(List.of(CauseKind.INSOLVENCY, CauseKind.EARNINGS), finding.causes().stream().map(PullbackCause::kind).toList());
+        assertTrue(finding.causes().getFirst().strength() < finding.causes().getLast().strength(), "although it explains the fall less well");
+        assertEquals(CauseKind.INSOLVENCY, finding.write(finding.causes().getLast(), "Der Verlust ist größer").grave().orElseThrow().kind(), "also when a sentence was written about something else");
+    }
+
+    @Test
     void aReportFoundThroughTheNameOnlyCountsLess() {
         CauseReport unsure = CauseReport.at("u", "Halden Micro cuts full-year forecast", "Demo Wire", Instant.parse("2026-03-10T12:00:00Z"), NEW_YORK, "", "en", false);
         double certain = find(ALONE, headline("Halden Micro cuts full-year forecast", "2026-03-10T12:00:00Z")).causes().getFirst().strength();

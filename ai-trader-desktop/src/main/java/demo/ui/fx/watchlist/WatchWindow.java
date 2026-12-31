@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.StarLists;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.watchlist.WishWay;
 import com.aresstack.aitrader.application.watchlist.smart.SmartList;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
@@ -99,6 +100,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final WatchBar bar;
     private final WatchFooter footer;
     private final WatchPreview preview;
+    private final WatchNotes notes;
     private final HintOpening openings;
     private final Stars stars;
     private final WatchArrivals arrivals;
@@ -152,6 +154,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         model = new WatchModel(context, desk, SuppliedColumn.all(context), this);
         bar = new WatchBar(new Choices());
         footer = new WatchFooter(this::reveal, () -> order(WatchOrder.URGENT));
+        notes = new WatchNotes(context, workspace, desk, footer::notice);
         indices = new IndexLists(context, footer::notice, this::showList);
         edits = new WatchEdits(context, workspace, () -> automatic == null ? list : null);
         menus = new WatchMenus(context, edits, desk.automatic(), stars, new Menus());
@@ -345,6 +348,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (closed) return;
         resort.stop();
         arranged = sections();
+        if (table != null) table.noted(model.rows());
         if (view != null) view.show(arranged);
         bar.show(layout.shown(), shape);
         sayWhyEmpty(arranged.isEmpty());
@@ -391,7 +395,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (marked > 1) more.add(marked + " markiert");
         if (state == ConnectionController.State.DISCONNECTED && list != null && !list.entries().isEmpty()) {
             boolean priced = model.rows().stream().anyMatch(row -> row.value().last().isPresent());
-            more.add(priced ? "letzter Stand" : "Kurse nach dem Verbinden");
+            more.add(priced ? "letzter Stand" : "Kurse nach der Anmeldung");
         }
         footer.show(list == null ? null : model.summary(), String.join(" · ", more), list == null ? null : IndexLists.origin(list));
     }
@@ -421,7 +425,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     /** Whether new prices and hints can change the order or what the search finds. */
     private boolean live() {
         QuoteColumn column = QuoteColumn.parse(layout.shown().sortColumn()).orElse(null);
-        return !words.isBlank() || column != null && (column.kind() != QuoteColumn.Kind.TEXT || column.supplied());
+        return !words.isBlank() || column != null && (column.kind() != QuoteColumn.Kind.TEXT || column.supplied() || column.personal());
     }
 
     @Override public void valuesChanged() {
@@ -431,13 +435,20 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (live() && resort.getStatus() != Animation.Status.RUNNING) resort.playFromStart();
     }
 
+    @Override public void noted() {
+        if (closed) return;
+        // Its column is there at once, while the row keeps its place until the mouse rests.
+        if (table != null) table.noted(model.rows());
+        valuesChanged();
+    }
+
     @Override public void trouble(String text) {
         if (!closed && text != null && !text.isBlank()) footer.notice(text);
     }
 
     private void resort() {
-        // Nobody should click on a value and hit the one that has just taken its place.
-        if (System.currentTimeMillis() - moved < CALM) resort.playFromStart();
+        // Nobody should click on a value and hit the one that has just taken its place, nor write below a row that leaves.
+        if (System.currentTimeMillis() - moved < CALM || notes.writing()) resort.playFromStart();
         else arrange();
     }
 
@@ -525,6 +536,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (event.getCode() == KeyCode.F && shortcut) bar.startSearching("");
         else if (!typing && ManyValuesDialog.pastes(event)) pasting.clipboard();
         else if (!typing && event.getCode() == KeyCode.C && shortcut && view != null) WatchPaste.copy(view.marked());
+        else if (plain && !typing && event.getCode() == KeyCode.F2 && view != null && view.marked().size() == 1) new Menus().note(view.marked().getFirst());
         else if (plain && adder.isVisible() && (event.getCode() == KeyCode.INSERT || event.getCode() == KeyCode.DOWN && belowAll())) adder.open(null);
         else return;
         event.consume();
@@ -572,13 +584,13 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
      * display text. On paper there is no box to ask, so the reasons to look at a value are written out at the end.
      */
     public CsvTable exportTable(boolean markedOnly) {
-        List<QuoteColumn> columns = layout.now().visibleColumns().stream().filter(column -> column != QuoteColumn.LINE)
-                .filter(column -> !column.supplied() || model.supplied().containsKey(column)).toList();
+        List<WatchRow> rows = markedOnly && view != null ? view.marked() : sections().stream().flatMap(section -> section.rows().stream()).toList();
+        List<QuoteColumn> columns = layout.now().visibleColumns(column -> rows.stream().anyMatch(row -> row.raw(column) != null)).stream()
+                .filter(column -> column != QuoteColumn.LINE).filter(column -> !column.supplied() || model.supplied().containsKey(column)).toList();
         boolean grouped = list != null && !list.groups().isEmpty();
         List<String> headers = new ArrayList<>();
         if (grouped) headers.add("Gruppe");
         columns.forEach(column -> headers.add(column.label()));
-        List<WatchRow> rows = markedOnly && view != null ? view.marked() : sections().stream().flatMap(section -> section.rows().stream()).toList();
         boolean hinted = rows.stream().anyMatch(row -> row.value().hint().isPresent());
         if (hinted) headers.add("Hinweis");
         List<List<String>> data = new ArrayList<>();
@@ -594,10 +606,13 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
     private static String text(Object raw) {
         if (raw instanceof NextDate next) return TableData.text(next.day());
+        // Without a price to hold it against, e.g. on another venue, it says which money it is.
+        if (raw instanceof WishWay way) return way.percent() == null ? way.wish().text() : TableData.text(way.wish().price());
         return TableData.text(raw);
     }
 
     @Override public void close() {
+        notes.close();
         layout.report();
         closed = true;
         resort.stop();
@@ -633,6 +648,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
         @Override public void order(WatchOrder order) {
             WatchWindow.this.order(order);
+        }
+
+        @Override public boolean known(WatchOrder order) {
+            return order.by() == null || model.rows().stream().anyMatch(row -> row.raw(order.by()) != null);
         }
 
         @Override public void view(View chosen) {
@@ -674,6 +693,12 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             InstrumentTransfer entry = WatchTransfers.of(row);
             workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, entry.instrument(), entry.listing()));
             workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        }
+
+        @Override public void note(WatchRow row) {
+            preview.hide();
+            view.see(row);
+            notes.open(row, view.place(row).orElse(view.node()), false);
         }
 
         @Override public void remove() {
@@ -820,6 +845,20 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             else stars.click(star, workspace, WatchTransfers.of(row));
         }
 
+        @Override public void note(WatchRow row, Node at, boolean price) {
+            preview.hide();
+            notes.open(row, at, price);
+        }
+
+        @Override public void alarm(WatchRow row) {
+            preview.hide();
+            notes.alarm(row);
+        }
+
+        @Override public boolean alarming() {
+            return desk.book().alarming();
+        }
+
         @Override public Optional<InstrumentLoad> taken(WatchRow row) {
             if (row.isHead()) return Optional.empty();
             preview.hide();
@@ -852,7 +891,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
 
         @Override public void hovered(WatchRow row, Node at) {
-            preview.rest(row, at);
+            // Nothing lies over what the user is writing.
+            if (notes.writing()) preview.hide();
+            else preview.rest(row, at);
         }
     }
 }

@@ -149,7 +149,7 @@ final class GlobeTools {
             }
         });
         try {
-            return result.get(15, TimeUnit.SECONDS);
+            return result.get(Stagehand.PATIENCE, TimeUnit.SECONDS);
         } catch (ExecutionException failure) {
             if (failure.getCause() instanceof RuntimeException said) throw said;
             throw new IllegalStateException(failure.getCause());

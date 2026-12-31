@@ -142,12 +142,12 @@
     "id": "produkte-vergleichen",
     "question": "Wie vergleiche ich mehrere Scheine?",
     "also": ["Optionsscheine nebeneinander", "welches Produkt ist besser", "Produktvergleich", "Zertifikate vergleichen", "alle Arten vergleichen"],
-    "window": "warrants",
-    "answer": "In der Liste stehen sie schon nebeneinander, alle für dieselbe Erwartung gerechnet. Klick auf den Ring hinter einem Schein, dann bleibt er im Auszahlungsbild, bis zu fünf nebeneinander, jeder in seiner Farbe.\nMit der Produktart „Alle Arten im Vergleich“ siehst du von jeder Sorte das beste Papier und ganz unten die Aktie selbst.",
+    "window": "product_comparison",
+    "answer": "Öffne den „Produktvergleich“. Zur Aktie, die du gerade ansiehst, stehen dort gleich drei Papiere verschiedener Art nebeneinander, alle für dieselbe Erwartung gerechnet. Mit dem Plus holst du weitere dazu, bis zu fünf.\nIn der Suche geht es auch untereinander: Die Produktart „Alle Arten im Vergleich“ zeigt von jeder Sorte das beste Papier und ganz unten die Aktie selbst.",
     "steps": [
-      {"say": "Hier stellst du auf alle Arten um.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Produktart"}}]},
-      {"say": "Vergleich zuerst diese Spalte und erst danach den Gewinn.", "do": [{"point": {"window": "warrants", "target": "Schlechter Fall"}}]},
-      {"say": "Und hier liegen die Papiere übereinander, dazu in Grau die Aktie selbst. Wer links weniger tief liegt, verliert weniger.", "do": [{"point": {"window": "warrants", "target": "Auszahlungsbild"}}]}
+      {"say": "Hier stehen sie nebeneinander. Vergleich zuerst diese Zeile und erst danach den Gewinn.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Schlechter Fall"}}]},
+      {"say": "Und hier liegen sie übereinander, dazu in Grau die Aktie selbst. Wer links weniger tief liegt, verliert weniger.", "do": [{"point": {"window": "product_comparison", "target": "Auszahlungsbild"}}]},
+      {"say": "Mit diesem Plus kommt noch ein Papier dazu.", "do": [{"point": {"window": "product_comparison", "target": "Produkt hinzufügen"}}]}
     ],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -177,13 +177,13 @@
   },
   {
     "id": "vergleich-fuellen",
-    "question": "Warum ist der Produktvergleich leer?",
-    "also": ["Produktvergleich füllen", "Szenarien rechnen", "Stresstest für Scheine", "Scheine übergeben", "Mit Handelsplan vergleichen"],
+    "question": "Wie bringe ich einen bestimmten Schein in den Produktvergleich?",
+    "also": ["Produktvergleich füllen", "Scheine übergeben", "eigene Auswahl vergleichen", "Schein aus dem Vergleich nehmen", "Vorschlag im Vergleich"],
     "window": "product_comparison",
-    "answer": "Er rechnet nur mit Scheinen, die du ihm gibst. Klick in der Suche auf den Trichter „Alle Kriterien“ und such dort bei der Bank.\nKlick dann mit der rechten Maustaste in die Treffer und wähl „Mit Handelsplan vergleichen“. Der Vergleich rechnet auch vor, was ein Rücksetzer unterwegs kostet.",
+    "answer": "Klick in der Suche auf den Ring hinter dem Schein, dann steht er auch im Vergleich. In den Treffern der Bank geht es mit der rechten Maustaste und „Vergleichen“.\nWas dir nicht gefällt, nimmst du mit dem kleinen Kreuz wieder heraus. Ab da ist es deine Auswahl, und das Programm legt nichts mehr von sich aus dazu.",
     "steps": [
-      {"say": "Hinter diesem Trichter stehen alle Kriterien der Bank.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Alle Kriterien"}}]},
-      {"say": "Danach steht hier, was im schlechtesten Fall passiert.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Schlechtester Fall"}}]}
+      {"say": "Hinter jedem Schein ist so ein Ring. Ein Klick, und der Schein bleibt im Bild und steht auch im Vergleich.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Zeile 1 > Produkt"}}]},
+      {"say": "Hier suchst du dir noch einen aus. Zu jedem steht dabei, was er am Ziel bringt.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Produkt hinzufügen"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },
@@ -401,7 +401,7 @@
     "question": "Welche Aktien zeigen gerade ein gutes Signal?",
     "also": ["Aktien mit Kaufsignal", "Aktien mit einem Muster suchen", "wo ist gerade ein Hammer", "Signal in vielen Aktien suchen"],
     "window": "hit_rates",
-    "answer": "Klick im Fenster „Trefferquoten“ auf ein Signal. Daneben stehen die Aktien, die es in den letzten Handelstagen gezeigt haben, und wie es seitdem weiterging.\nEin Klick auf eine Aktie zeigt sie in deinen anderen Fenstern, ein Doppelklick öffnet ihren Chart.",
+    "answer": "Klick im Fenster „Trefferquoten“ auf ein Signal. Daneben stehen die Aktien, die es in den letzten Handelstagen gezeigt haben, und wie es seitdem weiterging.\nEin Doppelklick auf eine Aktie zeigt sie in deinen anderen Fenstern, auch im Chart.",
     "steps": [
       {"say": "In dieser Spalte steht, wie viele Aktien ein Signal gerade zeigen.", "do": [{"open": {"window": "hit_rates"}}, {"point": {"window": "hit_rates", "target": "Gerade bei"}}]},
       {"say": "Und hier stehen sie mit Namen, zu dem Signal, das du angeklickt hast.", "do": [{"point": {"window": "hit_rates", "target": "Signal am"}}]}
@@ -457,7 +457,7 @@
     "question": "Wie sicher ist so ein Ergebnis?",
     "also": ["wie viele Fälle", "Zufall oder nicht", "Trefferquote glauben", "Statistik verstehen"],
     "window": "lab",
-    "answer": "Schau zuerst auf die Zahl der Fälle. Unter zwanzig sagt sie fast nichts, ab hundert wird es interessant.\nVergleich danach immer mit einem beliebigen Tag. Steigt die Aktie sowieso in sechs von zehn Fällen, ist eine Quote von sechzig Prozent nichts Besonderes.",
+    "answer": "Schau zuerst auf die Zahl der Fälle. Unter zwanzig sagt sie fast nichts, ab hundert wird es interessant.\nVergleich danach immer mit einem beliebigen Tag. Steigt die Aktie sowieso in sechs von zehn Fällen, ist eine Quote von sechzig Prozent nichts Besonderes.\nVerstehst du etwas nicht, klick es mit rechts an und wähl „Berater fragen“.",
     "steps": [
       {"say": "Hier wählst du die Rechnung. Such darin nach zwei Zahlen: Wie viele Fälle, und wie oft geht es sonst gut?", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Auswertung"}}]}
     ],
@@ -468,7 +468,7 @@
     "question": "Wie ändere ich eine Rechnung im Forschungslabor?",
     "also": ["Skript bearbeiten", "Python benutzen", "anderer Zeitraum", "selbst rechnen"],
     "window": "lab",
-    "answer": "Du musst nichts programmieren. Sag dem Berater, was anders sein soll: „Nimm zehn Jahre und nur den DAX.“\nWer Python kann, ändert das Skript direkt im Fenster und lässt es neu rechnen.",
+    "answer": "Du musst nichts programmieren. Klick das Ergebnis mit rechts an, wähl „Berater fragen“ und sag, was anders sein soll: „Nimm zehn Jahre und nur den DAX.“\nWer Python kann, ändert das Skript direkt im Fenster und lässt es neu rechnen.",
     "steps": [
       {"say": "Dieser Schalter zeigt dir das Skript. Jede Rechnung bleibt liegen, du kannst also später weitermachen.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Skript zeigen und ändern"}}]}
     ],

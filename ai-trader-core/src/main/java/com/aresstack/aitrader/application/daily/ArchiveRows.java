@@ -80,12 +80,13 @@ public final class ArchiveRows {
     /** What today still lacks: the report that fits the moment, and above it the one that comes next. */
     private static List<Row> ahead(List<DailyReport> reports, LocalDateTime now, DailySettings settings, DailySchedule schedule) {
         LocalDate today = now.toLocalDate();
-        DailyKind fitting = DailyKind.at(today, now.toLocalTime());
+        DailyKind fitting = schedule.fitting(now.atZone(schedule.zone()).toInstant());
         List<Row> rows = new ArrayList<>();
         Stream.of(DailyKind.values()).filter(kind -> kind != DailyKind.WEEK && kind.from().isAfter(now.toLocalTime()) && schedule.belongsTo(kind, today))
                 .min(Comparator.comparing(DailyKind::from)).ifPresent(kind -> rows.add(next(kind, today, settings, schedule)));
         boolean there = reports.stream().anyMatch(report -> report.kind() == fitting && report.day().equals(today));
-        if (!there && schedule.belongsTo(fitting, today)) rows.add(new Ahead(fitting, true, "jetzt", "Noch nicht geschrieben. Ein Klick schreibt ihn aus den Daten, kostenlos."));
+        // On Sunday the report of Saturday still fits.
+        if (!there && (fitting != DailyKind.WEEK || schedule.belongsTo(fitting, today))) rows.add(new Ahead(fitting, true, "jetzt", "Noch nicht geschrieben. Ein Klick schreibt ihn aus den Daten, kostenlos."));
         return rows;
     }
 

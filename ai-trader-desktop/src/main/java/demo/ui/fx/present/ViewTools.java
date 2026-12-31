@@ -68,7 +68,7 @@ public final class ViewTools {
                         arguments -> DeskToolResult.text(tools.arrange(text(arguments, "panel"), text(arguments, "action")))))
                 .register(new DeskTool("view_read",
                         "What a window shows right now: its settings with their choices, its buttons and menus, its "
-                                + "tables row by row, and what it paints, e.g. the patterns recognised in a chart with "
+                                + "tables and cards row by row, and what it paints, e.g. the patterns recognised in a chart with "
                                 + "their ids. Read before you talk about a window, so you say what the user sees. "
                                 + "The panel programm is the main window itself: menu, search, side bars, status bar. The panel "
                                 + "einstellungen is the program's settings, open or not: what can be set, where, and what it stands on; "
@@ -102,7 +102,7 @@ public final class ViewTools {
                         "Point at something in a window, as in a presentation: the window comes to the front and a "
                                 + "frame is drawn around the thing, which is scrolled into view. The target is the id of a "
                                 + "painted item (e.g. a chart pattern from view_read; the chart then draws its lines), the "
-                                + "number of a table row, words a row contains, or the name of a setting, button, tab or "
+                                + "number of a table row or card, words it contains, or the name of a setting, button, tab or "
                                 + "column. Zeile 2 > Kurs is one cell. A menu is opened with the entry marked: Optionen > "
                                 + "Anheften, or Zeile 2 > Rechtsklick > entry for the menu of a row. The answer also says what the program "
                                 + "explains about the thing. The frame goes when you point at something else or the user "

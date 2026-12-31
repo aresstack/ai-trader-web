@@ -40,9 +40,10 @@ class OneWordPerThingTest {
             Word.of("\\bRückrechnung(en)?\\b", "Rücktest"),
             Word.of("\\bGebührentarif\\w*|\\bTarifgebühr\\w*|\\bPreisverzeichnis\\w*|\\blaut Tarif\\b", "Preisliste"),
             Word.of("(?<![-\\w])Stops?(?![-\\w])", "Stopp"),
+            Word.of("^Verbinden$|\\b[Mm]it (comdirect|dem Broker) verb[iu]nden\\b|\\bnach dem Verbinden\\b", "Anmelden"),
             Word.of("\\bTrailing Stop\\b|\\bTrailing-Stopp|\\bStopp-(Limit|Order)\\b", "Trailing-Stop, Stop-Limit, Stop-Order"));
     /** Most texts hold none of them; this finds out fast. */
-    private static final Pattern WORTH_A_LOOK = Pattern.compile("Instrument|Spread|Break|Panel|Finder|Informer|Rückrechnung|Tarif|tarif|Preisverzeichnis|Stop");
+    private static final Pattern WORTH_A_LOOK = Pattern.compile("Instrument|Spread|Break|Panel|Finder|Informer|Rückrechnung|Tarif|tarif|Preisverzeichnis|Stop|Verbinden|verb[iu]nden");
 
     /**
      * Where a word stands for something else, or where the user may type it: every file with the texts it may hold. A
@@ -55,6 +56,7 @@ class OneWordPerThingTest {
             Map.entry("Calculators.java", Set.of("Gewinnschwelle Gebühren Kosten Break-even")),
             // The name of the title of a window from before, for models and lessons that still use it.
             Map.entry("Setting.java", Set.of("Instrument")),
+            Map.entry("DeskEntries.java", Set.of("Verbinden")),
             // The kind of an order, as every bank calls it.
             Map.entry("OrderReviewText.java", Set.of("Stop")),
             Map.entry("TradeMarkerText.java", Set.of("Stop")),

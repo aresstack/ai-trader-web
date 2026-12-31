@@ -102,13 +102,14 @@ final class MarketDepthPanel implements WorkspacePanel {
     private final VenueWords alone = new VenueWords("depth");
     private final Label lost = new Label(), bookless = new Label();
     private final UnderlyingLink underlying;
+    private final IndexProducts products;
     private final EmptyState empty = new EmptyState(Icons.LAYERS, "Noch kein Wert gewählt.");
     private final OrderQuestion question;
     private final Label answer = new Label();
     private final QuestionLine below;
     private final Label status = new Label();
     private final CheckMenuItem sums = extra("Summe bis zum Preis anzeigen", (values, on) -> values.withDepthSums(on)),
-            orders = extra("Zahl der Aufträge anzeigen", (values, on) -> values.withDepthOrders(on)),
+            orders = extra("Zahl der Orders anzeigen", (values, on) -> values.withDepthOrders(on)),
             times = extra("Uhrzeit anzeigen", (values, on) -> values.withDepthTimes(on));
     private final VenueChoice venueChoice;
     private final CalmPicture screen = new CalmPicture(this::render);
@@ -160,6 +161,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         alone.add(lost);
         alone.add(bookless);
         underlying = new UnderlyingLink(workspace, PanelKind.DEPTH, "Orderbuch");
+        products = new IndexProducts(context, workspace);
         alone.getChildren().add(underlying);
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
@@ -286,7 +288,8 @@ final class MarketDepthPanel implements WorkspacePanel {
         if (instrument == null) {
             empty.show(Icons.LAYERS, "Noch kein Wert gewählt.");
         } else if (instrument.isIndex()) {
-            empty.show(Icons.LAYERS, "Ein Index hat kein Orderbuch.").reason("Einen Index kann man nicht kaufen, nur Produkte darauf.");
+            empty.show(Icons.LAYERS, "Ein Index hat kein Orderbuch.").reason("Einen Index kann man nicht kaufen, nur Produkte darauf.")
+                    .action(products.name(), () -> products.open(instrument, listing));
         } else if (Offline.is(context.connection())) {
             Offline.show(empty, context.connection(), "Das Orderbuch");
             trouble = context.connection().state() == ConnectionController.State.CONNECTING ? "Verbindung wird aufgebaut" : "Nicht verbunden";
@@ -358,7 +361,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         if (book) renderBook();
         else if (single) renderQuote();
         else if (picture == null && !stale && following && trouble.isEmpty()) {
-            empty.show(Icons.LAYERS, noBook ? "Für diesen Handelsplatz gibt es kein Orderbuch." : "Im Moment liegen hier keine Aufträge.");
+            empty.show(Icons.LAYERS, noBook ? "Für diesen Handelsplatz gibt es kein Orderbuch." : "Im Moment liegen hier keine Orders.");
         }
         say(there ? state() : "");
     }
@@ -382,7 +385,7 @@ final class MarketDepthPanel implements WorkspacePanel {
 
     private String hint(Step step, Side side) {
         String upTo = DepthText.upTo(step, currency());
-        return step.price().isEmpty() ? "Aufträge ohne Preisgrenze. Sie kommen als Erste dran.\n" + upTo
+        return step.price().isEmpty() ? "Orders ohne Preisgrenze. Sie kommen als Erste dran.\n" + upTo
                 : "Klick: " + (side == Side.BUY ? "Kauf" : "Verkauf") + " mit Limit " + VenueText.each(step.price().get(), currency()) + " vorbereiten\n" + upTo;
     }
 
@@ -400,7 +403,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         band.show(listing, quote.bid(), quote.ask());
         balance.clear();
         alone.show(said);
-        bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Aufträge." : DepthText.bookless(said.direct(), about.product(), listing.venue()));
+        bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Orders." : DepthText.bookless(said.direct(), about.product(), listing.venue()));
         bookless.setTooltip(new Tooltip(said.direct() ? "Du handelst hier direkt mit " + (about.product() ? "dem Emittenten" : listing.venue()) + ", nicht mit anderen Anlegern."
                 : "Dein Broker liefert es hier nicht. Oft hilft ein anderer Handelsplatz oben im Fenster."));
         Side side = question.side();
