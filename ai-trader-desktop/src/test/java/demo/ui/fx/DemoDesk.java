@@ -29,6 +29,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -267,7 +268,12 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     public static void await(String what, Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 30_000;
+        await(what, Duration.ofSeconds(30), condition);
+    }
+
+    /** For what the program works out in the background for a while; beside other tests that takes several times as long. */
+    public static void await(String what, Duration patience, Callable<Boolean> condition) throws Exception {
+        long deadline = System.currentTimeMillis() + patience.toMillis();
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("not in time: " + what);
             Thread.sleep(50);
