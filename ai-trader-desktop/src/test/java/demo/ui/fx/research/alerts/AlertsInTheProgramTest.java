@@ -2,6 +2,7 @@ package demo.ui.fx.research.alerts;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.alerts.AlertView;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
@@ -9,11 +10,16 @@ import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.conditions.EntryCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.ListCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NearOrderCondition;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
+import demo.ui.fx.UiPreview;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.theme.ThemeManager;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -87,6 +93,88 @@ class AlertsInTheProgramTest {
         await("the chart of that security is in front", () -> Stagehand.get().window(PanelKind.CHART.id())
                 .map(id -> Stagehand.get().read(id, 1, 1, "").contains(other.name())).orElse(false));
         assertFalse(unread());
+    }
+
+    /** Whoever keeps shares wants to hear of any of them, without an alarm for each. */
+    @Test void oneAlarmWatchesAWholeListAndTellsOfAllOfThemOnOneCard() throws Exception {
+        start("2026-03-02T11:30:00Z");
+        Instrument energy = program.instrument("DEMO-D"), bank = program.instrument("DEMO-E");
+        AlertActions actions = program.services().find(AlertActions.class).orElseThrow();
+        onFx(() -> {
+            actions.open(program.stage().getScene().getRoot(), 500, 250, energy, null, null);
+            return null;
+        });
+        await("the strip is there", () -> onFx(() -> actions.showing() != null));
+        AlertInput strip = onFx(actions::showing);
+        String each = "Jeder in „Demo-Werte“";
+        MenuButton subject = onFx(() -> (MenuButton) strip.lookup("#alert-subject"));
+        await("the lists are offered", () -> onFx(() -> {
+            subject.show();
+            boolean there = subject.getItems().stream().anyMatch(item -> each.equals(item.getText()));
+            subject.hide();
+            return there;
+        }));
+        onFx(() -> {
+            subject.show();
+            return null;
+        });
+        shot("alerts-list-choice.png");
+        onFx(() -> {
+            subject.getItems().stream().filter(item -> each.equals(item.getText())).findFirst().orElseThrow().fire();
+            subject.hide();
+            return null;
+        });
+        assertEquals(each, onFx(subject::getText));
+        // No price fits several shares, so it is how much one of them falls today.
+        assertEquals("Veränderung", onFx(() -> ((MenuButton) strip.lookup("#alert-kind")).getText()));
+        String reach = onFx(() -> ((Label) strip.lookup("#alert-hint")).getText());
+        assertTrue(reach.startsWith("Gilt für ") && reach.endsWith(" Werte"), reach);
+        shot("alerts-list-strip.png");
+        onFx(() -> {
+            ((Button) strip.lookup("#alert-set")).fire();
+            return null;
+        });
+        await("it is set", () -> desk().all().stream().anyMatch(alert -> alert.condition() instanceof ListCondition));
+        Alert whole = desk().all().stream().filter(alert -> alert.condition() instanceof ListCondition).findFirst().orElseThrow();
+        assertEquals(each, whole.name());
+        assertTrue(whole.repeating(), "each of them, and also tomorrow");
+        cards.saying(each);
+        await("all of them are watched", () -> desk().view(whole.id()).filter(view -> !view.beginning() && view.parts().size() > 5).isPresent());
+
+        fall(energy, "0.94");
+        String first = cards.saying(energy.name() + " heute −6");
+        assertTrue(first.contains("Aus „Demo-Werte“"), first);
+        fall(bank, "0.93");
+        String both = cards.saying("2 Alarme aus „Demo-Werte“");
+        assertTrue(both.contains(energy.name() + " −6") && both.contains(bank.name() + " −7"), both);
+        assertFalse(cards.any(energy.name() + " heute −6"), "it stands on the common card now: " + cards.all());
+        cards.shot("alerts-list-card.png");
+        onFx(() -> {
+            ThemeManager.get().preview(Theme.DARK);
+            return null;
+        });
+        cards.shot("alerts-list-card-dark.png");
+
+        // A click on one of the lines is about that one only.
+        cards.follow(bank.name());
+        await("its chart is in front", () -> Stagehand.get().window(PanelKind.CHART.id())
+                .map(id -> Stagehand.get().read(id, 1, 1, "").contains(bank.name())).orElse(false));
+        await("it is done with", () -> desk().unseen().stream().map(alert -> alert.instrument().id()).toList().equals(List.of(energy.id())));
+        await("the other one is still there", () -> !cards.any("2 Alarme") && cards.any(energy.name() + " −6"));
+        assertEquals(AlertView.State.ARMED, desk().view(whole.id()).orElseThrow().state(), "and the list goes on being watched");
+    }
+
+    private void fall(Instrument instrument, String part) {
+        program.price(instrument, program.price(instrument).multiply(new BigDecimal(part)).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+    }
+
+    /** With the strip and its menus, which are windows of their own. */
+    private static void shot(String name) throws Exception {
+        Thread.sleep(350);
+        onFx(() -> {
+            UiPreview.screen(name);
+            return null;
+        });
     }
 
     @Test void anExecutedOrderIsToldWithoutHavingToAskForIt() throws Exception {

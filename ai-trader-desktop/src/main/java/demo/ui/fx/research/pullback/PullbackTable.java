@@ -10,7 +10,11 @@ import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
-import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.animation.PauseTransition;
+import javafx.beans.InvalidationListener;
+import javafx.beans.WeakInvalidationListener;
+import javafx.beans.value.ObservableValueBase;
+import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
@@ -19,17 +23,24 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableColumn.CellDataFeatures;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.util.Duration;
 
 import java.text.Collator;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -53,7 +64,37 @@ final class PullbackTable {
         ContextMenu menu(Pullback row);
     }
 
-    private final TableView<Pullback> table = new TableView<>();
+    /**
+     * The line of one share. It stays the same for as long as the share is listed, and its cells follow what it says: a
+     * table that is handed another object for a row builds all its rows anew, which takes long enough to be felt.
+     */
+    static final class Line extends ObservableValueBase<Pullback> {
+        private Pullback now;
+
+        private Line(Pullback now) {
+            this.now = now;
+        }
+
+        @Override public Pullback getValue() {
+            return now;
+        }
+
+        /** Returns whether that says anything new. */
+        private boolean show(Pullback next) {
+            if (next.equals(now)) return false;
+            now = next;
+            fireValueChangedEvent();
+            return true;
+        }
+
+        private void reword() {
+            fireValueChangedEvent();
+        }
+    }
+
+    private final TableView<Line> table = new TableView<>();
+    /** Runs out once the rows have said the same for a moment. */
+    private final PauseTransition settled = new PauseTransition(Duration.millis(400));
     private final TableColumns columns;
     private final ReasonWords words;
     private final Acts acts;
@@ -64,15 +105,15 @@ final class PullbackTable {
         table.setId("pullback-table");
         table.getStyleClass().add("pullback-table");
         table.setFixedCellSize(ROW);
-        TableColumn<Pullback, Pullback> name = column("Name", Comparator.comparing((Pullback row) -> row.stock().name(), Collator.getInstance(Locale.GERMAN)), NameCell::new);
-        TableColumn<Pullback, Pullback> price = column("Kurs", Comparator.comparingDouble(row -> row.drop().price()), PriceCell::new);
+        TableColumn<Line, Pullback> name = column("Name", Comparator.comparing((Pullback row) -> row.stock().name(), Collator.getInstance(Locale.GERMAN)), NameCell::new);
+        TableColumn<Line, Pullback> price = column("Kurs", Comparator.comparingDouble(row -> row.drop().price()), PriceCell::new);
         // The largest fall first with the first click.
-        TableColumn<Pullback, Pullback> drop = column("Rückgang", Comparator.comparingDouble(row -> row.drop().percent()), DropCell::new);
-        TableColumn<Pullback, Pullback> course = column("Verlauf", null, CourseCell::new);
-        TableColumn<Pullback, Pullback> reason = column("Grund", Comparator.comparing((Pullback row) -> !ReasonWords.told(row)).thenComparing(words::brief), ReasonCell::new);
-        TableColumn<Pullback, Pullback> alone = column("Allein?", Comparator.comparing((Pullback row) -> row.company().isEmpty()).thenComparing(Pullback::company), AloneCell::new);
-        TableColumn<Pullback, Pullback> after = column("Nach " + AFTER + " Tagen", Comparator.comparingDouble((Pullback row) -> -higher(row)), AfterCell::new);
-        TableColumn<Pullback, Pullback> verdict = column("Einschätzung",
+        TableColumn<Line, Pullback> drop = column("Rückgang", Comparator.comparingDouble(row -> row.drop().percent()), DropCell::new);
+        TableColumn<Line, Pullback> course = column("Verlauf", null, CourseCell::new);
+        TableColumn<Line, Pullback> reason = column("Grund", Comparator.comparing((Pullback row) -> !ReasonWords.told(row)).thenComparing(words::brief), ReasonCell::new);
+        TableColumn<Line, Pullback> alone = column("Allein?", Comparator.comparing((Pullback row) -> row.company().isEmpty()).thenComparing(Pullback::company), AloneCell::new);
+        TableColumn<Line, Pullback> after = column("Nach " + AFTER + " Tagen", Comparator.comparingDouble((Pullback row) -> -higher(row)), AfterCell::new);
+        TableColumn<Line, Pullback> verdict = column("Einschätzung",
                 Comparator.comparingInt((Pullback row) -> row.verdict() == null ? Integer.MAX_VALUE : row.verdict().stance().ordinal()), VerdictCell::new);
         course.setPrefWidth(COURSE);
         columns = TableColumns.of(table, "pullbacks").always(name, drop, price).fills(name, NAME).fills(reason, REASON).optional(verdict, after, course, alone).numbers(price, drop, after)
@@ -85,17 +126,17 @@ final class PullbackTable {
         PullbackUi.measureAgain(table);
         table.setRowFactory(view -> new Row());
         table.setOnKeyPressed(event -> {
-            Pullback row = table.getSelectionModel().getSelectedItem();
+            Line row = table.getSelectionModel().getSelectedItem();
             if (row == null || event.getCode() != KeyCode.DELETE) return;
-            acts.dismiss(row);
+            acts.dismiss(row.getValue());
             event.consume();
         });
-        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(row -> PullbackActions.transfer(row.stock())));
+        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(row -> PullbackActions.transfer(row.getValue().stock())));
     }
 
-    private TableColumn<Pullback, Pullback> column(String title, Comparator<Pullback> order, java.util.function.Supplier<TableCell<Pullback, Pullback>> cell) {
-        TableColumn<Pullback, Pullback> column = new TableColumn<>(title);
-        column.setCellValueFactory(data -> new ReadOnlyObjectWrapper<>(data.getValue()));
+    private TableColumn<Line, Pullback> column(String title, Comparator<Pullback> order, java.util.function.Supplier<TableCell<Line, Pullback>> cell) {
+        TableColumn<Line, Pullback> column = new TableColumn<>(title);
+        column.setCellValueFactory(CellDataFeatures::getValue);
         column.setCellFactory(ignored -> cell.get());
         column.setSortable(order != null);
         if (order != null) column.setComparator(order);
@@ -103,8 +144,13 @@ final class PullbackTable {
         return column;
     }
 
-    TableView<Pullback> view() {
+    TableView<Line> view() {
         return table;
+    }
+
+    /** The falls as they stand there, from top to bottom. */
+    List<Pullback> rows() {
+        return table.getItems().stream().map(Line::getValue).toList();
     }
 
     TableColumns columns() {
@@ -117,32 +163,50 @@ final class PullbackTable {
      * @param hold whether the rows keep their order, because the user points at them
      */
     void show(List<Pullback> next, boolean hold) {
-        ObservableList<Pullback> present = table.getItems();
-        List<Pullback> rows = hold ? PullbackRows.held(present, next) : table.getComparator() == null ? next : next.stream().sorted(table.getComparator()).toList();
-        if (sameStocks(present, rows)) {
-            for (int i = 0; i < rows.size(); i++) if (!rows.get(i).equals(present.get(i))) present.set(i, rows.get(i));
-        } else {
-            present.setAll(rows);
+        Map<String, Line> known = new HashMap<>();
+        for (Line line : table.getItems()) known.put(line.getValue().isin(), line);
+        List<Line> lines = new ArrayList<>();
+        boolean news = false;
+        for (Pullback row : hold ? PullbackRows.held(rows(), next) : next) {
+            Line line = known.remove(row.isin());
+            if (line == null) line = new Line(row);
+            else news |= line.show(row);
+            lines.add(line);
         }
+        if (!hold && table.getComparator() != null) lines.sort(table.getComparator());
+        if (!table.getItems().equals(lines)) {
+            arrange(lines);
+            news = true;
+        }
+        if (news) settled.playFromStart();
         columns.refresh();
     }
 
-    private static boolean sameStocks(List<Pullback> one, List<Pullback> other) {
-        if (one.size() != other.size()) return false;
-        for (int i = 0; i < one.size(); i++) if (!one.get(i).isin().equals(other.get(i).isin())) return false;
-        return true;
+    /** Lines leave, come and move, but none is replaced by another: that is what makes a table build all of them anew. */
+    private void arrange(List<Line> lines) {
+        ObservableList<Line> present = table.getItems();
+        present.removeAll(without(present, lines));
+        present.addAll(without(lines, present));
+        Map<Line, Integer> places = new IdentityHashMap<>();
+        for (Line line : lines) places.put(line, places.size());
+        if (!present.equals(lines)) FXCollections.sort(present, Comparator.comparing(places::get));
+    }
+
+    private static List<Line> without(List<Line> lines, List<Line> others) {
+        HashSet<Line> left = new HashSet<>(others);
+        return lines.stream().filter(line -> !left.contains(line)).toList();
     }
 
     /** The rows on screen from top to bottom. */
     List<Pullback> visible() {
         if (!(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) || flow.getFirstVisibleCell() == null || flow.getLastVisibleCell() == null) return List.of();
         int from = Math.max(0, flow.getFirstVisibleCell().getIndex()), to = Math.min(table.getItems().size(), flow.getLastVisibleCell().getIndex() + 1);
-        return from >= to ? List.of() : List.copyOf(table.getItems().subList(from, to));
+        return from >= to ? List.of() : rows().subList(from, to);
     }
 
     /** Other words for the same rows, e.g. a headline that is known in German now. */
     void reword() {
-        table.refresh();
+        table.getItems().forEach(Line::reword);
     }
 
     private static double higher(Pullback row) {
@@ -156,7 +220,7 @@ final class PullbackTable {
     // ---- cells
 
     /** A cell that draws its row with a node of its own. */
-    private static class NodeCell<N extends Node> extends TableCell<Pullback, Pullback> {
+    private static class NodeCell<N extends Node> extends TableCell<Line, Pullback> {
         final N node;
         private final BiConsumer<N, Pullback> fill;
 
@@ -315,34 +379,43 @@ final class PullbackTable {
         }
     }
 
-    private final class Row extends TableRow<Pullback> {
+    private final class Row extends TableRow<Line> {
+        private final InvalidationListener follow = changed -> look();
+        /** A line outlives the rows that showed it. */
+        private final WeakInvalidationListener following = new WeakInvalidationListener(follow);
         private ContextMenu menu;
 
         Row() {
+            itemProperty().addListener((observable, before, now) -> {
+                if (before != null) before.removeListener(following);
+                if (now != null) now.addListener(following);
+            });
             setOnContextMenuRequested(event -> {
                 if (getItem() == null) return;
                 if (menu != null) menu.hide();
-                menu = acts.menu(getItem());
+                menu = acts.menu(getItem().getValue());
                 menu.show(this, event.getScreenX(), event.getScreenY());
                 event.consume();
             });
         }
 
-        @Override protected void updateItem(Pullback row, boolean empty) {
-            super.updateItem(row, empty);
-            boolean filled = !empty && row != null;
-            pseudoClassStateChanged(UNSEEN, filled && row.mark() == null);
-            pseudoClassStateChanged(DISMISSED, filled && row.dismissed());
+        @Override protected void updateItem(Line line, boolean empty) {
+            super.updateItem(line, empty);
+            look();
+        }
+
+        private void look() {
+            Pullback row = isEmpty() || getItem() == null ? null : getItem().getValue();
+            pseudoClassStateChanged(UNSEEN, row != null && row.mark() == null);
+            pseudoClassStateChanged(DISMISSED, row != null && row.dismissed());
         }
     }
 
     /** Calls with the rows on screen once the user has scrolled or other rows came. */
     void onVisible(Consumer<List<Pullback>> listener) {
-        javafx.animation.PauseTransition soon = new javafx.animation.PauseTransition(javafx.util.Duration.millis(400));
-        soon.setOnFinished(event -> listener.accept(visible()));
-        table.getItems().addListener((javafx.collections.ListChangeListener<Pullback>) change -> soon.playFromStart());
-        table.heightProperty().addListener(observable -> soon.playFromStart());
-        table.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, event -> soon.playFromStart());
-        table.getSelectionModel().selectedIndexProperty().addListener(observable -> soon.playFromStart());
+        settled.setOnFinished(event -> listener.accept(visible()));
+        table.heightProperty().addListener(observable -> settled.playFromStart());
+        table.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, event -> settled.playFromStart());
+        table.getSelectionModel().selectedIndexProperty().addListener(observable -> settled.playFromStart());
     }
 }

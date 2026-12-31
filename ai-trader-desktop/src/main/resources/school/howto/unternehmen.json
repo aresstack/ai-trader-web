@@ -179,6 +179,17 @@
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
   {
+    "id": "letztes-quartal",
+    "question": "Wie lief das letzte Quartal einer Firma?",
+    "also": ["neue Quartalszahlen ansehen", "letzte zwölf Monate", "Quartale vergleichen", "Zahlen seit dem letzten Jahr", "Gewinn im Quartal"],
+    "window": "company",
+    "answer": "Öffne „Unternehmen“ und dort „Bilanz“. Oben steht, wie sich Umsatz und Gewinn im letzten Quartal gegenüber demselben im Vorjahr verändert haben. Rechts daneben wechselst du von Jahren auf Quartale.\nDas geht bei Firmen aus den USA. Von den meisten anderen kennt das Programm nur ganze Jahre.",
+    "steps": [
+      {"say": "Hier wechselst du von Jahren auf Quartale. Vergleich ein Quartal immer mit demselben im Vorjahr, nicht mit dem davor.", "do": [{"open": {"window": "company", "instrument": "us-aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Jahre oder Quartale"}}]}
+    ],
+    "lesson": "unternehmen/quartalsbericht"
+  },
+  {
     "id": "kgv-finden",
     "question": "Wo finde ich das KGV?",
     "also": ["ist die Aktie teuer", "Bewertung der Aktie", "Kurs-Gewinn-Verhältnis", "günstig oder teuer"],

@@ -29,6 +29,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
+import javafx.stage.Popup;
 import javafx.stage.Window;
 
 import java.util.ArrayList;
@@ -70,7 +71,7 @@ public final class Stagehand {
     /** Windows that are shown and read but not operated. */
     private static final Set<PanelKind> SHOWN_ONLY = Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
     /** Windows without a chain in the title that nevertheless are about the security one hands them. */
-    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.EVALUATION, PanelKind.PULLBACKS);
+    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.PULLBACKS);
     /** So long a button is framed before it is pressed, in milliseconds. */
     private static final long PRESS_AFTER = 500;
     /** So long after a change a window may begin with what follows from it: many wait until nothing more is typed, in milliseconds. */
@@ -79,6 +80,10 @@ public final class Stagehand {
     public static final int PATIENCE = 40;
     /** So long at most a window may take to fetch what it shows before somebody works with it, in milliseconds. */
     static final long FETCHED = 6000;
+    /** So long one letter takes when an advisor types where the user watches, in milliseconds. */
+    private static final long LETTER = 90;
+    /** So long at most the hits for what was typed may take to come, in milliseconds. */
+    private static final long HITS = 4000;
     private static volatile Stagehand current;
 
     private final DeskToolbox toolbox;
@@ -404,7 +409,7 @@ public final class Stagehand {
 
     /** @param rest whether to wait until the window has worked the value in; without it only what stands there at once is known */
     String set(String window, String setting, String value, boolean rest) {
-        if (program(window)) return onFx(() -> lookAtProgram().set(setting, value));
+        if (program(window)) return rest ? type(setting, value.strip()) : onFx(() -> lookAtProgram().set(setting, value));
         String id = panelId(window);
         if (Setting.instrument(setting) && instrumentBound(id)) return showIn(id, value.strip());
         String before = onFx(() -> {
@@ -417,6 +422,20 @@ public final class Stagehand {
             settle(id);
         }
         return onFx(() -> look(id).became(setting, value, before, said));
+    }
+
+    /** The main window has nothing to write into but its search. Whoever watches sees the letters come one by one, and then the hits. */
+    private String type(String setting, String text) {
+        Setting field = onFx(() -> lookAtProgram().reader().setting(setting).filter(found -> found.kind().equals("text")).orElse(null));
+        boolean there = field == null || text.isEmpty() || onFx(() -> field.value().equals(text) && hitsOpen());
+        for (int typed = 0; !there && typed < text.length(); typed++) {
+            String part = text.substring(0, typed);
+            onFx(() -> field.set(part));
+            pause(LETTER);
+        }
+        String said = onFx(() -> lookAtProgram().set(setting, text));
+        for (long waited = 0; !there && waited < HITS && !onFx(Stagehand::hitsOpen); waited += 100) pause(100);
+        return said;
     }
 
     private boolean instrumentBound(String id) {
@@ -909,6 +928,16 @@ public final class Stagehand {
     /** The scene a window lies in: its own for one beside the desk while it is open, the main window's for all others. */
     Scene scene(String window) {
         return guided(window).map(GuidedWindow::scene).orElseGet(this::scene);
+    }
+
+    private static boolean hitsOpen() {
+        return Window.getWindows().stream().anyMatch(Stagehand::hits);
+    }
+
+    /** Whether this is the open list of hits below a search field. On the JavaFX thread. */
+    static boolean hits(Window window) {
+        return window instanceof Popup popup && popup.isShowing()
+                && popup.getContent().stream().anyMatch(part -> part.getStyleClass().contains("search-popup"));
     }
 
     /** Whether a menu is open right now, e.g. because the last thing pointed at is in it. */

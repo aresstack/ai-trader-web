@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.strategy.SellRules;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -56,22 +57,44 @@ public final class TradingWorkbench {
         }
     }
 
-    /** @param desk where the user made the wish: every perspective has a trade plan of its own */
-    record Asked(FxWorkspace desk, PlanRequest request) {
+    /**
+     * A wish and where it was made: every perspective has windows of its own, and those of the others are still there.
+     *
+     * @param desk the perspective whose window is meant
+     */
+    record Asked<R>(FxWorkspace desk, R request) {
     }
 
-    private final ObjectProperty<Asked> asked = new SimpleObjectProperty<>();
+    private final ObjectProperty<Asked<PlanRequest>> planAsked = new SimpleObjectProperty<>();
 
     /** What was asked of the trade plan last. The one of that perspective takes it over and clears it. */
-    ObjectProperty<Asked> askedProperty() {
-        return asked;
+    ObjectProperty<Asked<PlanRequest>> planAskedProperty() {
+        return planAsked;
     }
 
-    private final ObjectProperty<String> positionRequest = new SimpleObjectProperty<>();
+    /**
+     * A wish from another window to look back at a strategy.
+     *
+     * @param strategy id of a buying strategy; {@code null} for the one looked at last
+     * @param rules    when it is to sell; {@code null} for what is set there
+     * @param warrant  whether warrants are bought; {@code null} for what is set there
+     * @param years    how far back it goes; {@code null} for what is set there
+     */
+    public record TryOutRequest(String strategy, SellRules rules, Boolean warrant, Integer years) {
+    }
 
-    /** The key of a position another part of the program wants to show. The window of the positions takes it over and clears it. */
-    ObjectProperty<String> positionRequestProperty() {
-        return positionRequest;
+    private final ObjectProperty<Asked<TryOutRequest>> tryOutAsked = new SimpleObjectProperty<>();
+
+    /** What was asked of the evaluation last. The one of that perspective takes it over and clears it. */
+    ObjectProperty<Asked<TryOutRequest>> tryOutAskedProperty() {
+        return tryOutAsked;
+    }
+
+    private final ObjectProperty<Asked<String>> positionAsked = new SimpleObjectProperty<>();
+
+    /** The key of a position another part of the program wants to show. The window of the positions there takes it over and clears it. */
+    ObjectProperty<Asked<String>> positionAskedProperty() {
+        return positionAsked;
     }
 
     private static final Map<TradingDesk, TradingWorkbench> INSTANCES = new IdentityHashMap<>();

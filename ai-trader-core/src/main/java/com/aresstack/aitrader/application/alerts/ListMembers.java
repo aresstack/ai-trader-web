@@ -22,8 +22,6 @@ import java.util.stream.Collectors;
  * come and to go, and how the whole stands.
  */
 final class ListMembers {
-    /** One alarm watches no more than this: each security takes a price of its own that keeps coming in. */
-    static final int MOST = 100;
     private static final Comparator<AlertView> NEAREST = Comparator.comparing(AlertView::beyond)
             .thenComparingDouble(part -> part.distance() == null ? Double.MAX_VALUE : part.distance().percent()).thenComparing(part -> part.alert().name());
 
@@ -40,10 +38,11 @@ final class ListMembers {
     private ListMembers() {
     }
 
-    /** The alarm with the name its list has now; the user may have given it another one. */
+    /** The alarm with the name its list has now; the user may have given it another one. Before the lists are read it has none. */
     static Alert named(Alert whole, AlertLists.Listed list) {
         ListCondition condition = (ListCondition) whole.condition();
-        return list == null || list.name().equals(condition.name()) ? whole : whole.with(new ListCondition(condition.list(), list.name(), condition.each()));
+        return list == null || list.name().isEmpty() || list.name().equals(condition.name()) ? whole
+                : whole.with(new ListCondition(condition.list(), list.name(), condition.each()));
     }
 
     /**
@@ -67,7 +66,7 @@ final class ListMembers {
         Set<String> seen = new HashSet<>();
         for (AlertLists.Member member : list.members()) {
             // The same security may stand there on two venues.
-            if (seen.size() == MOST && !seen.contains(member.instrument().id())) break;
+            if (seen.size() == AlertLists.MOST && !seen.contains(member.instrument().id())) break;
             if (!seen.add(member.instrument().id())) continue;
             Alert part = there.get(member.instrument().id());
             if (part != null && goesOn(whole, part, member)) {
@@ -108,7 +107,7 @@ final class ListMembers {
         String waiting = list == null ? "Liste gibt es nicht mehr" : parts.isEmpty() ? list.nothing()
                 : near.isEmpty() ? "jeder hat sich gemeldet" : watched == 0 ? reason
                 : silent > 0 ? silent + " von " + near.size() + ": " + reason
-                : list.size() > MOST ? list.size() - MOST + " von " + list.size() + ": höchstens " + MOST + " je Alarm" : "";
+                : list.size() > AlertLists.MOST ? list.size() - AlertLists.MOST + " von " + list.size() + ": höchstens " + AlertLists.MOST + " je Alarm" : "";
         Distance nearest = near.stream().filter(part -> part.distance() != null).findFirst()
                 .map(part -> new Distance(part.distance().percent(), AlertSpeech.name(part.alert().name()) + " " + part.distance().text())).orElse(null);
         return new AlertView(whole.alert(), watched > 0 ? AlertView.State.ARMED : AlertView.State.WAITING, waiting, null, null, nearest, false, null, near);

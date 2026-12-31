@@ -18,7 +18,7 @@ class TradingPanelKindsTest {
                 PanelKind.STRATEGIES, PanelKind.EVALUATION)) {
             assertFalse(PerspectiveView.icon(kind).isBlank(), kind.name());
             assertNotNull(PerspectiveTemplates.defaultPlacement(kind), kind.name());
-            assertEquals(kind == PanelKind.STRATEGIES || kind == PanelKind.TRADE_PLAN, kind.instrumentBound(), kind.name());
+            assertEquals(kind != PanelKind.POSITIONS, kind.instrumentBound(), kind.name());
         }
     }
 }

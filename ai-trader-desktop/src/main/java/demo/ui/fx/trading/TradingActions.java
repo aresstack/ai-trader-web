@@ -55,7 +55,34 @@ public final class TradingActions {
      * others takes them with it, as a click in a list does, so the chart beside it is about the same share.
      */
     public static void checkStrategies(FxWorkspace workspace, Instrument instrument, Listing listing) {
-        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.STRATEGIES)).thenAccept(opened -> {
+        open(workspace, PanelKind.STRATEGIES, instrument, listing);
+    }
+
+    /**
+     * Open the evaluation: what a strategy would have brought at this security, and what other rules for selling would
+     * have changed.
+     *
+     * @param request {@code null} for the strategy and the rules looked at last
+     */
+    public static void tryOut(DesktopContext context, FxWorkspace workspace, Instrument instrument, Listing listing, TradingWorkbench.TryOutRequest request) {
+        TradingWorkbench.of(context).tryOutAskedProperty().set(request == null ? null : new TradingWorkbench.Asked<>(workspace, request));
+        open(workspace, PanelKind.EVALUATION, instrument, listing);
+    }
+
+    /**
+     * What a plan is about when it starts in a window that shows a share. A warrant chosen in that window is the one to
+     * buy; entry, stop and target are still those of the share.
+     *
+     * @param chosen what the user has chosen there; may be the share itself or {@code null}
+     */
+    static TradingWorkbench.PlanRequest about(DesktopContext context, Instrument share, Listing listing, Instrument chosen) {
+        TradingWorkbench.PlanRequest about = TradingWorkbench.PlanRequest.about(share, listing);
+        if (chosen == null || InstrumentRef.of(chosen).sameInstrument(InstrumentRef.of(share))) return about;
+        return about.buying(InstrumentRef.of(chosen), context.research().findOr(ProductLinks.class, ProductLinks.none()).find(chosen).terms().orElse(null));
+    }
+
+    private static void open(FxWorkspace workspace, PanelKind kind, Instrument instrument, Listing listing) {
+        workspace.execute(WorkspaceCommand.OpenPanel.of(kind)).thenAccept(opened -> {
             if (opened.ok() && opened.reference() != null) workspace.execute(new WorkspaceCommand.TurnToInstrument(opened.reference(), instrument, listing));
         });
     }
@@ -93,14 +120,14 @@ public final class TradingActions {
      */
     public static Runnable position(DesktopContext context, String key) {
         return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
-            TradingWorkbench.of(context).positionRequestProperty().set(key);
+            TradingWorkbench.of(context).positionAskedProperty().set(key == null ? null : new TradingWorkbench.Asked<>(workspace, key));
             workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.POSITIONS, null, null, true));
         }));
     }
 
     /** Open the trade plan with everything another window has to give it. */
     public static void plan(DesktopContext context, FxWorkspace workspace, TradingWorkbench.PlanRequest request) {
-        TradingWorkbench.of(context).askedProperty().set(new TradingWorkbench.Asked(workspace, request));
+        TradingWorkbench.of(context).planAskedProperty().set(new TradingWorkbench.Asked<>(workspace, request));
         openPlan(workspace);
     }
 

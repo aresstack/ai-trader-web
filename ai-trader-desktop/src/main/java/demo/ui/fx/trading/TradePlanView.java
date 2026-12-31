@@ -155,7 +155,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final PauseTransition slow = new PauseTransition(Duration.millis(300));
     private final Timeline prices = new Timeline(new KeyFrame(REFRESH, event -> refreshPrice()));
     private final List<AutoCloseable> subscriptions = new ArrayList<>();
-    private final ChangeListener<TradingWorkbench.Asked> planWanted = (observable, before, after) -> asked(after);
+    private final ChangeListener<TradingWorkbench.Asked<TradingWorkbench.PlanRequest>> planWanted = (observable, before, wish) -> asked(wish);
     private final ChangeListener<AccountPortfolio> depotChanged;
     private final ChangeListener<AccountId> bankChanged = (observable, before, after) -> fill();
 
@@ -274,7 +274,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         context.research().find(PlanAlarms.class).ifPresent(alarms -> subscriptions.add(alarms.onChange(() -> Async.onFx(() -> {
             if (!closed && there()) deeds.show();
         }))::close));
-        workbench.askedProperty().addListener(planWanted);
+        workbench.planAskedProperty().addListener(planWanted);
         prices.setCycleCount(Animation.INDEFINITE);
         prices.play();
         start();
@@ -282,7 +282,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** What the user just asked for in another window comes before what the title names. */
     private void start() {
-        TradingWorkbench.Asked wish = workbench.askedProperty().get();
+        TradingWorkbench.Asked<TradingWorkbench.PlanRequest> wish = workbench.planAskedProperty().get();
         if (wish != null && wish.desk().same(workspace)) asked(wish);
         else follow();
     }
@@ -476,10 +476,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     }
 
     /** Another window wants to plan for a security, or to have a plan opened that is there already. */
-    private void asked(TradingWorkbench.Asked wish) {
+    private void asked(TradingWorkbench.Asked<TradingWorkbench.PlanRequest> wish) {
         // Every perspective has a trade plan of its own; it is meant for the one the user has asked in.
         if (wish == null || !wish.desk().same(workspace)) return;
-        workbench.askedProperty().set(null);
+        workbench.planAskedProperty().set(null);
         told = named().map(Selection::instrument).orElse(null);
         TradingWorkbench.PlanRequest request = wish.request();
         if (request.plan() == null) take(request);
@@ -1191,7 +1191,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         quiet.stop();
         slow.stop();
         stopSearching();
-        workbench.askedProperty().removeListener(planWanted);
+        workbench.planAskedProperty().removeListener(planWanted);
         if (context.accountOverview() != null) {
             context.accountOverview().portfolioProperty().removeListener(depotChanged);
             context.accountOverview().bankAccountProperty().removeListener(bankChanged);

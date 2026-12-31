@@ -1,6 +1,9 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.analysis.alerts.AverageCondition;
+import com.aresstack.aitrader.analysis.alerts.DrawingCondition;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.AlertLists;
 import com.aresstack.aitrader.application.alerts.AlertOutlook;
 import com.aresstack.aitrader.application.alerts.AlertPreset;
 import com.aresstack.aitrader.application.alerts.AlertPreview;
@@ -15,10 +18,13 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertCondition;
 import com.aresstack.aitrader.domain.alerts.AlertField;
 import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.Spot;
+import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.ListCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -28,6 +34,7 @@ import demo.ui.fx.ui.ChangeBadge;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.ui.SearchableChoice;
 import demo.ui.fx.ui.TextWidths;
 import demo.ui.fx.ui.Ui;
@@ -90,11 +97,21 @@ final class AlertInput extends VBox {
     private static final int OTHERS = 4;
     /** A drop-down with more entries than this gets a search. */
     private static final int LONG = 15;
+    /** More lists than this get a menu of their own, or they would bury what else can be chosen there. */
+    private static final int LISTS = 4;
+    /** So many securities of a list are named in a tooltip. */
+    private static final int NAMED = 15;
     private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
+    private static final String WHOM = "Für welchen Wert der Alarm gilt";
     /** The setting that says from which side the price has to come. */
     private static final String SIDE = "side";
+    /**
+     * What asks the same from either side of a line, so that the side may follow the price. A new high is another wish than
+     * a new low, and a number of percent belongs to the loss or the gain it was meant for.
+     */
+    private static final Set<String> EITHER_SIDE = Set.of(PriceCondition.KIND, AverageCondition.KIND, DrawingCondition.KIND);
 
     /** Until when an alarm counts. */
     private enum End { NEVER, TODAY, WEEK, MONTH, EXPIRY, DAY }
@@ -135,6 +152,10 @@ final class AlertInput extends VBox {
 
     private Instrument instrument;
     private Listing listing;
+    /** The alarm is for every security of this list, each for itself; then no single one is chosen. Else null. */
+    private AlertLists.Listed list;
+    /** For so many of them the chosen kind is possible. */
+    private long able;
     private Alert changing;
     private AlertKind kind;
     private List<AlertField> fields = List.of();
@@ -221,16 +242,23 @@ final class AlertInput extends VBox {
         refresh();
     }
 
-    /** For another setting of an alarm that is there. */
-    void change(Alert alert) {
+    /** For a new alarm on every security of a list. */
+    void create(AlertLists.Listed whole) {
+        list(whole);
+    }
+
+    /** For another setting of an alarm that is there; one security of a list has no setting of its own. */
+    void change(Alert wanted) {
+        Alert alert = desk.find(wanted.partOf()).orElse(wanted);
+        AlertCondition waits = alert.condition() instanceof ListCondition each ? each.each() : alert.condition();
         changing = alert;
         set.setText("Ändern");
-        AlertKind known = desk.kinds().find(alert.condition().kind()).orElse(null);
+        AlertKind known = desk.kinds().find(waits.kind()).orElse(null);
         if (known != null) {
             priced = true;
             sideChosen.add(known.id());
             timesChosen = true;
-            entered.put(known.id(), new HashMap<>(alert.condition().settings()));
+            entered.put(known.id(), new HashMap<>(waits.settings()));
             kind(known);
         }
         times.setWanted(alert.repeating());
@@ -240,7 +268,11 @@ final class AlertInput extends VBox {
             showDay();
         }
         note.setText(alert.note());
-        subject(alert.instrument(), alert.listing());
+        if (alert.condition() instanceof ListCondition each) {
+            list(desk.lists().find(each.list()).orElseGet(() -> new AlertLists.Listed(each.list(), each.name(), List.of(), security -> true, "Liste gibt es nicht mehr")));
+        } else {
+            subject(alert.instrument(), alert.listing());
+        }
         refresh();
     }
 
@@ -280,7 +312,10 @@ final class AlertInput extends VBox {
         subject.getStyleClass().add("alert-subject");
         subject.setId("alert-subject");
         subject.setFocusTraversable(false);
-        subject.setTooltip(new Tooltip("Für welchen Wert der Alarm gilt"));
+        Tooltip whom = new Tooltip(WHOM);
+        whom.setWrapText(true);
+        whom.setMaxWidth(WIDTH);
+        subject.setTooltip(whom);
         subject.setOnShowing(event -> fillSubject());
         subject.setMaxWidth(WIDTH - 170);
         price.getStyleClass().add("alert-price");
@@ -317,11 +352,24 @@ final class AlertInput extends VBox {
     }
 
     private void subject(Instrument about, Listing venue) {
+        subject(about, venue, null);
+    }
+
+    /** What makes sense for one security only, such as a price, gives way to what makes sense for each. */
+    private void list(AlertLists.Listed whole) {
+        if (!kind.takesList()) desk.kinds().find(ChangeCondition.KIND).ifPresent(this::kind);
+        subject(null, null, whole);
+        refresh();
+    }
+
+    /** @param whole every security of this list instead of a single one, or null */
+    private void subject(Instrument about, Listing venue, AlertLists.Listed whole) {
         long now = ++version;
         end(quotes);
         quotes = () -> { };
         instrument = about;
         listing = venue;
+        list = whole;
         spot = null;
         days = List.of();
         presets = List.of();
@@ -329,9 +377,11 @@ final class AlertInput extends VBox {
         badge.setVisible(false);
         badge.setManaged(false);
         finder.hide();
-        searching(about == null && kind.needsInstrument());
+        searching(about == null && whole == null && kind.needsInstrument());
         fillSubject();
         refill();
+        reach();
+        showTimes();
         showOffers();
         showOthers();
         fillEnds();
@@ -416,11 +466,12 @@ final class AlertInput extends VBox {
         return listing != null && !listing.currency().isBlank() ? listing.currency() : instrument == null ? "" : instrument.currency();
     }
 
-    /** The security, what moves it, the user's own products on it, and the way to any other one. */
+    /** The security, what moves it, the user's own products on it, a whole list, and the way to any other one. */
     private void fillSubject() {
         boolean any = !kind.takesInstrument();
         subject.setDisable(any);
-        subject.setText(any || instrument == null ? "Alle Werte" : instrument.name());
+        subject.setText(any ? "Alle Werte" : list != null ? ListCondition.about(list.name()) : instrument == null ? "Alle Werte" : instrument.name());
+        subject.getTooltip().setText(any || list == null ? WHOM : WHOM + members());
         subject.getItems().clear();
         if (instrument != null) {
             subject.getItems().add(about(instrument, instrument.name(), true, () -> { }));
@@ -434,6 +485,11 @@ final class AlertInput extends VBox {
                     if (supplies.entry(own).isPresent()) subject.getItems().add(about(own, own.name() + " (im Depot)", false, () -> subject(own, null)));
                 }
             }
+        }
+        List<MenuItem> lists = lists();
+        if (!lists.isEmpty()) {
+            if (!subject.getItems().isEmpty()) subject.getItems().add(new SeparatorMenuItem());
+            subject.getItems().addAll(lists);
         }
         MenuItem all = new MenuItem("Alle Werte");
         all.setDisable(kind.needsInstrument());
@@ -451,19 +507,69 @@ final class AlertInput extends VBox {
         return item;
     }
 
+    /** "Jeder in „Meine Watchlist“": the depot and the user's lists, each of them for the alarm as a whole. */
+    private List<MenuItem> lists() {
+        List<AlertLists.Listed> known = desk.lists().all();
+        boolean few = known.size() <= LISTS;
+        List<MenuItem> items = known.stream().map(one -> list(one, few)).toList();
+        if (few) return items;
+        Menu more = new Menu("Jeder in einer Liste");
+        more.getItems().setAll(items);
+        return List.of(more);
+    }
+
+    private MenuItem list(AlertLists.Listed one, boolean alone) {
+        int size = one.size();
+        String not = size == 0 ? one.nothing() : size > AlertLists.MOST ? size + " Werte, höchstens " + AlertLists.MOST : "";
+        String name = alone ? ListCondition.about(one.name()) : one.name();
+        MenuItem item = about(null, not.isEmpty() ? name : name + " (" + not + ")", list != null && list.id().equals(one.id()), () -> {
+            list(one);
+            focus();
+        });
+        item.setDisable(!not.isEmpty());
+        return not.isEmpty() ? MenuTips.tip(item, names(one)) : item;
+    }
+
+    /** "Demo Industrie AG, Demo Handel AG und 12 weitere". */
+    private static String names(AlertLists.Listed one) {
+        List<String> names = one.members().stream().map(member -> member.instrument().name()).distinct().toList();
+        String first = String.join(", ", names.subList(0, Math.min(NAMED, names.size())));
+        return names.size() <= NAMED ? first : first + " und " + (names.size() - NAMED) + " weitere";
+    }
+
+    private String members() {
+        return list.members().isEmpty() ? "\n" + list.nothing() : "\n" + names(list) + "\nWas neu auf die Liste kommt, zählt von selbst mit.";
+    }
+
+    /** Counts for whom of the list the chosen kind is possible, e.g. that only two of them lie in the depot. */
+    private void reach() {
+        able = list == null ? 0 : list.members().stream().filter(member -> kind.unavailable(member.instrument(), member.listing()).isEmpty())
+                .map(member -> member.instrument().id()).distinct().count();
+    }
+
+    /** "Gilt für 14 Werte", "Gilt für 2 von 14 Werten". */
+    private String reached() {
+        int all = list.size();
+        if (all == 0) return list.nothing();
+        return able == all ? "Gilt für " + all + (all == 1 ? " Wert" : " Werte") : "Gilt für " + able + " von " + all + (all == 1 ? " Wert" : " Werten");
+    }
+
     // ── What it waits for ──────────────────────────────────────
 
     private void fillKinds() {
         kinds.getItems().clear();
         Map<String, Menu> groups = new LinkedHashMap<>();
         for (AlertKind one : desk.kinds().all()) {
-            Optional<String> reason = one.needsInstrument() && instrument == null ? Optional.of("erst einen Wert wählen") : one.unavailable(instrument, listing);
+            Optional<String> reason = list != null ? impossible(one) : one.needsInstrument() && instrument == null ? Optional.of("erst einen Wert wählen")
+                    : one.unavailable(instrument, listing);
             RadioMenuItem item = new RadioMenuItem(reason.map(why -> one.label() + " (" + why + ")").orElse(one.label()));
             item.setSelected(one.id().equals(kind.id()));
             item.setDisable(reason.isPresent());
             item.setOnAction(event -> {
                 kind(one);
-                if (one.needsInstrument() && instrument == null) searching(true);
+                // A reminder is about no list; it then belongs to none.
+                if (list != null && one.takesInstrument() && !one.takesList()) subject(null, null);
+                if (one.needsInstrument() && instrument == null && list == null) searching(true);
                 focus();
             });
             if (one.group().equals(AlertKind.PRICE)) kinds.getItems().add(item);
@@ -471,6 +577,14 @@ final class AlertInput extends VBox {
         }
         if (!groups.isEmpty()) kinds.getItems().add(new SeparatorMenuItem());
         kinds.getItems().addAll(groups.values());
+    }
+
+    /** Why a kind cannot be had for the chosen list; one that some of its securities have can. */
+    private Optional<String> impossible(AlertKind one) {
+        if (!one.takesInstrument()) return one.unavailable(null, null);
+        if (!one.takesList()) return one.needsInstrument() ? Optional.of("nicht für eine Liste") : Optional.empty();
+        List<Optional<String>> reasons = list.members().stream().map(member -> one.unavailable(member.instrument(), member.listing())).toList();
+        return reasons.stream().anyMatch(Optional::isEmpty) ? Optional.empty() : reasons.stream().findFirst().flatMap(reason -> reason);
     }
 
     private void kind(AlertKind chosen) {
@@ -493,11 +607,12 @@ final class AlertInput extends VBox {
         }
         words.setVisible(!words.getChildren().isEmpty());
         words.setManaged(!words.getChildren().isEmpty());
-        if (!timesChosen) times.setWanted(chosen.repeats());
+        reach();
+        showTimes();
         note.setVisible(chosen.takesNote());
         note.setManaged(chosen.takesNote());
         fillSubject();
-        if (instrument != null || !chosen.needsInstrument()) searching(false);
+        if (instrument != null || list != null || !chosen.needsInstrument()) searching(false);
         offer(true);
         followPrice();
         refresh();
@@ -769,6 +884,13 @@ final class AlertInput extends VBox {
         return extras;
     }
 
+    /** After it has gone off once for each of its securities, an alarm for a whole list would be of no more use. */
+    private void showTimes() {
+        boolean whole = list != null && kind.takesList();
+        times.setAvailable(false, true, whole ? "Je Wert einmal" : "Einmal", "");
+        if (!timesChosen) times.setWanted(whole || kind.repeats());
+    }
+
     private void fillEnds() {
         if (end.getItems().isEmpty()) {
             end.add(End.NEVER, "Ohne Ende").add(End.TODAY, "Nur heute").add(End.WEEK, "Diese Woche").add(End.MONTH, "30 Tage")
@@ -822,13 +944,15 @@ final class AlertInput extends VBox {
     }
 
     private AlertRequest request() {
+        boolean whole = list != null && kind.takesList();
         Instrument about = kind.takesInstrument() ? instrument : null;
-        if (about == null && kind.needsInstrument()) throw new IllegalArgumentException("Bitte einen Wert wählen.");
+        if (about == null && kind.needsInstrument() && !whole) throw new IllegalArgumentException("Bitte einen Wert wählen.");
         if (about != null) kind.unavailable(about, listing).ifPresent(reason -> {
             throw new IllegalArgumentException(capital(reason) + ".");
         });
-        AlertRequest request = AlertRequest.of(about, about == null ? null : listing, kind.read(values())).note(kind.takesNote() ? note.getText() : "")
-                .repeating(Boolean.TRUE.equals(times.value())).until(until());
+        AlertCondition waits = kind.read(values());
+        AlertRequest request = AlertRequest.of(about, about == null ? null : listing, whole ? new ListCondition(list.id(), list.name(), waits) : waits)
+                .note(kind.takesNote() ? note.getText() : "").repeating(Boolean.TRUE.equals(times.value())).until(until());
         if (request.until() != null && !request.until().isAfter(clock.instant())) throw new IllegalArgumentException("Dieser Tag ist schon vorbei.");
         return request;
     }
@@ -840,9 +964,14 @@ final class AlertInput extends VBox {
         BigDecimal mark = null;
         boolean possible = true;
         try {
-            AlertPreview preview = ahead(outlook.of(request(), spot));
-            mark = preview.mark();
-            said = !preview.hint().isEmpty() ? preview.hint() : also(said(preview), other.words(mark, currency()));
+            AlertRequest request = request();
+            if (request.condition() instanceof ListCondition) {
+                said = reached();
+            } else {
+                AlertPreview preview = ahead(outlook.of(request, spot));
+                mark = preview.mark();
+                said = !preview.hint().isEmpty() ? preview.hint() : also(said(preview), other.words(mark, currency()));
+            }
         } catch (IllegalArgumentException incomplete) {
             // Whoever has not begun to type needs no reproach.
             said = begun() ? incomplete.getMessage() : "";
@@ -855,11 +984,11 @@ final class AlertInput extends VBox {
 
     /**
      * Where the price stands above the average already, the next thing to happen is that it falls below. The proposed
-     * side follows, until the user says otherwise; not where a number belongs to the side, as for the RSI.
+     * side follows, until the user says otherwise.
      */
     private AlertPreview ahead(AlertPreview preview) {
         Input side = input(SIDE).orElse(null);
-        if (!preview.already() || side == null || sideChosen.contains(kind.id()) || fields.stream().anyMatch(field -> !field.presets().isEmpty())) return preview;
+        if (!preview.already() || side == null || sideChosen.contains(kind.id()) || !EITHER_SIDE.contains(kind.id())) return preview;
         String before = side.value.get();
         filling = true;
         try {
@@ -914,8 +1043,7 @@ final class AlertInput extends VBox {
     private void showOthers() {
         if (closed) return;
         others.getChildren().clear();
-        List<Alert> there = instrument == null ? List.of() : desk.alerts(instrument).stream()
-                .filter(alert -> changing == null || !alert.id().equals(changing.id())).toList();
+        List<Alert> there = there().stream().filter(alert -> changing == null || !alert.id().equals(changing.id()) && !alert.partOf().equals(changing.id())).toList();
         for (Alert alert : there.subList(0, Math.min(OTHERS, there.size()))) others.getChildren().add(other(alert));
         if (there.size() > OTHERS) {
             Label more = new Label("und " + (there.size() - OTHERS) + " weitere");
@@ -928,6 +1056,15 @@ final class AlertInput extends VBox {
         if (getScene() != null && getScene().getWindow() != null) getScene().getWindow().sizeToScene();
     }
 
+    /** Its own alarms, and what those for a list it stands on watch of it; for a list those that are for the very same. */
+    private List<Alert> there() {
+        if (list != null) return desk.all().stream().filter(alert -> alert.on() && alert.condition() instanceof ListCondition each && each.list().equals(list.id())).toList();
+        if (instrument == null) return List.of();
+        List<Alert> there = new ArrayList<>(desk.alerts(instrument));
+        there.addAll(desk.covering(instrument));
+        return there;
+    }
+
     private Node other(Alert alert) {
         Label text = new Label(alert.text());
         text.setMaxWidth(Double.MAX_VALUE);
@@ -936,9 +1073,16 @@ final class AlertInput extends VBox {
         Label left = new Label(way);
         left.getStyleClass().add("caption");
         left.setMinWidth(Region.USE_PREF_SIZE);
-        IconButton gone = new IconButton(Icons.CLOSE, "Löschen");
-        gone.setOnAction(event -> desk.remove(alert.id()));
-        HBox row = new HBox(8, Icons.of(Icons.BELL, 13), text, left, gone);
+        HBox row = new HBox(8, Icons.of(Icons.BELL, 13), text, left);
+        Alert whole = desk.find(alert.partOf()).orElse(null);
+        if (whole == null) {
+            IconButton gone = new IconButton(Icons.CLOSE, "Löschen");
+            gone.setOnAction(event -> desk.remove(alert.id()));
+            row.getChildren().add(gone);
+        } else {
+            // Here it would be deleted for all the others as well; that is for the window of the alarms.
+            text.setText(alert.text() + "  ·  " + whole.name());
+        }
         row.getStyleClass().add("alert-other");
         row.setAlignment(Pos.CENTER_LEFT);
         return row;

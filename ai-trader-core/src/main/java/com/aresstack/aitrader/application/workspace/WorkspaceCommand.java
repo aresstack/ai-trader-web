@@ -431,6 +431,13 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Whether a window "Unternehmen" shows the balance sheet by quarters instead of by whole years, where a company reports them. */
+    record ShowQuarters(String panelId, boolean quarters) implements WorkspaceCommand {
+        public ShowQuarters {
+            Objects.requireNonNull(panelId, "panelId");
+        }
+    }
+
     // ── Tool windows ───────────────────────────────────────────
 
     /**

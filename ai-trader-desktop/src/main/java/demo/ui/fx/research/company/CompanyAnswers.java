@@ -16,10 +16,12 @@ import java.util.Set;
 /**
  * Everything the tabs say about one security, worked out in the background from what is known about it.
  *
+ * @param balance   what the company has reported, by years
+ * @param quarters  the same by quarters; empty for a company that reports only once a year
  * @param customers the tabs whose content the source shows only to its customers after a login
  * @param unread    the tabs whose content nobody has asked for so far, or not with success
  */
-record CompanyAnswers(StockBriefing briefing, CompanyFacts facts, BusinessTrend business, FigureTable balance, Expectations expectations, DividendYears dividends,
+record CompanyAnswers(StockBriefing briefing, CompanyFacts facts, BusinessTrend business, FigureTable balance, FigureTable quarters, Expectations expectations, DividendYears dividends,
                       PriceSpans spans, Set<CompanyTab> customers, Set<CompanyTab> unread) {
     /** What kind of security the answers are about. */
     SecurityForm form() {
