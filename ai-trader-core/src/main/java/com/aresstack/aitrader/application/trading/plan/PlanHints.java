@@ -56,7 +56,7 @@ public final class PlanHints {
         if (editor.until().isBefore(basis.today())) {
             found.add(new Hint("Die Haltedauer ist seit dem " + day(editor.until()) + " vorbei.", "Der Plan hat nicht rechtzeitig funktioniert. Verkaufe, oder gib ihm bewusst mehr Zeit.", true));
         }
-        now(found, prices.get(), basis, share);
+        now(found, prices.get(), editor, share);
         Optional<PlanOutlook> outlook = editor.outlook();
         editor.product().ifPresent(product -> outlook.ifPresent(result -> {
             if (product.source() != PlanProduct.Source.SHARE) product(found, product, result, editor.until());
@@ -84,16 +84,29 @@ public final class PlanHints {
     }
 
     /** The prices next to where the share stands. */
-    private static void now(List<Hint> found, PlanLevels levels, PlanBasis basis, String share) {
+    private static void now(List<Hint> found, PlanLevels levels, PlanEditor editor, String share) {
+        PlanBasis basis = editor.basis();
         if (basis.price() == null) return;
         double price = basis.price().doubleValue(), entry = levels.entry().doubleValue();
         if (Math.abs(entry / price - 1) > SLIP) {
             found.add(new Hint("Der Einstieg liegt weit weg vom Kurs. Stimmt das Komma?", capital(share) + " steht gerade bei " + number(basis.price()) + ".", true));
+        } else if (basis.price().compareTo(levels.stop()) <= 0 && waits(editor, levels)) {
+            found.add(new Hint("Gekauft wird erst, wenn " + share + " auf " + number(levels.entry()) + " steigt.",
+                    capital(share) + " steht gerade bei " + number(basis.price()) + ", noch unter dem Stopp. Bis zum Einstieg ist nichts zu tun.", false));
         } else if (basis.price().compareTo(levels.stop()) <= 0) {
             found.add(new Hint("Der Kurs steht schon unter dem Stopp.", "Der Kauf wäre sofort wieder zu Ende. Plane neue Preise oder warte ab.", true));
         } else if (basis.price().compareTo(levels.target()) >= 0) {
             found.add(new Hint("Der Kurs hat das Ziel schon erreicht.", "Von dieser Bewegung ist nichts mehr übrig. Plane neue Preise oder lass die Idee ziehen.", true));
         }
+    }
+
+    /** A plan that buys strength: the price has not been at the entry since the plan was kept, so nothing can have failed yet. */
+    private static boolean waits(PlanEditor editor, PlanLevels levels) {
+        PlanBasis basis = editor.basis();
+        if (levels.entry().compareTo(basis.price()) <= 0) return false;
+        Optional<LocalDate> kept = editor.version().map(version -> LocalDate.ofInstant(version.createdAt(), basis.zone()));
+        return kept.isEmpty() || basis.candles().stream().filter(day -> !LocalDate.ofInstant(day.time(), basis.zone()).isBefore(kept.get()))
+                .noneMatch(day -> day.high().compareTo(levels.entry()) >= 0);
     }
 
     private static void product(List<Hint> found, PlanProduct product, PlanOutlook outlook, LocalDate until) {
