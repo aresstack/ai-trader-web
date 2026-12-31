@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.Pullback;
+import com.aresstack.aitrader.domain.trading.strategy.SellRules;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
@@ -94,10 +95,15 @@ public final class PlanIdeas {
      * @param days the finished days it was checked on
      */
     public static PlanIdea strategy(StrategyTrial trial, List<Candle> days, StrategyAnalysis strategies) {
+        return strategy(trial, days, strategies, SellRules.OWN);
+    }
+
+    /** @param rules how the user wants to sell what the strategy buys; what they leave open goes by the strategy */
+    public static PlanIdea strategy(StrategyTrial trial, List<Candle> days, StrategyAnalysis strategies, SellRules rules) {
         String text = trial.strategy().name() + ": " + lower(trial.strategy().summary());
         Instant since = trial.state() == StrategyTrial.State.BUY ? trial.since() : null;
-        return new PlanIdea(PlanIdea.Kind.STRATEGY, text, "Strategie", since, null, trial.spec(), strategies.exitFor(trial.spec()).stream().toList(),
-                TypicalTrade.of(trial, days).orElse(null));
+        return new PlanIdea(PlanIdea.Kind.STRATEGY, text, "Strategie", since, null, trial.spec(), rules.ownWay() ? strategies.exitFor(trial.spec()).stream().toList() : List.of(),
+                TypicalTrade.of(trial, days).orElse(null), 0, rules);
     }
 
     /** Why it has fallen, as far as that was found out; empty for a rise and for a dividend. */
