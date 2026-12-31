@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts.Limits;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
@@ -50,7 +51,41 @@ class ProductFinderWindowTest extends FinderProgram {
         List<String> cut = onFx(() -> view(panel).table().lookupAll(".product-name").stream().map(Label.class::cast)
                 .filter(name -> name.lookup(".text") instanceof javafx.scene.text.Text shown && !shown.getText().equals(name.getText())).map(Label::getText).toList());
         assertEquals(List.of(), cut);
+        // Neither does what is chosen in a dropdown, although each is only as wide as its text.
+        for (String choice : List.of("finder-view", "finder-kinds", "finder-issuer")) {
+            String whole = in(panel, view -> chosen(view, choice).getText()), shown = in(panel, view -> ((javafx.scene.text.Text) chosen(view, choice).lookup(".text")).getText());
+            assertEquals(whole, shown, choice);
+        }
         desk.shot("finder-warrants.png");
+    }
+
+    /** What a dropdown shows while it is closed. */
+    private static javafx.scene.control.Labeled chosen(ProductFinderView view, String choice) {
+        return view.lookup("#" + choice).lookupAll(".list-cell").stream().filter(javafx.scene.control.Labeled.class::isInstance).map(javafx.scene.control.Labeled.class::cast)
+                .filter(label -> label.getText() != null && !label.getText().isBlank()).findFirst().orElseThrow();
+    }
+
+    /** In the ready-made perspective both windows stand side by side and fill themselves; the names are read first. */
+    @Test void theNamesHaveRoomFromTheFirstMoment() throws Exception {
+        String before = onFx(() -> desk.perspectives().activeId());
+        onFx(() -> desk.perspectives().execute(new WorkspaceCommand.ActivatePerspective("derivatives")));
+        try {
+            await("both windows", () -> onFx(() -> List.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES).stream()
+                    .allMatch(kind -> desk.workspace().state().panelOfKind(kind).filter(panel -> view(panel.panelId()) != null).isPresent())));
+            for (PanelKind kind : List.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES)) {
+                String panel = onFx(() -> desk.workspace().state().panelOfKind(kind).orElseThrow().panelId());
+                double[] least = {Double.MAX_VALUE};
+                await("the products of " + kind, () -> onFx(() -> {
+                    ProductTable table = view(panel).table();
+                    if (table.getWidth() > 0) least[0] = Math.min(least[0], table.getColumns().getFirst().getWidth());
+                    return view(panel).settled();
+                }));
+                assertTrue(least[0] >= 200, kind + ": the names had only " + least[0]);
+            }
+        } finally {
+            onFx(() -> desk.perspectives().execute(new WorkspaceCommand.ActivatePerspective(before)));
+            await("back again", () -> onFx(() -> before.equals(desk.perspectives().activeId())));
+        }
     }
 
     @Test void theRestOfAKindIsOneClickAway() throws Exception {

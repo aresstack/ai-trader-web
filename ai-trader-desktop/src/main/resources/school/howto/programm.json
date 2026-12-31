@@ -46,10 +46,10 @@
   {
     "id": "alles-suchen",
     "question": "Wie finde ich etwas im Programm, ohne lange zu suchen?",
-    "also": ["Funktion suchen", "Befehl suchen", "Suche in der Titelleiste", "wo ist das Fenster", "Einstellung suchen"],
+    "also": ["Funktion suchen", "Befehl suchen", "wo ist die Suche", "Suche in der Titelleiste", "wo ist das Fenster", "Einstellung suchen"],
     "answer": "Tipp oben in die Suche der Titelleiste, was du vorhast, zum Beispiel „dunkel“, „Alarm löschen“ oder „Theta“. Sie findet nicht nur Aktien, sondern auch Fenster, Einstellungen, Anleitungen, Lektionen und Begriffe.\nMit Strg und K kommst du sofort hinein, und Enter öffnet den markierten Treffer. Das geht auch ohne Verbindung.",
     "steps": [
-      {"say": "Tipp hier ein, was du suchst. Unter „Programm“ stehen die Treffer, die kein Wertpapier sind.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Tipp hier ein, was du suchst. Unter „Programm“ stehen die Treffer, die kein Wertpapier sind.", "do": [{"search": {"text": "dunkel"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -60,7 +60,7 @@
     "answer": "Am schnellsten tippst du seinen Namen oben in die Suche und drückst Enter. Oder du klickst links oben auf das Menü und dann auf „Fenster öffnen“, dort stehen alle nach Themen sortiert.\nFür die wichtigsten gibt es Tasten, zum Beispiel Strg, Umschalt und C für den Chart.",
     "steps": [
       {"say": "In diesem Menü stehen alle Fenster, sortiert nach Themen.", "do": [{"point": {"window": "main", "target": "Menü > Fenster öffnen"}}]},
-      {"say": "Oder du tippst hier einfach den Namen ein.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Oder du tippst hier einfach den Namen ein.", "do": [{"search": {"text": "Kalender"}}]}
     ],
     "lesson": "programm/fenster-anordnen"
   },
@@ -87,10 +87,20 @@
   {
     "id": "fenster-weg",
     "question": "Wo ist mein Fenster geblieben?",
-    "also": ["Fenster verschwunden", "minimiert", "Fenster verdeckt", "nicht mehr zu sehen"],
+    "also": ["Fenster verschwunden", "minimiert", "Fenster verdeckt", "Fenster wieder nach vorne holen", "nicht mehr zu sehen"],
     "answer": "Schau in die Leiste ganz unten, dort steht jedes freie Fenster als kleines Bild. Ein Klick holt es nach vorn.\nSteht es dort nicht, ist es geschlossen, und du öffnest es über das Menü neu.",
     "steps": [
       {"say": "Hier unten findest du deine Fenster als kleine Bilder. Auch wenn eines ganz verdeckt ist, genügt ein Klick.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "main", "target": "Leiste der offenen Fenster"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-schliessen",
+    "question": "Wie schließe ich ein Fenster?",
+    "also": ["Fenster zumachen", "Fenster entfernen", "Fenster loswerden", "Kreuz oben rechts am Fenster"],
+    "answer": "Mit dem Kreuz oben rechts am Fenster. Die anderen füllen die Lücke von allein.\nBrauchst du es bald wieder, nimm den Strich daneben: Dann wartet es unten in der Leiste. War es ein Versehen, holt Strg und Z es zurück.\nStrg und W schließt mehr, nämlich den ganzen Reiter mit allen Fenstern darin.",
+    "steps": [
+      {"say": "Das Kreuz oben rechts schließt das Fenster. Der Strich daneben legt es nur unten in die Leiste.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Schließen"}}]}
     ],
     "lesson": "programm/fenster-anordnen"
   },
@@ -127,8 +137,8 @@
   {
     "id": "perspektive-anlegen",
     "question": "Wie speichere ich meine Anordnung der Fenster?",
-    "also": ["Perspektive anlegen", "Arbeitsfläche", "Ansicht speichern", "Layout", "Reiter oben"],
-    "answer": "Das geschieht von allein. Jeder Reiter oben ist eine eigene Anordnung und bleibt, wie du sie verlässt.\nMit dem Plus legst du eine neue an, mit einem Rechtsklick auf den Reiter benennst du sie um.",
+    "also": ["Perspektive anlegen", "zwischen Perspektiven umschalten", "Arbeitsfläche", "Ansicht speichern", "Layout", "Reiter oben"],
+    "answer": "Das geschieht von allein. Jeder Reiter oben ist eine eigene Anordnung und bleibt, wie du sie verlässt. Umschalten kannst du mit einem Klick oder mit Strg und Tab.\nMit dem Plus legst du eine neue an, mit einem Rechtsklick auf den Reiter benennst du sie um.",
     "steps": [
       {"say": "Dieses Plus legt eine neue Anordnung an.", "do": [{"point": {"window": "main", "target": "Neue Perspektive"}}]}
     ],
@@ -319,7 +329,7 @@
   {
     "id": "tabelle-speichern",
     "question": "Wie bekomme ich eine Tabelle nach Excel?",
-    "also": ["exportieren", "CSV speichern", "Tabelle herunterladen", "Daten weitergeben"],
+    "also": ["exportieren", "Liste nach Excel", "CSV speichern", "Tabelle herunterladen", "Daten weitergeben"],
     "answer": "Öffne in dem Fenster das Menü mit den drei Punkten und wähl „Als CSV exportieren“. Excel öffnet die Datei mit einem Doppelklick.\nIm Chart exportierst du dort die Kursdaten.",
     "steps": [
       {"say": "So sieht es zum Beispiel im Depot aus.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Optionen > Als CSV exportieren …"}}]}

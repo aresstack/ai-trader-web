@@ -74,7 +74,7 @@ weiter, solange sie auf ihrer Karte einen eigenen Namen hat.
 |---|---|---|
 | Allgemein | Suchfeld beim Reinklicken verbreitern, Wartezeit der Tooltips; öffnet die [Einrichtung](../einrichtung.md) noch einmal | Preferences |
 | Darstellung | Thema, [Schriftgröße und Zeilenabstand](#schriftgröße-und-zeilenabstand), Fensterraster | Preferences, `snap-layout.json` |
-| Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
+| Chart | [Vorlage](chart-vorlagen.md) für neue Charts je Art von Wertpapier, Zeiträume und Farben | `chart-templates.json`, `timeframes.json` |
 | Muster | Strenge der Mustererkennung, was davon abweicht; eigene Reiter: jede Toleranz der Kerzenmuster und der Formationen | `patterns.json` |
 | Handelsplatz | bevorzugter Platz (sonst „Automatisch“ nach Art), Handelsplatz des Charts | `defaults.json` |
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |

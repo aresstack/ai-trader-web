@@ -71,6 +71,51 @@ class GlobeGeometryTest {
         }
     }
 
+    @Test void anArcLeadsFromOnePlaceToTheOtherAboveTheGround() {
+        double[] berlin = GlobeGeometry.direction(52, 13), peking = GlobeGeometry.direction(40, 116);
+        double[][] way = GlobeGeometry.arc(berlin, peking, 41, 0.2, 0.05);
+        assertArrayEquals(berlin, way[0], 1e-9);
+        assertArrayEquals(peking, way[40], 1e-9);
+        assertEquals(1.2, length(way[20]), 1e-9, "highest in the middle");
+        for (double[] point : way) assertTrue(length(point) >= 1 - 1e-9, "never below the ground");
+        // What is sold and what is bought take different sides, or one of them would hide the other.
+        double[][] back = GlobeGeometry.arc(berlin, peking, 41, 0.2, -0.05);
+        double[] north = GlobeGeometry.latLon(way[20][0], way[20][1], way[20][2]), south = GlobeGeometry.latLon(back[20][0], back[20][1], back[20][2]);
+        assertTrue(north[0] > south[0] + 5, north[0] + " and " + south[0]);
+        double[] home = GlobeGeometry.latLon(GlobeGeometry.arc(peking, berlin, 41, 0.2, 0.05)[20][0], GlobeGeometry.arc(peking, berlin, 41, 0.2, 0.05)[20][1],
+                GlobeGeometry.arc(peking, berlin, 41, 0.2, 0.05)[20][2]);
+        assertEquals(north[0], home[0], 1e-6, "the same side whichever way it goes");
+    }
+
+    @Test void betweenOppositePlacesTheArcLeadsOverTheNorth() {
+        double[][] way = GlobeGeometry.arc(GlobeGeometry.direction(0, 0), GlobeGeometry.direction(0, 180), 21, 0, 0);
+        assertEquals(90, GlobeGeometry.latLon(way[10][0], way[10][1], way[10][2])[0], 1e-6);
+        assertArrayEquals(GlobeGeometry.direction(0, 180), way[20], 1e-9);
+    }
+
+    @Test void whatLiesBehindTheGlobeIsHiddenAndWhatRisesOverItsRimIsNot() {
+        assertFalse(GlobeGeometry.hidden(new double[] {0, 0, -100}, 100, 440), "the place in front");
+        assertTrue(GlobeGeometry.hidden(new double[] {0, 0, 100}, 100, 440), "the other side");
+        assertFalse(GlobeGeometry.hidden(new double[] {0, -140, 30}, 100, 440), "high above the rim");
+        assertTrue(GlobeGeometry.hidden(new double[] {0, -90, 60}, 100, 440), "just behind the rim");
+    }
+
+    @Test void severalPlacesAreSeenFromTheirMiddleButNeverFromTheNorthPole() {
+        double[] one = GlobeGeometry.overlook(java.util.List.of(GlobeGeometry.direction(-33, 151)), -40, 40);
+        assertEquals(-33, one[0], 0.2);
+        assertEquals(151, one[1], 0.2);
+        // The shortest way from America to China leads past the pole, where nobody would find his way.
+        double[] both = GlobeGeometry.overlook(java.util.List.of(GlobeGeometry.direction(39, -98), GlobeGeometry.direction(35, 105)), -25, 40);
+        assertTrue(both[0] <= 40, "latitude " + both[0]);
+        double around = (both[1] + 360) % 360;
+        assertTrue(around > 160 && around < 205, "over the Pacific: " + both[1]);
+        assertTrue(both[2] < 70, "both are in sight: " + both[2]);
+    }
+
+    private static double length(double[] point) {
+        return Math.sqrt(point[0] * point[0] + point[1] * point[1] + point[2] * point[2]);
+    }
+
     private static double[] point(GlobeGeometry.Mesh mesh, int index) {
         return new double[] {mesh.points()[index * 3], mesh.points()[index * 3 + 1], mesh.points()[index * 3 + 2]};
     }

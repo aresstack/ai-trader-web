@@ -113,7 +113,8 @@ final class PullbackUi {
             waiting[0] = true;
             Platform.runLater(() -> {
                 waiting[0] = false;
-                table.refresh();
+                // Not refresh(), which builds every row anew.
+                table.lookupAll(".table-row-cell").forEach(row -> ((Region) row).requestLayout());
             });
         });
     }

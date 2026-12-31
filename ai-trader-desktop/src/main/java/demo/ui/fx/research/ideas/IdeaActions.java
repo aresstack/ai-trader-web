@@ -6,10 +6,8 @@ import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -23,10 +21,13 @@ import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.scene.Node;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -58,15 +59,31 @@ final class IdeaActions {
 
     /** Finds the broker's instrument in the background and goes on with it on the JavaFX thread. */
     private void with(IdeaSecurity security, Consumer<IdeaInstruments.Found> then) {
+        with(security, desk.instruments()::find, then);
+    }
+
+    private void with(IdeaSecurity security, Function<IdeaSecurity, IdeaInstruments.Found> how, Consumer<IdeaInstruments.Found> then) {
         Optional<IdeaInstruments.Found> known = desk.instruments().known(security);
         if (known.isPresent()) {
             then.accept(known.get());
             return;
         }
         IdeasDesk.aside(() -> {
-            IdeaInstruments.Found found = desk.instruments().find(security);
+            IdeaInstruments.Found found = how.apply(security);
             IdeasDesk.ui(() -> then.accept(found));
         });
+    }
+
+    /** What a line is about: the paper that is held, else the share. Goes on with it on the JavaFX thread; not at all for a line about none. */
+    private void with(BoardLine line, Function<IdeaSecurity, IdeaInstruments.Found> how, Consumer<IdeaInstruments.Found> then) {
+        Optional<IdeaInstruments.Found> held = held(line);
+        if (held.isPresent()) then.accept(held.get());
+        else if (line.security() != null) with(line.security(), how, then);
+    }
+
+    private Optional<IdeaInstruments.Found> held(BoardLine line) {
+        return line instanceof BoardLine.Held held ? desk.paper(held.advice().position()).map(paper -> new IdeaInstruments.Found(paper.instrument(), paper.listing()))
+                : Optional.empty();
     }
 
     /** What the user calls an idea source. */
@@ -81,9 +98,29 @@ final class IdeaActions {
 
     // ---- other windows
 
-    /** Hand the share to all windows that go by the list. */
-    void pick(IdeaSecurity security, Chart chart) {
-        if (workspace != null) with(security, found -> workspace.pick(found.instrument(), found.listing(), chart));
+    /** Hands what a line is about to all windows that go by the list. */
+    void pick(BoardLine line, Chart chart) {
+        if (workspace != null) with(line, desk.instruments()::find, found -> workspace.pick(found.instrument(), found.listing(), chart));
+    }
+
+    /** What a line is about, to be carried to another window or compared with what the windows show; empty for a line about none. */
+    Optional<InstrumentTransfer> about(BoardLine line) {
+        IdeaSecurity share = line.security();
+        if (share == null) return Optional.empty();
+        return Optional.of(held(line).or(() -> desk.instruments().known(share)).map(IdeaActions::transfer).orElseGet(() -> InstrumentTransfer.byId(share.key(), share.name())));
+    }
+
+    private static InstrumentTransfer transfer(IdeaInstruments.Found found) {
+        boolean own = found.listing() != null && found.listing().instrumentId().equals(found.instrument().id());
+        return InstrumentTransfer.of(found.instrument(), own ? found.listing() : null);
+    }
+
+    /** What the program can do with the security of a line, as in every other list. */
+    void menu(BoardLine line, Node owner, double x, double y) {
+        with(line, desk.instruments()::quick, found -> {
+            // The window may have been closed while the share was looked up.
+            if (owner.getScene() != null) InstrumentActions.show(context.research(), new InstrumentActions.Target(found.instrument(), found.listing(), null, PanelKind.IDEAS, owner), x, y);
+        });
     }
 
     /** The search for the products of a kind, on this share. */
@@ -234,11 +271,7 @@ final class IdeaActions {
         // The bank's depot, also when the windows show the practice account at the moment.
         AccountOverviewController accounts = context.accountOverview();
         if (accounts != null && accounts.practising() && accounts.bankAccountProperty().get() != null) accounts.select(accounts.bankAccountProperty().get());
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).thenAccept(selected -> {
-            if (!selected.ok()) return;
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, side, type, quantity, limit, null, null));
-        });
+        workspace.execute(WorkspaceCommand.PrepareOrder.of(instrument, listing).with(side, type, quantity, limit));
     }
 
     // ---- alarms

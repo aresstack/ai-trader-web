@@ -44,7 +44,7 @@ import java.util.function.Function;
  * card is what they say: a board to look at instead of a note at the edge of an empty desk.
  */
 public final class StepCard {
-    private static final double WIDTH = 320, WIDEST = 520, GAP = 12, EDGE = 10;
+    private static final double WIDTH = 320, WIDEST = 520, NARROWEST = 200, GAP = 12, EDGE = 10;
     /** On the board: how wide the words get at most, how large the speaker, from which size on one is worth showing, the room between both. */
     private static final double BOARD = 680, SPEAKER = 380, SMALLEST_SPEAKER = 140, BESIDE = 30, MARGIN = 24;
     private static final String BACK = "M14.5 6 L8.5 12 L14.5 18", NEXT = "M9.5 6 L15.5 12 L9.5 18";
@@ -82,6 +82,8 @@ public final class StepCard {
     /** Where the user has put it; null while it finds its place itself. */
     private double[] put;
     private double grabX, grabY;
+    /** Runs while the card waits in another window for the frame that follows it there; null while it does not. */
+    private FadeTransition coming;
     /** What stands under the sentence of this step, or null. */
     private Node added;
     /** The speaker on the board, or null while the card stands beside the windows. */
@@ -229,15 +231,22 @@ public final class StepCard {
 
     /** Stands in the window the frame is in, else in the one the step is about. */
     private void place() {
-        if (player.now().state() == WalkthroughPlayer.State.DONE) return;
+        // It moves to the next frame with the next words.
+        if (player.now().state() == WalkthroughPlayer.State.DONE || Spotlight.get().veiled()) return;
         Node target = Spotlight.get().target();
         Scene wanted = target != null && target.getScene() != null ? target.getScene() : Stagehand.get().scene(player.now().what().window());
         if (wanted == null) return;
         if (wanted != scene) {
+            boolean elsewhere = scene != null;
             leave();
             enter(wanted);
             if (layer == null) return;
+            stood = null;
+            place = -1;
+            // The frame in the new window follows in a moment, and the card comes with it instead of jumping there.
+            if (elsewhere && target == null) coming = appear(card, 150, 1_000);
         }
+        if (target != null) arrive();
         if (target != framed) {
             // The next words may be about nothing in particular: then the eyes need not go anywhere else.
             stood = target == null && face == null && card.getWidth() > 0 ? new double[] {card.localToScene(0, 0).getX(), card.localToScene(0, 0).getY()} : null;
@@ -262,7 +271,15 @@ public final class StepCard {
         double wide = added == null ? WIDTH : Math.max(WIDTH, Math.min(WIDEST, card.snappedLeftInset() + added.prefWidth(-1) + card.snappedRightInset()));
         double width = Math.min(wide, scene.getWidth() - 2 * EDGE), height = card.prefHeight(width);
         double[] at = put != null ? put : best(width, height);
-        put(clamp(at[0], EDGE, scene.getWidth() - width - EDGE), clamp(at[1], EDGE, floor() - height - EDGE), width, height);
+        // The settings may leave no more than a strip of a small window: then the card gets narrower instead of lying behind them.
+        double strip = put == null && added == null && covered(at, width, height) ? Math.min(width, strip()) : 0;
+        if (strip >= NARROWEST) {
+            width = strip;
+            height = card.prefHeight(width);
+            at = best(width, height);
+        }
+        Bounds here = standing(at, width, height);
+        put(here.getMinX(), here.getMinY(), width, height);
     }
 
     private void put(double x, double y, double width, double height) {
@@ -292,12 +309,23 @@ public final class StepCard {
         face.setMouseTransparent(true);
         AdvisorMark.of(face);
         layer.getChildren().addAll(face, tail);
-        for (Node appears : List.of(face, tail, card)) {
-            appears.setOpacity(0);
-            FadeTransition fade = new FadeTransition(Duration.millis(260), appears);
-            fade.setToValue(1);
-            fade.play();
-        }
+        for (Node appears : List.of(face, tail, card)) appear(appears, 260, 0);
+    }
+
+    private static FadeTransition appear(Node node, double millis, double after) {
+        node.setOpacity(0);
+        FadeTransition fade = new FadeTransition(Duration.millis(millis), node);
+        fade.setDelay(Duration.millis(after));
+        fade.setToValue(1);
+        fade.play();
+        return fade;
+    }
+
+    private void arrive() {
+        if (coming == null) return;
+        coming.stop();
+        coming = null;
+        card.setOpacity(1);
     }
 
     /**
@@ -361,6 +389,7 @@ public final class StepCard {
         if (window != null) window.removeEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
         for (Scene keys : keys()) keys.removeEventHandler(KeyEvent.KEY_PRESSED, escape);
         board(null);
+        arrive();
         layer.getChildren().remove(card);
         scene = null;
         layer = null;
@@ -427,19 +456,27 @@ public final class StepCard {
             places.add(new double[] {work.getMaxX() + GAP, y});
             places.add(new double[] {work.getMinX() - width - GAP, y});
         }
-
         List<Bounds> above = above();
+        for (Bounds other : above) {
+            places.add(new double[] {other.getCenterX() - width / 2, other.getMaxY() + GAP});
+            places.add(new double[] {other.getMaxX() + GAP, other.getMinY()});
+            places.add(new double[] {other.getMinX() - width - GAP, other.getMinY()});
+            double below = frame == null ? 60 : frame.getMaxY() + GAP, over = frame == null ? bottom : frame.getMinY() - height - GAP;
+            for (double x : new double[] {other.getMinX() - width - EDGE, other.getMaxX() + EDGE}) {
+                places.add(new double[] {x, below});
+                places.add(new double[] {x, over});
+            }
+        }
         Node advisors = scene.getRoot().lookup(".advisors");
         Bounds advisor = advisors == null || !seen(advisors) ? null : advisors.localToScene(advisors.getLayoutBounds());
         int best = 0;
         double least = Double.MAX_VALUE;
         for (int i = 0; i < places.size(); i++) {
-            double x = clamp(places.get(i)[0], EDGE, sceneWidth - width - EDGE), y = clamp(places.get(i)[1], EDGE, sceneHeight - height - EDGE);
-            Bounds here = new BoundingBox(x, y, width, height);
+            Bounds here = standing(places.get(i), width, height);
             double hides = 10 * common(here, frame) + 2 * common(here, advisor) + 2 * common(here, bar) + 0.4 * common(here, work) + common(here, narrow);
             for (Bounds other : above) hides += 10 * common(here, other);
             // Near the frame it is read without searching for it.
-            if (frame != null) hides += 25 * Math.hypot(x + width / 2 - frame.getCenterX(), y + height / 2 - frame.getCenterY());
+            if (frame != null) hides += 25 * Math.hypot(here.getCenterX() - frame.getCenterX(), here.getCenterY() - frame.getCenterY());
             else if (work != null) hides += 8 * apart(here, work);
             if (i == place) hides -= 6_000;
             if (hides < least) {
@@ -451,15 +488,37 @@ public final class StepCard {
         return places.get(best);
     }
 
-    /** What lies over this window: an open menu, the settings beside it. */
+    /** Where the card stands when it is put there: always inside the window. */
+    private Bounds standing(double[] at, double width, double height) {
+        return new BoundingBox(clamp(at[0], EDGE, scene.getWidth() - width - EDGE), clamp(at[1], EDGE, floor() - height - EDGE), width, height);
+    }
+
+    private boolean covered(double[] at, double width, double height) {
+        Bounds here = standing(at, width, height);
+        return above().stream().anyMatch(other -> common(here, other) > 0);
+    }
+
+    /** How wide the card can be beside everything that lies over this window. */
+    private double strip() {
+        double left = scene.getWidth(), right = 0;
+        for (Bounds other : above()) {
+            left = Math.min(left, other.getMinX());
+            right = Math.max(right, other.getMaxX());
+        }
+        return Math.max(left, scene.getWidth() - right) - 2 * EDGE;
+    }
+
+    /** What lies over the windows and is to be read as well: an open menu, the hits of a search, the settings, the cards of the notices. */
     private List<Bounds> above() {
         List<Bounds> above = new ArrayList<>();
         Window own = scene.getWindow();
         for (Window other : Window.getWindows()) {
-            boolean over = other instanceof ContextMenu || other instanceof Stage stage && stage.getOwner() == own;
+            boolean over = other instanceof ContextMenu || Stagehand.hits(other) || other instanceof Stage stage && stage.getOwner() == own;
             if (!over || !other.isShowing() || own == null) continue;
             above.add(new BoundingBox(other.getX() - own.getX() - scene.getX(), other.getY() - own.getY() - scene.getY(), other.getWidth(), other.getHeight()));
         }
+        Node notices = scene.getRoot().lookup(".notice-cards");
+        if (notices != null && seen(notices) && notices.getLayoutBounds().getHeight() > 1) above.add(notices.localToScene(notices.getLayoutBounds()));
         return above;
     }
 

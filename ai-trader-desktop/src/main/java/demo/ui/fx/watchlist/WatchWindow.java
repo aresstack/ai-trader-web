@@ -13,11 +13,9 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.Line;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.View;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -689,10 +687,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
 
         @Override public void order(WatchRow row) {
-            // The order ticket gets the value whatever chain this list has.
             InstrumentTransfer entry = WatchTransfers.of(row);
-            workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, entry.instrument(), entry.listing()));
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            workspace.execute(WorkspaceCommand.PrepareOrder.of(entry.instrument(), entry.listing()));
         }
 
         @Override public void note(WatchRow row) {

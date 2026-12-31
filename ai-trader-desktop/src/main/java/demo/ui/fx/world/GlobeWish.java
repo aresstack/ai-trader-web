@@ -1,5 +1,6 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.impact.IndustryChoice;
 import com.aresstack.aitrader.application.world.WorldCountries;
 
@@ -13,8 +14,11 @@ import com.aresstack.aitrader.application.world.WorldCountries;
  * @param trade    the industry is chosen or taken away; otherwise it stays
  * @param industry null for all industries, when {@code trade}
  * @param event    id of an event to choose, so its countries are coloured and its page stands beside the globe; null to leave it
+ * @param about    the window is to be about one share, or about all again; otherwise that stays
+ * @param share    the share whose countries are shown with the events that reach it; null for all shares, when {@code about}
  */
-record GlobeWish(WorldCountries.Place place, boolean click, Zoom zoom, GlobePane.Mode map, boolean trade, IndustryChoice industry, String event) {
+record GlobeWish(WorldCountries.Place place, boolean click, Zoom zoom, GlobePane.Mode map, boolean trade, IndustryChoice industry, String event,
+                 boolean about, Company share) {
     enum Zoom {
         /** So near that the place fills the globe. */
         NEAR,

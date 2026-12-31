@@ -4,6 +4,7 @@ import com.aresstack.aitrader.analysis.reference.TrendCourse;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.InstrumentText;
@@ -33,6 +34,8 @@ final class TrendCourses {
     private static final int THREADS = 2;
     /** So many venues are kept; the one asked for longest ago goes first. */
     private static final int KEPT = 60;
+    /** So many of the newest candles stay whole for whoever needs more than the closes: well over a year. */
+    private static final int WHOLE = 300;
     /** From the longest on: a provider that answers a long question in weeks is asked for less. */
     private static final List<Timeframe> SPANS = List.of(Timeframe.EIGHT_YEARS, Timeframe.FOUR_YEARS, Timeframe.TWO_YEARS, Timeframe.ONE_YEAR);
     /** One for each source of prices: the program has one, every test its own. */
@@ -51,8 +54,20 @@ final class TrendCourses {
     private record Key(Listing listing, LocalDate readOn) {
     }
 
-    private final Map<Key, TrendCourse> known = new LinkedHashMap<>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Key, TrendCourse> eldest) {
+    /** @param since from this day on the newest candles are complete */
+    private record Read(TrendCourse course, List<Candle> newest, LocalDate since) {
+        static final Read NOTHING = new Read(TrendCourse.EMPTY, List.of(), LocalDate.MAX);
+
+        static Read of(List<Candle> daily) {
+            boolean all = daily.size() <= WHOLE;
+            List<Candle> newest = List.copyOf(all ? daily : daily.subList(daily.size() - WHOLE, daily.size()));
+            return new Read(TrendCourse.of(daily, ZoneId.systemDefault()), newest,
+                    all ? LocalDate.MIN : newest.getFirst().time().atZone(ZoneId.systemDefault()).toLocalDate());
+        }
+    }
+
+    private final Map<Key, Read> known = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Key, Read> eldest) {
             return size() > KEPT;
         }
     };
@@ -68,9 +83,9 @@ final class TrendCourses {
     static void ask(MarketOverview overview, Listing listing, LocalDate readOn, Consumer<TrendCourse> to) {
         TrendCourses courses = ALL.computeIfAbsent(overview, key -> new TrendCourses());
         Key key = new Key(listing, readOn);
-        TrendCourse there = courses.known.get(key);
+        Read there = courses.known.get(key);
         if (there != null) {
-            to.accept(there);
+            to.accept(there.course());
             return;
         }
         List<Consumer<TrendCourse>> others = courses.waiting.get(key);
@@ -80,21 +95,32 @@ final class TrendCourses {
         }
         courses.waiting.put(key, new ArrayList<>(List.of(to)));
         READING.execute(() -> {
-            TrendCourse read = read(overview, listing, readOn);
+            Read read = read(overview, listing, readOn);
             Platform.runLater(() -> {
                 if (read != null) courses.known.put(key, read);
-                courses.waiting.remove(key).forEach(one -> one.accept(read));
+                courses.waiting.remove(key).forEach(one -> one.accept(read == null ? null : read.course()));
             });
         });
     }
 
-    private static TrendCourse read(MarketOverview overview, Listing listing, LocalDate day) {
+    /**
+     * The daily candles themselves, where they are here already: the same days need not be asked for once more.
+     *
+     * @return at least all from a day on, oldest first; empty where they are not known or do not reach that far back
+     */
+    static List<Candle> candles(MarketOverview overview, Listing listing, LocalDate readOn, LocalDate from) {
+        TrendCourses courses = ALL.get(overview);
+        Read there = courses == null ? null : courses.known.get(new Key(listing, readOn));
+        return there == null || from.isBefore(there.since()) ? List.of() : there.newest();
+    }
+
+    private static Read read(MarketOverview overview, Listing listing, LocalDate day) {
         try {
             for (Timeframe span : SPANS) {
                 HistoricalDataSnapshot answer = overview.history(listing, span.request(day));
-                if (answer.period() == AggregationPeriod.ONE_DAY) return TrendCourse.of(answer.candles(), ZoneId.systemDefault());
+                if (answer.period() == AggregationPeriod.ONE_DAY) return Read.of(answer.candles());
             }
-            return TrendCourse.EMPTY;
+            return Read.NOTHING;
         } catch (RuntimeException failure) {
             LOG.log(System.Logger.Level.INFO, "No daily prices for the trend of {0}: {1}", listing.id().value(), InstrumentText.failure(failure));
             return null;
