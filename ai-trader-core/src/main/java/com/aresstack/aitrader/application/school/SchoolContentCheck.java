@@ -175,7 +175,7 @@ public final class SchoolContentCheck {
     private void acts(String where, List<Act> acts) {
         for (Act act : acts) {
             if (act.window().equals(Act.MAIN)) {
-                if (!(act instanceof Act.Point)) wrong(where, "Im Hauptfenster kann ein Berater nur zeigen.");
+                if (!(act instanceof Act.Point || act instanceof Act.Search)) wrong(where, "Im Hauptfenster kann ein Berater nur zeigen und suchen.");
             } else {
                 windowThere(where, act.window());
             }

@@ -39,6 +39,23 @@ public sealed interface Act {
         }
     }
 
+    /** What of a security is typed into a search. */
+    enum By {
+        /** The first letters of its name. */
+        NAME("name"), SYMBOL("symbol"), WKN("wkn"), ISIN("isin");
+
+        private final String word;
+
+        By(String word) {
+            this.word = word;
+        }
+
+        public static Optional<By> of(String word) {
+            for (By by : values()) if (by.word.equals(normal(word))) return Optional.of(by);
+            return Optional.empty();
+        }
+    }
+
     /** What can be drawn into a chart. The program finds the place, because prices differ from day to day. */
     enum Figure {
         SUPPORT("unterstuetzung"), RESISTANCE("widerstand"), TREND_LINE("trendlinie"), LAST_PRICE("letzter-kurs"),
@@ -74,6 +91,26 @@ public sealed interface Act {
     record Close(String window) implements Act {
         public Close {
             window = required(window, "window");
+        }
+    }
+
+    /**
+     * Types something into the search at the top of the main window, letter by letter, so that its hits appear. They are
+     * there for this step only.
+     *
+     * @param example the security looked for; null when it is something of the program itself
+     * @param by      what of the security is typed
+     * @param text    what is typed for something of the program itself, e.g. the name of a window; otherwise empty
+     */
+    record Search(Example example, By by, String text) implements Act {
+        public Search {
+            text = text == null ? "" : text.strip();
+            Objects.requireNonNull(by, "by");
+            if ((example == null) == text.isEmpty()) throw new IllegalArgumentException("search braucht entweder „instrument“ oder „text“");
+        }
+
+        @Override public String window() {
+            return MAIN;
         }
     }
 
