@@ -90,7 +90,8 @@ class ProblemReportInTheProgramTest {
         Map<String, byte[]> inside = unpacked();
         assertEquals(List.of("bild-1.png", "zustand.txt", "protokoll.txt"), List.copyOf(inside.keySet()));
 
-        String told = text(inside, "zustand.txt") + text(inside, "protokoll.txt");
+        // The log names the exchanges. One of the demo's begins like a security of the watchlist, "DEMO-G", and is nobody's secret.
+        String told = (text(inside, "zustand.txt") + text(inside, "protokoll.txt")).replace("DEMO-GTX", "gettex");
         assertTrue(told.contains("Demo-Modus"), told);
         assertTrue(told.contains("Trading"), told);
         for (String own : own()) assertFalse(told.contains(own), () -> own + " stands in the report:\n" + lines(told, own));
